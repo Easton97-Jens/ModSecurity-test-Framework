@@ -28,6 +28,12 @@ Letzteres bezeichnet den logischen Connector-Testkontext.
 Das Quellprofil wählt weder Host noch Phase-4-Modus, Protokoll oder CRS-Policy
 aus und aktiviert keine On-Demand-Ausführung.
 
+Das Exact-Head-NGINX-Composite übernimmt das ausgewählte Quellprofil in seine
+bereinigte Laufzeitumgebung und übergibt es ausdrücklich an die Inventar-CLI.
+Ein nicht gesetzter Wert behält `default`. Der Selektor `nginx-hosted` lässt
+weiterhin dieselben zwei Phase-4-Callback-Fälle zu; diese Übergabe ändert das
+Inventar nicht.
+
 ## Genau drei eingestellte Produkteingaben
 
 Die Projektion entfernt ausschließlich diese registrierten Produktquellpfade:
@@ -166,6 +172,13 @@ Inventar-Snapshots decken ausdrücklich registrierte Dateien ab. Unbekannte
 zusätzliche Workflows gelangen nicht automatisch in den Quell-/Hash-Abschluss.
 Workflow-Lint entdeckt seine eigene Eingabemenge; daraus folgt nicht, dass
 jede entdeckte YAML-Datei durch dieses Profil inventarisiert wird.
+
+
+Der native CI-Publisher-Vertrag lässt ausschließlich den bestehenden nativen
+Body und seine geprüfte Dateivariablenkorrektur zu. So kann der offizielle
+Pin-Handoff vor der abhängigen Workflow-Änderung erfolgen. Das Default-Profil
+behält seinen ursprünglichen Parent-Publisher-Vertrag. Diese begrenzte
+Zulassung autorisiert keinen der beiden Merges.
 
 ## Lokale Validierung und verbleibende Arbeit
 

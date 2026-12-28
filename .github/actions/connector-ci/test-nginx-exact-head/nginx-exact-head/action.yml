@@ -303,6 +303,7 @@ runs:
             FRAMEWORK_REVISION="$FRAMEWORK_REVISION" \
             CONNECTOR_ROOT="$GITHUB_WORKSPACE" \
             CONNECTOR_REVISION="$EXPECTED_PARENT_SHA" \
+            CONNECTOR_TEST_SOURCE_PROFILE="${CONNECTOR_TEST_SOURCE_PROFILE:-default}" \
             GITHUB_WORKSPACE="$GITHUB_WORKSPACE" \
             CONNECTOR_TEST_PROFILE=h1 \
             CONNECTOR_TEST_OUTPUT_ROOT="$RUN_ROOT/tmp" \
@@ -316,6 +317,7 @@ runs:
             /usr/bin/python3 -P -m modsecurity_test_framework.connector \
             --connector-root "$GITHUB_WORKSPACE" --connector-revision "$EXPECTED_PARENT_SHA" \
             --test-root "$GITHUB_WORKSPACE/modules/ModSecurity-test-Framework" \
+            --source-profile "$CONNECTOR_TEST_SOURCE_PROFILE" \
             --profile h1 --output-root "$RUN_ROOT/tmp" --group nginx-hosted
           RUNTIME_FIXTURE
       - name: Upload bounded NGINX Functional-A evidence

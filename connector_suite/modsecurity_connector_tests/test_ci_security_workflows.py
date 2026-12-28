@@ -65,6 +65,8 @@ LOCKED_ACTION_USE = re.compile(
     r"(?P<sha>[a-f0-9]{40})(?:\s+#\s*v[^\n]+)?"
 )
 SUBMODULE_PUBLISHER_NORMALIZED_SHA256 = "57af01511903bddd3adc117ed43f0202e74a317d7254eaf023600666475ae44c"
+NATIVE_CPP_SUBMODULE_PUBLISHER_NORMALIZED_SHA256 = "837f129a40b9e95cb5b584d928789f9ea8248475cee34214f2a99f50c12d328b"
+NATIVE_CPP_SUBMODULE_PUBLISHER_BODY_FILE_NORMALIZED_SHA256 = "b9f28cd825dd9d35df4da0419769a5a4f6352440f8255281d827189d04d1a454"
 SONAR_NATIVE_WORKFLOW_NORMALIZED_SHA256 = "8a83e0ba81d06356688e4932fc7195a49fc4656e8715e353f8df16bf744ab0c1"
 NATIVE_CPP_SONAR_WORKFLOW_NORMALIZED_SHA256 = "3a394f58775ba1759d8bb422666d26a878e18938b595c6835b1a493bc307ce62"
 NATIVE_CPP_AUTOMATIC_GATE_WORKFLOW_NORMALIZED_SHA256 = "3949562e98d9e672e8043c1da601ef14e9af9de76f3036ae038acfb449eb59fd"
@@ -1586,6 +1588,14 @@ def normalize_locked_action_pins(text: str) -> str:
     return LOCKED_ACTION_USE.sub(replace, text).replace(
         PROJECT_VERSION_PINS["framework_sha"], "<locked-framework>"
     )
+
+
+def admitted_submodule_publisher_digests() -> frozenset[str]:
+    """Keep the legacy Parent and two exact native adoption forms separate."""
+    if os.environ.get('CONNECTOR_TEST_SOURCE_PROFILE', 'default') == 'native-cpp':
+        return frozenset({NATIVE_CPP_SUBMODULE_PUBLISHER_NORMALIZED_SHA256,
+                          NATIVE_CPP_SUBMODULE_PUBLISHER_BODY_FILE_NORMALIZED_SHA256})
+    return frozenset({SUBMODULE_PUBLISHER_NORMALIZED_SHA256})
 
 
 def locked_action_reference_with_version(name: str) -> str:
@@ -3947,9 +3957,9 @@ namespace_status=0
         self.assertNotEqual(submodule_publisher_token_errors(mutated), [])
 
         self.assertEqual(framework_checkout_errors(publisher), [])
-        self.assertEqual(
+        self.assertIn(
             sha256(normalize_locked_action_pins(publisher).encode("utf-8")).hexdigest(),
-            SUBMODULE_PUBLISHER_NORMALIZED_SHA256,
+            admitted_submodule_publisher_digests(),
         )
         self.assertIn("persist-credentials: false", publisher)
         self.assertIn("id: setup-python", publisher)

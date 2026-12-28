@@ -142,6 +142,8 @@ class NginxExactHeadGateContractTest(unittest.TestCase):
         self.assertEqual(runtime_step.count(inventory_command), 1)
         self.assertIn('--connector-root "$GITHUB_WORKSPACE" --connector-revision "$EXPECTED_PARENT_SHA"', runtime_step)
         self.assertIn('--test-root "$GITHUB_WORKSPACE/modules/ModSecurity-test-Framework"', runtime_step)
+        self.assertIn('CONNECTOR_TEST_SOURCE_PROFILE="${CONNECTOR_TEST_SOURCE_PROFILE:-default}"', runtime_step)
+        self.assertIn('--source-profile "$CONNECTOR_TEST_SOURCE_PROFILE"', runtime_step)
         self.assertTrue(runtime_step.endswith('--profile h1 --output-root "$RUN_ROOT/tmp" --group nginx-hosted\nRUNTIME_FIXTURE\n'))
         self.assertNotIn("run_github_hosted_functional_a.py", runtime_step)
         self.assertNotIn("run_exact_head_use_error_log.sh", runtime_step)
@@ -184,16 +186,8 @@ class NginxExactHeadGateContractTest(unittest.TestCase):
                 "connectors/nginx/harness/run_exact_head_use_error_log.sh",
                 "connectors/nginx/harness/run_github_hosted_functional_a.py",
                 "modules/ModSecurity-test-Framework/connector_native_tests/__init__.py",
-                "modules/ModSecurity-test-Framework/connector_native_tests/connectors/envoy/src/envoy_bridge.inc",
                 "modules/ModSecurity-test-Framework/connector_native_tests/connectors/haproxy/src/haproxy_modsecurity_binding.inc",
-                "modules/ModSecurity-test-Framework/connector_native_tests/connectors/haproxy/src/haproxy_spoa_agent_starter.inc",
-                "modules/ModSecurity-test-Framework/connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
-                "modules/ModSecurity-test-Framework/connector_native_tests/connectors/lighttpd/src/lighttpd_bridge.inc",
-                "modules/ModSecurity-test-Framework/connector_native_tests/connectors/traefik/src/traefik_decision_service.inc",
-                "modules/ModSecurity-test-Framework/connector_native_tests/connectors/traefik/src/traefik_engine_protocol_helpers.inc",
-                "modules/ModSecurity-test-Framework/connector_native_tests/connectors/traefik/src/traefik_engine_service.inc",
                 "modules/ModSecurity-test-Framework/connector_native_tests/extraction-manifest.json",
-                "modules/ModSecurity-test-Framework/connector_native_tests/go_invoke.py",
                 "modules/ModSecurity-test-Framework/connector_native_tests/invoke.py",
                 "modules/ModSecurity-test-Framework/connector_native_tests/run.py",
                 "modules/ModSecurity-test-Framework/connector_suite/connector.mk",

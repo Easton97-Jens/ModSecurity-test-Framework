@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "a19e7842cd31b569ffcd2742b5864b6b4d2624014d57cd69ce787d4eb88d35f4",
+  "inventory_sha256": "3910a3ff6977bd881e56dce93491b7b2cecac4e711c8263592f5ab6953fa56d1",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -498,7 +498,7 @@
       "source_sha256": "dee760f59fc260d6e5b2f357c0891ed7e7a47229c6e460724dade56a85d853ce"
     }
   ],
-  "on_demand_definition_count": 6533,
+  "on_demand_definition_count": 6536,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -1992,7 +1992,7 @@
         "modsecurity_connector_tests.test_ci_security_workflows.NativeCppSonarContractTests.test_unmatched_action_pin_and_legacy_parent_contract_remain_rejected"
       ],
       "source": "tests/test_ci_security_workflows.py",
-      "source_sha256": "1f6f9d5de05c78a820daf9d7d22e5769c70e3ae7d4c6fd4b3ef977500264ecc1"
+      "source_sha256": "d13c932e5af10bb8c12dfdbf84d3d81116bfa46ee50aa53658f63649a2b251f9"
     },
     {
       "contains_selected_definitions": [],
@@ -4465,7 +4465,7 @@
         "modsecurity_connector_tests.test_nginx_exact_head_gate_contract.NginxExactHeadGateContractTest.test_existing_template_renders_directive"
       ],
       "source": "tests/test_nginx_exact_head_gate_contract.py",
-      "source_sha256": "122bf1c51d112960ee4cb8de19096d8429b09374970c49954e50f74cce5d73e4"
+      "source_sha256": "7dffd2aa0b00d8ee726ba6e36dcb8f5286e34fadd5123b7e6f977dc308c5cdf7"
     },
     {
       "contains_selected_definitions": [],
@@ -5694,6 +5694,15 @@
       ],
       "source": "tests/test_nginx_sequence_upstream_barrier.py",
       "source_sha256": "7f36a46e75ca45f1d51e97803029de78de2078b306de8ed76eb66450c4b8b157"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_nginx_source_profile_handoff.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_nginx_source_profile_handoff.NginxSourceProfileHandoffTest.test_clean_runtime_handoff_preserves_profile_and_cli_argument"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_nginx_source_profile_handoff.py",
+      "source_sha256": "d9ff86431f7ac94c93910c8cac510b1e032707ffa7b34e88e5be48701f11a857"
     },
     {
       "contains_selected_definitions": [],
@@ -7633,6 +7642,16 @@
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_submodule_document_projection.py",
       "source_sha256": "7cb524b1ab5fa2c8fbdeafdc7dfb05a38481e7d887d1ee53e3567825d42568f0"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_submodule_publisher_body_file.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_submodule_publisher_body_file.SubmodulePublisherBodyFileTest.test_existing_pr_edit_reads_generated_body_and_retains_identity_guards",
+        "modsecurity_connector_tests.test_submodule_publisher_body_file.SubmodulePublisherBodyFileTest.test_closed_publisher_contract_admits_both_reviewed_forms_only"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_submodule_publisher_body_file.py",
+      "source_sha256": "79a031548b78edc0a550dfb78ebb9ce7a1d5404a52242cc7fdfb4328372749d4"
     },
     {
       "contains_selected_definitions": [],

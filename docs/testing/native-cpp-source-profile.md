@@ -28,6 +28,11 @@ which identifies the logical Connector test context.
 It does not select a host, Phase-4 mode, protocol or CRS policy, or enable
 on-demand execution.
 
+The exact-head NGINX composite carries the selected source profile through its
+clean runtime environment and supplies it explicitly to the inventory CLI.
+An unset value retains `default`. Its `nginx-hosted` selector still admits the
+same two Phase-4 callback cases; this handoff does not change the inventory.
+
 ## Exactly three retired Product inputs
 
 The projection removes only these registered Product source paths:
@@ -162,6 +167,12 @@ Inventory snapshots cover explicitly registered files. Unknown additional
 workflows do not automatically enter the source/hash closure.
 Workflow-lint discovery has its own input domain; it does not imply that every
 discovered YAML file is inventoried by this profile.
+
+
+The native CI publisher contract admits exactly the existing native body and
+its reviewed body-file correction, so the official pin handoff can precede
+the dependent workflow change. The default profile retains its original Parent
+publisher contract. This bounded admission does not authorize either merge.
 
 ## Local validation and remaining work
 
