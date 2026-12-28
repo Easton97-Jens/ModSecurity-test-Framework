@@ -943,7 +943,17 @@ def run_crs_runtime(runtime_root: str, haproxy_bin: str, rules_file: str, run_id
                 process = subprocess.Popen([str(binary), "-db", "-f", str(config)],
                                            stdout=stdout, stderr=stderr)
                 try:
-                    wait_port(port)
+                    ready_deadline = time.monotonic() + 10
+                    while True:
+                        if process.poll() is not None:
+                            raise ValueError("native CRS host exited before readiness")
+                        try:
+                            wait_port(port)
+                            break
+                        except OSError:
+                            if time.monotonic() >= ready_deadline:
+                                raise ValueError("native CRS host listener did not become ready") from None
+                            time.sleep(0.01)
                     nonce = "crs-probe-" + name + "-" + run_id
                     with request_lock:
                         before = len(requests)
