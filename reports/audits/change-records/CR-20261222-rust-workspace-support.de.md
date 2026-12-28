@@ -2291,3 +2291,25 @@ Kandidatenfreeze. Historische Hostbelege behalten ihre eigene Quellidentität.
 Kein neuer Runtime- oder vollständiger Profil-PASS wird behauptet; die
 Gesamtmigrationsabnahme bleibt 0/10. Root besitzt Git/Delivery, die generierte
 Archivaktualisierung, abschließende Hostprüfung und CI am veröffentlichten Head.
+
+
+#### Korrekte Klassifikation des nativen Hostbericht-Events
+
+Der erste echte Stable-Hostlauf an Parent `90690b9b` / Framework `fb494b1e`
+behält aggregiert FAIL: Drei Allow-Kontrollen bestehen; P1-Deny liefert danach
+tatsächlich HTTP 403 und die exakten 17 Ersatzbytes mit normalem Engine-/Hostende.
+Der neue Validator erwartet jedoch fälschlich erneut `engine_decision`. Das
+unveränderte Common-Eventprotokoll liefert `engine_decision` für die angeforderte
+native Aktion und `phase1_intervention` bis `phase4_intervention` für ihren separat
+beobachteten Precommit-Hostbericht, jeweils für Deny und Redirect. Produkt, Core,
+SDK, Regel, Originalerwartung, Frist und Transportaktion werden nicht geändert.
+
+Der ursprüngliche private P1-Beleg aus drei Events reproduziert RED. Ein gezielter
+Guard lehnt zusätzlich eine zweite Engineentscheidung anstelle des getrennten
+Hostberichts ab. Die minimale Frameworkkorrektur und alle 21 gezielten Guards
+bestehen; die erneute Prüfung derselben Original-Eventbytes validiert jetzt deren
+bestehende Klassifikation. Dies prüft den Validator und etikettiert keinen
+Hostlauf um: Ursprüngliche FAIL-Summary und Events bleiben unveränderlich.
+Ruff-Check und -Format bestehen. MSRV-Hostausführung bleibt bis zu Roots Freeze
+des korrigierten tatsächlichen Kandidaten NOT_RUN; beide vollständigen Host-Lanes
+benötigen danach frische Qualifikation.

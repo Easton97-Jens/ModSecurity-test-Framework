@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10153,
+  "on_demand_definition_count": 10154,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -15148,6 +15148,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.ActionGuards.test_completed_deny_uses_actual_client_and_separate_host_outcome_report",
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.ActionGuards.test_precommit_p4_redirect_keeps_original_decision_and_distinct_api_report",
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.ActionGuards.test_request_deny_requires_its_original_native_phase_prefix",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.ActionGuards.test_engine_decision_cannot_replace_the_phase_specific_host_report",
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.ActionGuards.test_missing_api_report_cannot_satisfy_completed_action",
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.ActionGuards.test_original_commit_is_ineligible_for_buffered_precommit_action",
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.ActionGuards.test_native_report_does_not_replace_actual_client_status",
@@ -15167,7 +15168,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.Guards.test_sdk_mutations_cannot_claim_physical_actions"
       ],
       "source": "framework/tests/connector_adapter/test_traefik_wasm_mse1.py",
-      "source_sha256": "a78e2a4e095a3e42ad1999d46cb884f6ee912dd256c385f2a591bc2eef10da27"
+      "source_sha256": "60b11bbff478ab33bd8ffedd17231864b663b3b3a69614ae93d074d540d2d226"
     },
     {
       "contains_selected_definitions": [],
