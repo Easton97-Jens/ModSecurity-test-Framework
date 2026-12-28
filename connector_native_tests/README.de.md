@@ -297,8 +297,9 @@ ON_DEMAND_TESTS=1 "$PYTHON" -P -m connector_native_tests.apache_catalog \
 
 Es gelten das bestehende Profil und die expliziten Quellen-/Output-/SDK-Werte
 oben. `PATH` muss das installierte physische Rust-Toolverzeichnis auswählen;
-je Compilerkohorte ist ein frischer privater externer `CARGO_TARGET_DIR` nötig.
-Der Caller protokolliert tatsächlichen Compiler und ELF-Produzenten des Moduls;
+`CARGO_TARGET_DIR` muss einen expliziten privaten externen Pfad auswählen.
+Wiederverwendung verlangt den protokollierten Produzenten und unveränderte
+Buildinputs. Der Caller protokolliert tatsächlichen Compiler und ELF-Produzenten;
 Cargo bleibt offline und locked. Der bisherige Caller mit47 Fällen, seinen acht
 Ablehnungskontrollen und der600-Sekunden-Grenze bleibt erhalten.
 Für öffentliche Worker-Fixtures gilt der normale Native-Child-Umask `0022`;
@@ -323,9 +324,51 @@ Transaktion wird getrennt erfasst und nie zum YAML-Fall erklärt. Tatsächliche
 Native-IDs bestimmen, welcher beobachtete Worker welchen Originalfall ausführte.
 Zwei beobachtete Worker belegen nicht, dass beide native Transaktionen ausführten.
 Der Caller hält Quellen-, Host-, Artefakt-, Client-, Audit- und Cleanup-Belege
-getrennt fest. Seine fokussierten Guards sind keine Hostabnahme; Läufe mit aktuellen
-Quellen auf beiden Compilern bleiben vor einer PASS-Aussage für diese Originale
-erforderlich. Die Standard-Inventarauswahl ändert sich nicht.
+getrennt fest. Die Standard-Inventarauswahl ändert sich nicht.
+
+**Beobachtete Prefork-H1-Ergebnisse, 2026-12-28.** Parent
+`c98c04594a88a4ab64a206f213bf32b63565b4e3` mit ausdrücklich ausgewähltem Framework
+`970c90ae28d6c500828034aed6fe9beb76ca2ed5` besteht alle vier tatsächlichen
+Apache 2.4.72-/libModSecurity 3.0.19-Kohorten:
+
+| Tatsächlicher Compiler | Original-YAML-Ausführungen | Zusätzliche Readiness | Original-TX/Events | Legacy-HTTP/TX/Events |
+| --- | ---: | ---: | --- | --- |
+| Rust 1.100.1 | 3 | 1 | 4/15 | 47/ 44/ 203 |
+| Rust 1.90.0 | 3 | 1 | 4/15 | 47/ 44/ 203 |
+
+Das sind drei einzigartige alte YAMLs auf zwei Compilern, also sechs
+Originalausführungen und mit getrennter Readiness acht Original-Lane-TX / 30
+Events. Legacy ergibt 94 HTTP / 88 TX / 406 Events. Zusammen führen die vier Läufe 100
+Fallprüfungen, 102 tatsächliche Clientanfragen, 96 TX mit 96 normalen Cleanups, 436
+Events und 32 Startkontrollen aus. Alle vier Master und 12 beobachteten Worker
+fehlten am letzten Cutoff; alle Workerprojektionen wurden nach normalem SIGWINCH /
+Master-Exit 0 entfernt. Die Originallanes sichern tatsächliche Clientbody- und
+Auditbytes. Legacybodys wurden live geprüft; gespeicherte Legacybelege umfassen
+Status, Länge und Framing, ohne Rohbody- oder Auditarchiv.
+
+Stable verwendet für beide Kohorten das frische c98-Artefakt aus dem erhaltenen
+früheren Retry wieder:
+`a4509f032fcc4962e2b4be7d298803ccaf508852f01ac97feeb8e98729027345`.
+Physisches Rust 1.90.0 baut zunächst
+`c897cf0b29d58bc6d8f451b416baa65c3ca721836aca51be0dfc2b897c2d4cef` im eigenen,
+zuvor leeren Target mit 35 Compilezeilen; die Legacykohorte verwendet dieses
+Artefakt wieder. Unveränderte Buildinputs und Artefakte wurden vorher/nachher
+geprüft; der normale Offline-/Locked-Cargoaufruf lief je Kohorte. Wiederverwendung
+erzeugte keine Compilezeilen; das sind keine vier Neubuilds. Frühere BLOCKED- und
+FAIL-/NOT_VERIFIED-Versuche bleiben unverändert.
+
+Die nativen Ergebnisse sind an dieses ausdrückliche Entwicklungspaar gebunden;
+Parents aufgezeichneter Framework-Pin
+`42f34b33aeec5751ebc6829edf23996f11f3d23f` bleibt unverändert. Das ausgewählte SDK
+mappt System-PCRE außerhalb seines vollständigen Prefix; eine vollständige
+SDK-Abhängigkeitsschließung ist nicht belegt. Coverage bleibt ungemessen, weil
+dem installierten Framework-Python das Coverage-Paket fehlt. Vollprofilabnahme
+bleibt 0/10. An Framework 970c90 bestehen Common 52323821042,
+Connector-Vertrag 52323820886 und Lint 52323820828. Parent c98-Rust-CI besteht;
+seine zwei getrennt aufgezeichneten Integrationsgates bleiben FAIL. Diese
+CI-Ergebnisse bedeuten keine Vollprofilabnahme. Private Native-Verifikation 43 und
+unveränderliches Artefaktmanifest 44 binden die vier Kohorten; ihr letzter
+Parent-Lesecutoff ist 2026-12-28T15:23:18.784257+00:00.
 
 ## MTP1-Go-/Rust-Komponenten-Interoperabilität
 

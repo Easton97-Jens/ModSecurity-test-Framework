@@ -26,10 +26,10 @@ assertions without starting a native host. The new native Python source belongs
 to the broad Common digest and is declared in the existing Rust source pool;
 the official binding author refreshes legitimate changed slots. Core/default
 selection, shared validators, Parent source and pins, and MRTS stay unchanged.
-This preparation is not current-source host acceptance. Fresh separate actual
-Rust1.100.1/1.90.0 builds, original-case runs and47-case regressions remain pending
-until the reviewed source candidate exists. Installed Framework Python has no
-coverage package; no measured coverage percentage is claimed.
+At this preparation checkpoint, the guards did not establish host acceptance.
+The subsequent reviewed-candidate cohorts are recorded below with their actual
+build provenance. Installed Framework Python has no coverage package; no measured
+coverage percentage is claimed.
 
 **Focused audit-output preparation after the first actual host attempt**
 
@@ -46,8 +46,54 @@ after the unchanged materializer has accepted the initially absent audit path.
 The actual SDK writer supplies its subsequent bytes. Original rules, preamble,
 HTTP inputs, audit assertions, output reader and source/input distinction stay
 unchanged. A functional RED reproduces the missing prepared file; the corrected
-guard checks real rendering first, then the empty0600 output. New-candidate host
-qualification and both compiler cohorts remain pending.
+guard checks real rendering first, then the empty0600 output. The subsequent
+successful cohorts do not change either earlier attempt's outcome.
+
+**Observed Apache original and legacy results, 2026-12-28**
+
+All four actual Apache 2.4.72 Prefork H1 /libModSecurity 3.0.19 cohorts PASS at
+Parent `c98c04594a88a4ab64a206f213bf32b63565b4e3` and explicitly selected Framework
+`970c90ae28d6c500828034aed6fe9beb76ca2ed5`. Each physical compiler, Rust 1.100.1 and
+Rust 1.90.0, executes the three unchanged old YAMLs with native rules 1100001/P1/403,
+1100002/P1/429 and 1100101/P2/403, original HTTP inputs, preamble and actual audit
+assertions. Each original lane adds one separately identified readiness request:
+three unique YAMLs yield six original executions across two compilers, eight TX
+with eight normal cleanups and 30 events including readiness. Each unchanged
+legacy cohort passes 47 HTTP checks / 44 TX / 203 events, for 94 / 88 / 406 overall.
+The combined result is 100 case checks, 102 actual client requests, 96 TX with 96
+normal cleanups, 436 events and 32 startup controls.
+
+Stable reuses the actual fresh c98 build from the retained retry1 target,
+module SHA256 `a4509f032fcc4962e2b4be7d298803ccaf508852f01ac97feeb8e98729027345`,
+for originals and legacy. The Parent Rust/lock/ABI, SDK and physical compiler
+inputs remain equal before/after. MSRV first builds with physical Rust 1.90.0 in
+its own previously empty target: 35 compilation lines produce
+`c897cf0b29d58bc6d8f451b416baa65c3ca721836aca51be0dfc2b897c2d4cef`; its legacy
+cohort reuses that artifact. The normal offline/locked Cargo command runs in
+every cohort; the reuse runs have no compilation lines. These are four host
+cohorts with explicit artifact reuse, not four fresh product builds.
+
+Original lanes retain actual client body and audit bytes; legacy bodies are
+checked live while stored legacy evidence contains status, length and framing,
+without a raw body or audit archive. Recorded native IDs identify actual executing
+workers. All four masters and 12 observed workers are absent after normal
+SIGWINCH /master exit 0, with all projections removed and zero remaining task
+processes. The immutable 420-file native bundle includes final verification
+`43-final-native-verification.json` and artifact manifest
+`44-final-native-artifact-manifest.json` (SHA256
+`9ea567998042b75282eae246124280ecaabfd56d4612826fa9f1fef77fe04e3a`). Its final
+Parent product read cutoff is 2026-12-28T15:23:18.784257+00:00. Earlier BLOCKED and
+FAIL/NOT_VERIFIED receipts remain unchanged.
+
+This explicitly selected development pair does not qualify Parent's unchanged
+recorded Framework pin `42f34b33aeec5751ebc6829edf23996f11f3d23f`. The existing
+SDK maps system PCRE outside its full prefix, so complete SDK dependency closure
+remains unproved. Coverage is unmeasured; full-profile acceptance remains 0/10.
+At the runtime Framework 970c90 head, Common 52323821042, connector
+contract 52323820886 and Lint 52323820828 are SUCCESS. Parent c98 Rust CI is SUCCESS;
+its two separately recorded integration gates remain FAIL. These three Framework
+CI results establish no general Quality Gate or full-profile promotion. Later
+reader commits retain the original c98/970c90 runtime source binding.
 
 ## Identity
 

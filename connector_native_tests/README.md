@@ -278,9 +278,10 @@ ON_DEMAND_TESTS=1 "$PYTHON" -P -m connector_native_tests.apache_catalog \
 ```
 
 Use the existing profile and explicit source/output/SDK environment above, an
-installed physical Rust tool directory on `PATH`, and a fresh private external
-`CARGO_TARGET_DIR` for each compiler cohort. The caller records the actual
-compiler and module ELF producer; Cargo remains offline and locked. The existing
+installed physical Rust tool directory on `PATH`, and an explicit private external
+`CARGO_TARGET_DIR`. Reuse requires the recorded producer and unchanged build
+inputs; the caller records the actual compiler and module ELF producer. Cargo
+remains offline and locked. The existing
 47-case caller, its eight rejection controls and 600-second limit remain intact.
 Use the normal native-child umask `0022` for the public worker fixtures; private
 runner directories and files keep their explicit `0700` and `0600` modes.
@@ -301,9 +302,49 @@ through the existing shared validators. One additional readiness transaction is
 accounted separately; it never becomes a YAML case. Actual native IDs identify
 which observed worker executed each original. Merely observing two workers does
 not establish that both executed native transactions. The caller records separate
-source, host, artifact, client, audit and cleanup evidence. Its focused guards are
-not host acceptance; current-source runs on both compilers remain required before
-claiming these originals passed. No default inventory selection changes.
+source, host, artifact, client, audit and cleanup evidence. No default inventory
+selection changes.
+
+**Observed Prefork H1 results, 2026-12-28.** Parent
+`c98c04594a88a4ab64a206f213bf32b63565b4e3` with explicitly selected Framework
+`970c90ae28d6c500828034aed6fe9beb76ca2ed5` passed all four actual Apache 2.4.72 /
+libModSecurity 3.0.19 cohorts:
+
+| Actual compiler | Original YAML executions | Additional readiness | Original TX/events | Legacy HTTP/TX/events |
+| --- | ---: | ---: | --- | --- |
+| Rust 1.100.1 | 3 | 1 | 4/15 | 47/ 44/ 203 |
+| Rust 1.90.0 | 3 | 1 | 4/15 | 47/ 44/ 203 |
+
+These are three unique old YAMLs executed on two compilers, giving six original
+executions and, with separate readiness, eight original-lane TX / 30 events.
+Legacy totals are 94 HTTP / 88 TX / 406 events. Combined, the four runs performed 100
+case checks, 102 actual client requests, 96 TX with 96 normal cleanups, 436 events
+and 32 startup controls. All four masters and 12 observed workers were gone at
+the final cutoff; all worker projections were removed after normal SIGWINCH /
+master exit 0. The original lanes retain actual client body and audit bytes.
+Legacy bodies were checked live; stored legacy evidence covers status, length
+and framing, without a raw body or audit archive.
+
+Stable reused the fresh c98 artifact from the retained earlier retry,
+`a4509f032fcc4962e2b4be7d298803ccaf508852f01ac97feeb8e98729027345`, for both
+cohorts. Physical Rust 1.90.0 first built
+`c897cf0b29d58bc6d8f451b416baa65c3ca721836aca51be0dfc2b897c2d4cef` in its own
+previously empty target with 35 compilation lines; its legacy cohort reused that
+artifact. Unchanged build inputs and artifacts were checked before/after, and
+the normal offline/locked Cargo command ran for every cohort. Reuse produced no
+compilation lines; these are not four new builds. Earlier BLOCKED and
+FAIL/NOT_VERIFIED attempts remain unchanged.
+
+Native results are bound to that explicit development pair, while Parent's
+recorded Framework pin `42f34b33aeec5751ebc6829edf23996f11f3d23f` remains unchanged.
+The selected SDK maps system PCRE outside its full prefix; complete SDK dependency
+closure is not established. Coverage remains unmeasured because the installed
+Framework Python has no coverage package; full-profile acceptance remains 0/10.
+At Framework 970c90, Common 52323821042, connector contract 52323820886 and
+Lint 52323820828 passed. Parent c98 Rust CI passed; its two separately recorded
+integration gates remain FAIL. These CI results do not promote full-profile
+acceptance. Private native verification 43 and immutable artifact manifest 44 bind
+the four cohorts; their final Parent read cutoff is 2026-12-28T15:23:18.784257+00:00.
 
 ## MTP1 Go/Rust component interoperability
 

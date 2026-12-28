@@ -26,11 +26,11 @@ Fokussierte Guards prüfen reale Materialisierung und erhaltene Audit-/HTTP-/Nat
 Assertions ohne nativen Hoststart. Die neue native Pythonquelle gehört zum breiten
 Common-Digest und wird im vorhandenen Rust-Quellenpool deklariert; der offizielle
 Bindingautor aktualisiert legitim geänderte Slots. Core-/Standardauswahl, gemeinsame
-Validatoren, Parentquellen und Pins sowie MRTS bleiben unverändert. Diese Vorbereitung
-ist keine Hostabnahme aktueller Quellen. Frische getrennte Builds mit tatsächlichem
-Rust1.100.1/1.90.0, Originalfallläufe und47-Fall-Regressionen bleiben bis zum
-geprüften Quellenkandidaten offen. Im installierten Framework-Python fehlt das
-Coverage-Paket; es wird kein gemessener Coverageprozentsatz behauptet.
+Validatoren, Parentquellen und Pins sowie MRTS bleiben unverändert. Am damaligen
+Vorbereitungscheckpoint belegten die Guards keine Hostabnahme. Die nachfolgenden
+Kohorten am geprüften Kandidaten stehen unten mit tatsächlicher Buildherkunft.
+Im installierten Framework-Python fehlt das Coverage-Paket; es wird kein gemessener
+Coverageprozentsatz behauptet.
 
 **Gezielte Audit-Ausgabevorbereitung nach dem ersten tatsächlichen Hostversuch**
 
@@ -48,8 +48,57 @@ hat. Der tatsächliche SDK-Writer liefert die folgenden Bytes. Originalregeln,
 Preamble, HTTP-Eingaben, Auditassertions, Ausgabeleser und Source-/Input-Unterscheidung
 bleiben unverändert. Ein funktionaler RED reproduziert die fehlende vorbereitete
 Datei; der korrigierte Guard prüft zuerst reales Rendern und dann die leere0600-
-Ausgabe. Hostqualifikation des neuen Kandidaten und beide Compilerkohorten bleiben
-offen.
+Ausgabe. Die nachfolgenden erfolgreichen Kohorten ändern kein früheres Ergebnis.
+
+**Beobachtete Apache-Original- und Legacyergebnisse, 2026-12-28**
+
+Alle vier tatsächlichen Apache 2.4.72-Prefork-H1-/libModSecurity 3.0.19-Kohorten
+bestehen an Parent `c98c04594a88a4ab64a206f213bf32b63565b4e3` und ausdrücklich
+ausgewähltem Framework `970c90ae28d6c500828034aed6fe9beb76ca2ed5`. Jeder physische
+Compiler, Rust 1.100.1 und Rust 1.90.0, führt die drei unveränderten alten YAMLs mit
+nativen Regeln 1100001/P1/403,1100002/P1/429 und 1100101/P2/403, originalen
+HTTP-Eingaben, Preamble und tatsächlichen Auditassertions aus. Jede Originallane
+ergänzt eine getrennt identifizierte Readinessanfrage: Drei einzigartige YAMLs
+ergeben sechs Originalausführungen über zwei Compiler, acht TX mit acht normalen
+Cleanups und 30 Events einschließlich Readiness. Jede unveränderte Legacykohorte
+besteht 47 HTTP-Prüfungen / 44 TX / 203 Events, zusammen 94 / 88 / 406. Kombiniert sind
+das 100 Fallprüfungen, 102 tatsächliche Clientanfragen, 96 TX mit 96 normalen Cleanups,
+436 Events und 32 Startkontrollen.
+
+Stable verwendet den tatsächlichen frischen c98-Build aus dem erhaltenen
+Retry1-Target für Originale und Legacy wieder, Modul-SHA256
+`a4509f032fcc4962e2b4be7d298803ccaf508852f01ac97feeb8e98729027345`.
+Parent-Rust-/Lock-/ABI-, SDK- und physische Compilerinputs bleiben vorher/nachher
+gleich. MSRV baut zunächst mit physischem Rust 1.90.0 im eigenen zuvor leeren
+Target: 35 Compilezeilen erzeugen
+`c897cf0b29d58bc6d8f451b416baa65c3ca721836aca51be0dfc2b897c2d4cef`;
+seine Legacykohorte verwendet dieses Artefakt wieder. Der normale
+Offline-/Locked-Cargoaufruf läuft je Kohorte; Wiederverwendungsläufe haben keine
+Compilezeilen. Das sind vier Hostkohorten mit ausdrücklich dokumentierter
+Artefaktwiederverwendung und keine vier frischen Produktbuilds.
+
+Originallanes sichern tatsächliche Clientbody- und Auditbytes; Legacybodys werden
+live geprüft, während gespeicherte Legacybelege Status, Länge und Framing ohne
+Rohbody- oder Auditarchiv enthalten. Protokollierte Native-IDs bestimmen tatsächlich
+ausführende Worker. Alle vier Master und 12 beobachteten Worker fehlen nach normalem
+SIGWINCH /Master-Exit 0; alle Projektionen sind entfernt, verbleibende eigene
+Prozesse null. Das unveränderliche 420-Dateien-Native-Bundle enthält die abschließende
+Verifikation `43-final-native-verification.json` und das Artefaktmanifest
+`44-final-native-artifact-manifest.json` (SHA256
+`9ea567998042b75282eae246124280ecaabfd56d4612826fa9f1fef77fe04e3a`). Sein letzter
+Parent-Produktlesecutoff ist 2026-12-28T15:23:18.784257+00:00. Frühere BLOCKED- und
+FAIL-/NOT_VERIFIED-Belege bleiben unverändert.
+
+Dieses ausdrücklich ausgewählte Entwicklungspaar qualifiziert nicht Parents
+unveränderten aufgezeichneten Framework-Pin
+`42f34b33aeec5751ebc6829edf23996f11f3d23f`. Das vorhandene SDK mappt System-PCRE
+außerhalb seines vollständigen Prefix; die vollständige SDK-Abhängigkeitsschließung
+bleibt unbelegt. Coverage bleibt ungemessen; Vollprofilabnahme bleibt 0/10. Am
+Runtime-Frameworkhead 970c90 bestehen Common 52323821042, Connector-Vertrag 52323820886
+und Lint 52323820828. Parent c98-Rust-CI besteht; seine zwei getrennt aufgezeichneten
+Integrationsgates bleiben FAIL. Diese drei Framework-CI-Ergebnisse belegen kein
+allgemeines Quality Gate und keine Vollprofilabnahme. Spätere Readercommits erhalten
+die ursprüngliche Laufzeitquellenbindung c98/970c90.
 
 ## Identität
 
