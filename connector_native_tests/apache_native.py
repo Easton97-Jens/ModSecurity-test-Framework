@@ -29,6 +29,21 @@ from connector_native_tests.native_common import (
 from modsecurity_connector_ci.lib import active_test_inventory as active
 
 PROFILE = "apache-rust-native-prefork-h1"
+
+
+def profile(mpm):
+    if mpm not in {"prefork", "worker", "event"}:
+        raise NativeLaneError("unsupported Apache MPM selection")
+    return f"apache-rust-native-{mpm}-h1"
+
+
+def mpm_configuration(mpm):
+    profile(mpm)
+    common = "StartServers 2\nServerLimit 2\nMaxConnectionsPerChild 0\n"
+    if mpm == "prefork":
+        return common + "MinSpareServers 2\nMaxSpareServers 2\nMaxRequestWorkers 2\n"
+    return common + "MinSpareThreads 2\nMaxSpareThreads 4\nThreadsPerChild 2\nMaxRequestWorkers 4\n"
+
 RULES = """SecRuleEngine On
 SecRequestBodyAccess On
 SecResponseBodyAccess On
@@ -84,7 +99,10 @@ class Echo(BaseHTTPRequestHandler):
 
 class Lane(NativeLane):
     def __init__(self, args):
-        super().__init__(args, profile=PROFILE, prefix="apache-native-", stop_signal=signal.SIGWINCH)
+        self.mpm = getattr(args, "mpm", "prefork")
+        super().__init__(args, profile=profile(self.mpm), prefix="apache-native-", stop_signal=signal.SIGWINCH)
+        self.receipt["mpm"] = {"selected": self.mpm, "configured_processes": 2,
+                               "configured_request_threads_per_child": 1 if self.mpm == "prefork" else 2}
         self.backend = None
         self.backend_thread = None
 
@@ -185,7 +203,7 @@ SecRule RESPONSE_BODY "@contains directory-phase-4" "id:992103,phase:4,deny,stat
         self.backend.daemon_threads = True
         self.backend_thread = threading.Thread(target=self.backend.serve_forever, daemon=True)
         self.backend_thread.start()
-        modules = ["mpm_prefork", "authz_core", "authz_host", "unixd", "mime", "proxy", "proxy_http"]
+        modules = ["mpm_" + self.mpm, "authz_core", "authz_host", "unixd", "mime", "proxy", "proxy_http"]
         module_lines = []
         for name in modules:
             path = prefix / ("modules/mod_" + name + ".so")
@@ -203,12 +221,7 @@ Listen 127.0.0.1:{port}
 ServerName example.test
 User nobody
 Group nogroup
-StartServers 2
-MinSpareServers 2
-MaxSpareServers 2
-ServerLimit 2
-MaxRequestWorkers 2
-MaxConnectionsPerChild 0
+{mpm_configuration(self.mpm)}
 Timeout 5
 KeepAlive On
 KeepAliveTimeout 1
@@ -479,6 +492,7 @@ def argument_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apache-prefix", type=Path, required=True)
     parser.add_argument("--worker-parent", type=Path, required=True)
+    parser.add_argument("--mpm", choices=("prefork", "worker", "event"), default="prefork")
     return parser
 
 
