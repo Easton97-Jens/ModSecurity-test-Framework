@@ -1194,6 +1194,8 @@ stehen im [bestehenden Change Record](../reports/audits/change-records/CR-202612
 die vollständige Profilabnahme bleibt 0/10.
 
 
+### Historischer Hoststand nur für Allow
+
 Beobachtet am veröffentlichten Parent
 `d11f3a927b4aeafd77dfa03d8460eb6e862cb5d5` mit gewählter Framework-Runtime
 `0c3e6f07737d079a06fac1be83fbd7464eae85aa`: Tatsächliche Rust-Compiler
@@ -1214,8 +1216,55 @@ Komponentenartefakt.
 Dies bleibt die explizite Entwicklungskombination; aufgezeichneter Framework-
 Gitlink `42f34b33` bleibt gleich. Verbindung/BEGIN und Owner über beide Callbacks
 bleiben Quell-plus-Lauf-Folgerungen, keine direkten Peer-PID- oder Syscall-
-Beobachtungen. Das vorhandene Native-SDK nutzt System-PCRE; vollständige
-Abhängigkeits-/Konfigurationshülle, ungepufferte Pfade, disruptive physische
-Aktionen und vollständige Profile bleiben offen. COMMIT/HostOutcome wird nicht
+Beobachtungen. Das vorhandene Native-SDK nutzt System-PCRE; an diesem reinen
+Allow-Stand bleiben vollständige Abhängigkeits-/Konfigurationshülle, ungepufferte
+Pfade, disruptive physische Aktionen und vollständige Profile offen. COMMIT/HostOutcome wird nicht
 abgeleitet. Der alte Null-Native-SDK-Modus bleibt gleich. Vollständige
 Profilabnahme bleibt 0/10.
+
+### Qualifizierte vollständige Aktionsauswahl, 2026-12-28
+
+Die vollständige `--actions`-Auswahl besteht an Parent
+`90690b9b2b40c1e8f1623506081e7c8ecf4af65a` / Framework
+`d8fcacc189195f6019a91b274e0b33f9c64038b1` mit echtem Traefik 3.8.3,
+Guest-SDK 1.2.0 und nativem SDK 3.0.19. Physisches Rust 1.100.1 und 1.90.0
+schließen jeweils 11 HTTP-Ausführungen, 11 ursprüngliche native Transaktionen,
+51 Common-Events und 11 normale Cleanups ab: gesamt 22/22/102/22. Elf Szenarien
+laufen zweimal, darunter acht Aktionen je Compiler. Sechs eindeutige
+Original-YAML-Definitionen ergeben vierzehn Ausführungen; acht Ausführungen
+verwenden separate TX-/Redirect-Marker. Diese Zahlen erweitern nicht die
+ursprüngliche Korpusabdeckung.
+
+Tatsächliche Clients erhalten P1-P4-Deny als 403, ursprüngliches P1-Redirect
+als 302 mit `https://no-crs.invalid/redirect` und separate P2/P3/P4-Redirects
+als 307 mit exakten Locations `https://example.test/mse1/p2?q=%2f#fragment`,
+`https://example.test/mse1/p3?q=%2f#fragment` und
+`https://example.test/mse1/p4?q=%2f#fragment`. Aktionen liefern exakt den
+17-Byte-Body `request rejected\n`; Allow behält die erwarteten 24 Bytes.
+P1/P2-Aktionen lösen null Origin-Anfragen aus, P3/P4 eine. Ursprüngliche
+Regel-/ID-/URI-/Header-/Audit-/Erwartungsassertionen bleiben gleich und bestehen.
+
+Ursprüngliches `engine_decision` wird getrennt von der abgeschlossenen
+SDK-Änderung geprüft, die für beide Aktionen als `phase1_intervention` bis
+`phase4_intervention` gemeldet wird. Tatsächliche Clientbytes, Status, Location
+und Origin-Aufrufe werden unabhängig beobachtet; ein COMMIT der ursprünglichen
+Antwort wird nicht abgeleitet. P2-Aktionsevents behalten null
+`body_bytes_inspected` bei positivem `body_bytes_seen`; inhaltsprüfende Regeln
+und tatsächliche Aktionen bestehen, aber dieser Zähler belegt keine exakte
+Anzahl inspizierter Bytes.
+
+Vier tatsächliche Cargo-Artefakte enthalten `fresh=false` und belegen neue
+Native-/WASM-Kompilierung je Compiler in unabhängigen Targets. Alle 44 Engine-/
+Hostprozessgruppen enden ungezwungen mit Exitcode null; Fixturethreads und
+eigene Sockets sind entfernt. Die unabhängige rein lesende Verifikation besteht;
+der Change Record erhält ihren Beleg und Produzentenhashes. Frühere aggregierte
+Schema-/Parser-FAILs behalten ihre ursprünglichen Summaries und Events.
+
+Diese Qualifikation gehört zum obigen Quellpaar einschließlich aufgezeichneter
+Entwicklungskombination mit ausgewähltem Framework. Spätere Readerheads sind
+keine neuen Hostqualifikationen. Verbindungs-/BEGIN-Kardinalität und Owner über
+beide Callbacks bleiben Quell-plus-Lauf-Folgerungen ohne direkten FD-/Syscall-,
+Peer-PID- oder VM-Identitätsbeleg. BufferRequest/BufferResponse bleiben Pflicht;
+Grenzen eigener Kopien sind keine gesamten Heapgrenzen. Streaming,
+First-Byte-Verhalten, späte Aktionen, vollständiger Go-Ersatz und vollständige
+Profilabnahme bleiben bei 0/10 offen.

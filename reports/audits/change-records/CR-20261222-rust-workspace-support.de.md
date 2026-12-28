@@ -2337,3 +2337,76 @@ sind die funktionalen Regressionen; kein String-/AST-Spiegeltest wird ergänzt.
 Alle 21 gezielten Guards, Ruff-Check/-Format und Diffprüfung bestehen. Dies belegt
 nur die Regelmaterialisierung; ein tatsächlicher korrigierter Kandidat und beide
 echten Host-Lanes bleiben vor einem neuen aggregierten Runtime-PASS erforderlich.
+
+### Echte Hostqualifikation gepufferter Traefik-Aktionen, 2026-12-28
+
+Beide vollständigen `--actions`-Läufe bestehen jetzt am tatsächlich eingefrorenen
+Parent `90690b9b2b40c1e8f1623506081e7c8ecf4af65a` / Framework
+`d8fcacc189195f6019a91b274e0b33f9c64038b1`. Echtes Traefik 3.8.3,
+http-wasm-guest 1.2.0 und unverändertes SDK 3.0.19 führen Artefakte von
+physischem Rust 1.100.1 und 1.90.0 aus. Jeder Compiler schließt elf
+HTTP-Ausführungen, elf ursprüngliche native Transaktionen, 51 originale
+Common-Events und elf normale Cleanups ab: gesamt 22/22/102/22. Elf Szenarien
+laufen zweimal mit acht Deny-/Redirect-Aktionen je Compiler. Sechs eindeutige
+Original-YAML-Definitionen ergeben vierzehn Ausführungen; acht Ausführungen
+verwenden separate TX-/Redirect-Marker. Ursprüngliche Fälle, IDs, URI-/Header-/
+Regel-/Audit-/Erwartungsbytes und Fristen bleiben gleich; synthetische Marker
+sind keine Originalfallabdeckung.
+
+Separat beobachtete Clients erhalten Deny 403 in allen vier Phasen,
+ursprüngliches P1-Redirect 302 nach `https://no-crs.invalid/redirect` und
+synthetisches P2/P3/P4-Redirect 307 mit den exakten Locations
+`https://example.test/mse1/p2?q=%2f#fragment`,
+`https://example.test/mse1/p3?q=%2f#fragment` und
+`https://example.test/mse1/p4?q=%2f#fragment`. Jeder Aktionsbody besteht exakt
+aus 17 Bytes `request rejected\n`; Allow-Bodies behalten die erwarteten
+24 Bytes. P1/P2-Aktionen lösen null Origin-Aufrufe aus; P3/P4 einen und
+bewahren die ursprünglichen Anfrageassertionen. Ursprüngliche Auditassertionen
+bestehen ebenfalls.
+
+Ursprüngliches angefordertes `engine_decision` und separater phasenrichtiger
+Hostbericht `phase1_intervention` bis `phase4_intervention` werden für Deny
+und Redirect unabhängig geprüft. OUTCOME meldet die abgeschlossene
+SDK-Änderung der Antwort; dies allein beweist keine spätere Zustellung.
+Tatsächliche Clientbytes, Status, Location und Origin-Aufrufe liefern diese
+getrennte begrenzte Beobachtung. Ein COMMIT der ursprünglichen Antwort wird
+nicht erfunden. Die P2-Aktionsbelege behalten `body_bytes_inspected=0` trotz
+positivem `body_bytes_seen`; ursprüngliche inhaltsprüfende Regel-IDs und
+tatsächliche Aktionen bestehen, ohne den Zähler als exakte Messung inspizierter
+Bytes auszulegen.
+
+Vier tatsächliche Cargo-Compiler-Artefaktbelege enthalten `fresh=false`:
+native Engine und WASM-Gast werden je Compiler in unabhängigen neuen Targets
+mit vorhandenem gesperrtem Paketcache frisch kompiliert. Native-/WASM-SHA256-Paare:
+
+| Tatsächlicher Compiler | SHA256 des nativen Engine-Dienstes | SHA256 des Guest-WASM |
+| --- | --- | --- |
+| 1.100.1 | `0d14e3bb6a6179d8be1e64718fa85a5fe1b5e959ba8c0ea7d9d09901bc185676` | `eb3c352192a584450d7d4f6021b75a56a0aeac156e268e4358646aa4ab7f3a3e` |
+| 1.90.0 | `aff4201b44a6a4d50f82c111447d135f1aebfc1abe9caf0c6181385eb25f961a` | `0db812974cfc0f3f970e63e25dbdf33bd842332e9002f71e44b84bec5bdf092e` |
+
+Alle 44 Engine-/Hostprozessgruppen enden ohne erzwungenen Abbruch mit Exitcode
+null; Fixturethreads und eigene Sockets sind entfernt. Der SHA256 des finalen
+privaten Belegmanifests lautet
+`ae12bee8175153147f288aab0e026bcce93d9aa54aa86b284894cd91ca59b5c9`.
+Die unabhängige rein lesende Ergebnisverifikation besteht mit Beleg-SHA256
+`383295ffacc660ec679516c5257c2895c1aceacef66b18831df01c289c64dca0`
+und Cutoff 2026-12-28T19:25:57.741632Z. Sie prüft exakte Clientbytes,
+alle 102 originalen Common-Integritätshashes, Produzenten-/Quellbindungen,
+normale Bereinigung und Abwesenheit erfasster Prozesse/Sockets erneut. Das
+ursprüngliche 82-Dateien-FAIL-Bundle zur Schemaklassifikation und das
+162-Dateien-Parser-FAIL-Bundle bleiben unverändert. Der finale PASS stammt aus
+neuen Ausführungen am korrigierten Kandidaten; ursprüngliche Fehlersummaries
+und Events werden nicht umetikettiert.
+
+Das Runtime-Paar bleibt das obige mit erwarteter Entwicklungskombination des
+Submoduls `connector_worktree_dirty=true` und sauberem Framework-Worktree.
+Spätere Readercommits sind weder neue Hostqualifikation noch Behauptung eines
+sauberen Standardpaars oder verifizierten PR. Verbindungs-/BEGIN-Kardinalität
+und Owner über beide Callbacks bleiben Quell-plus-Lauf-Folgerungen ohne direkte
+FD-/Syscall-, Peer-PID- oder VM-Identitätsmessung. Beide SDK-Puffer bleiben
+Pflicht; eigene Body-/Headerkopien sind keine gesamten Guest-/Host-Heapgrenzen.
+System-PCRE-Abhängigkeitshülle, Streaming-/First-Byte-Semantik, späte Aktionen,
+vollständiger Go-Ersatz und vollständige Profilabnahme bleiben bei 0/10 offen.
+Dieser Nachtrag aktualisiert nur Readerdokumentation, ohne neue Host-, Build-,
+kanonische oder Scannerläufe und ohne Produkt-, Inventar-, Archiv-, geschützte
+Pin- oder MRTS-Änderungen.
