@@ -1,7 +1,7 @@
 #!/bin/sh
 # Execute only the inventoried pinned-CRS profile, never a catalog discovery.
 set -eu
-SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd)
+SCRIPT_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 CONNECTOR_ROOT=${CONNECTOR_ROOT:?CONNECTOR_ROOT is required explicitly}
 connector=${1:?an inventoried connector is required}
 
@@ -34,7 +34,7 @@ run_native_haproxy_crs() {
     BUILD_ROOT=$NATIVE_HAPROXY_CRS_RUN_ROOT/build
     TMP_ROOT=$BUILD_ROOT/tmp
     RUNTIME_REPORT_OUTPUT_ROOT=$BUILD_ROOT/runtime-component-reports
-    CRS_RUNTIME_DIR=$NATIVE_HAPROXY_CRS_RUN_ROOT/crs
+    CRS_RUNTIME_DIR=$BUILD_ROOT/crs
     RUNTIME_COMPONENT_TARGET=haproxy
     export NATIVE_HAPROXY_CRS_RUN_ROOT BUILD_ROOT TMP_ROOT RUNTIME_REPORT_OUTPUT_ROOT
     export CRS_RUNTIME_DIR RUNTIME_COMPONENT_TARGET PYTHON
