@@ -95,6 +95,16 @@ and canonical Framework producer path. The HTTP-version regression explicitly
 rejects the unavailable request-only API and exercises the complete native HTX
 lifecycle for allowed requests, retaining finite logging and cleanup checks.
 
+The minimal NGINX adapter now configures its native event sink through the
+same `location_if_missing` setting as the canonical baseline adapter.
+The native HAProxy CRS entrypoint builds the verified HTX overlay and executes
+the pinned SQLi fixture with real allow and encoded-query controls. The
+isolated host must supply matching native intervention and SDK audit identities,
+including trigger 942270 and intervention 949110. Cleanup and upstream isolation
+are checked. This limited H1/phase-2 proof retains `UNATTESTED` compatibility
+fields and does not promote full-lifecycle capabilities. Exact runtime tuples
+and subsequent acceptance results are recorded separately.
+
 ## Changed files and tests
 
 - `connector_suite/modsecurity_connector_ci/lib/active_test_inventory.py`.
@@ -102,6 +112,9 @@ lifecycle for allowed requests, retaining finite logging and cleanup checks.
 - `tests/runners/live_matrix_hosts.py`.
 - `tests/runners/live_matrix_run.py`.
 - `tests/runners/test_live_matrix.py`.
+- `connector_suite/adapters/haproxy/harness/haproxy_htx_smoke_helper.py`.
+- `connector_suite/adapters/haproxy/harness/test_haproxy_htx_crs_case.py`.
+- `connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-active-crs-case.sh`.
 - `connector_suite/config/testing/active-cases.json`.
 - `connector_suite/reports/testing/test-selection-archive.generated.json`.
 - This English/German record pair and the paired change-record indices.
@@ -129,6 +142,7 @@ unknown command arguments or copy raw evidence.
 | Wrong CA negative control | Rejected with curl exit 60 | Expected rejection, not a successful TLS connection |
 | Bounded native integration selection | 20 executions / 23 cases PASS | Native base `bd8f79e`, private Framework candidate |
 | Runtime maintenance regression suite | 108 PASS | Twelve modules, native private base `8fc33cd`; real libModSecurity 3.0.18 probes and controlled shell/Git fixtures |
+| Native CRS audit controls | 10 PASS | Isolated transaction identity, canonical trigger, native intervention, duplicate records/fields and allow controls |
 | Inventory bindings and selection archive | PASS | Both official maintenance generators and checks; 60 default cases, 100 hard limit |
 
 The complete default Core run on native `bd8f79e` / Framework `d9a2c10`

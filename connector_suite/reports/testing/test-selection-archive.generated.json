@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "49d488bb96f75bbee00c9698610ef670fd6a50a16f64d6cf3aa5ba75331253fd",
+  "inventory_sha256": "1c632baae722c1afbf697964527a741cbca36634312f3bd3ccc878d19649b838",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -498,10 +498,28 @@
       "source_sha256": "dee760f59fc260d6e5b2f357c0891ed7e7a47229c6e460724dade56a85d853ce"
     }
   ],
-  "on_demand_definition_count": 6520,
+  "on_demand_definition_count": 6530,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/adapters/haproxy/harness/test_haproxy_htx_crs_case.py",
+      "on_demand_definitions": [
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_crs_case.NativeCrsAuditTests.test_native_deny_requires_matching_trigger_and_intervention",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_crs_case.NativeCrsAuditTests.test_allow_has_no_blocking_rule",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_crs_case.NativeCrsAuditTests.test_wrong_transaction_is_rejected",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_crs_case.NativeCrsAuditTests.test_client_identity_is_not_a_native_transaction",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_crs_case.NativeCrsAuditTests.test_missing_canonical_rule_is_rejected",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_crs_case.NativeCrsAuditTests.test_missing_intervention_rule_is_rejected",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_crs_case.NativeCrsAuditTests.test_wrong_native_phase_is_rejected",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_crs_case.NativeCrsAuditTests.test_blocking_allow_audit_is_rejected",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_crs_case.NativeCrsAuditTests.test_multiple_transactions_are_rejected",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_crs_case.NativeCrsAuditTests.test_duplicate_json_fields_are_rejected"
+      ],
+      "source": "framework/connector_suite/adapters/haproxy/harness/test_haproxy_htx_crs_case.py",
+      "source_sha256": "2114662e694ceaaabed8de7983856e85d24ca9c6bc1855931bb5791e98c4b13e"
+    },
     {
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/adapters/haproxy/harness/test_haproxy_htx_smoke_helper.py",

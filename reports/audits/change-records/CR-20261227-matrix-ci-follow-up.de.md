@@ -97,6 +97,17 @@ HTTP-Version-Regression prüft die Ablehnung der nicht verfügbaren
 Request-only-API und durchläuft für erlaubte Anfragen den vollständigen nativen
 HTX-Lebenszyklus einschließlich genau einmaligem Logging und Cleanup.
 
+Der minimale NGINX-Adapter konfiguriert seinen nativen Ereignissink nun mit
+demselben `location_if_missing`-Schalter wie der kanonische Baseline-Adapter.
+Der native HAProxy-CRS-Einstieg baut das verifizierte HTX-Overlay und prüft das
+gepinnte SQLi-Fixture mit echten Allow- und kodierten Query-Kontrollen. Der
+isolierte Host muss übereinstimmende native Interventions- und SDK-Audit-IDs
+einschließlich Trigger 942270 und Intervention 949110 liefern. Cleanup und
+Upstream-Isolation werden geprüft. Dieser begrenzte H1-/Phase-2-Nachweis behält
+die `UNATTESTED`-Kompatibilitätsfelder; Full-Lifecycle-Capabilities werden nicht
+hochgestuft. Exakte Runtime-Tupel und spätere Abnahmeergebnisse werden separat
+festgehalten.
+
 ## Geänderte Dateien und Tests
 
 - `connector_suite/modsecurity_connector_ci/lib/active_test_inventory.py`.
@@ -104,6 +115,9 @@ HTX-Lebenszyklus einschließlich genau einmaligem Logging und Cleanup.
 - `tests/runners/live_matrix_hosts.py`.
 - `tests/runners/live_matrix_run.py`.
 - `tests/runners/test_live_matrix.py`.
+- `connector_suite/adapters/haproxy/harness/haproxy_htx_smoke_helper.py`.
+- `connector_suite/adapters/haproxy/harness/test_haproxy_htx_crs_case.py`.
+- `connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-active-crs-case.sh`.
 - `connector_suite/config/testing/active-cases.json`.
 - `connector_suite/reports/testing/test-selection-archive.generated.json`.
 - Dieses englisch-deutsche Record-Paar und die gepaarten Change-Record-Indizes.
@@ -131,6 +145,7 @@ keine unbekannten Befehlsargumente und kopiert keine Rohevidenz.
 | Negative Kontrolle mit falscher CA | Mit Curl-Exit 60 abgewiesen | Erwartete Ablehnung, keine erfolgreiche TLS-Verbindung |
 | Begrenzte native Integrationsauswahl | 20 Ausführungen / 23 Fälle PASS | Native Basis `bd8f79e`, privater Framework-Kandidat |
 | Regressionen der Runtime-Wartung | 108 PASS | Zwölf Module, private native Basis `8fc33cd`; echte libModSecurity-3.0.18-Probes und kontrollierte Shell-/Git-Fixtures |
+| Native CRS-Audit-Kontrollen | 10 PASS | Isolierte Transaktionsidentität, kanonischer Trigger, native Intervention, doppelte Records/Felder und Allow-Kontrollen |
 | Inventarbindungen und Auswahlarchiv | PASS | Beide offiziellen Generatoren und Prüfungen; 60 Standardfälle, feste Obergrenze 100 |
 
 Der vollständige Standard-Core-Lauf auf Native `bd8f79e` / Framework `d9a2c10`
