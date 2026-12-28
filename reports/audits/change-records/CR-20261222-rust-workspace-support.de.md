@@ -2313,3 +2313,27 @@ Hostlauf um: Ursprüngliche FAIL-Summary und Events bleiben unveränderlich.
 Ruff-Check und -Format bestehen. MSRV-Hostausführung bleibt bis zu Roots Freeze
 des korrigierten tatsächlichen Kandidaten NOT_RUN; beide vollständigen Host-Lanes
 benötigen danach frische Qualifikation.
+
+
+#### Literale Prozentsequenzen in separaten Redirect-Markern erhalten
+
+Der nächste echte Stable-Lauf an Parent `90690b9b` / Framework `78663310` behält
+aggregiert FAIL nach acht bestandenen HTTP-/Native-Transaktionen und 36
+Originalevents: Alle fünf ursprünglichen Aktions-YAMLs und die drei
+Allow-Kontrollen bestehen. Der separate P2-Redirect-Marker scheitert danach
+beim Native-Start vor HTTP oder nativer Transaktion; P3/P4-Redirect-Marker und
+MSRV bleiben unausgeführt.
+
+Der unveränderte tatsächliche SDK-3.0.19-Parser reproduziert die Ablehnung der
+exakten gespeicherten Markerbytes: Ein einfach quotiertes Redirect-Prädikat
+behandelt literales `%2f` als Variablenanfang. Private Kopien aller drei
+Markereingaben laden alle sechs Regeln ohne Warnung, wenn ausschließlich die
+beiden inneren Redirect-Quotes entfallen. Die einzeilige Frameworkkorrektur
+erzeugt exakt diese geprüften Bytes. URLs einschließlich `%2f#fragment`, Status
+307, Regel-IDs, Phasen, Anfragebytes, Original-YAMLs und alle tatsächlichen
+Client-/Origin-/Lebenszykluserwartungen bleiben exakt. Beide früheren
+FAIL-Bundles bleiben unveränderlich. Die drei bestehenden expliziten Hostmarker
+sind die funktionalen Regressionen; kein String-/AST-Spiegeltest wird ergänzt.
+Alle 21 gezielten Guards, Ruff-Check/-Format und Diffprüfung bestehen. Dies belegt
+nur die Regelmaterialisierung; ein tatsächlicher korrigierter Kandidat und beide
+echten Host-Lanes bleiben vor einem neuen aggregierten Runtime-PASS erforderlich.
