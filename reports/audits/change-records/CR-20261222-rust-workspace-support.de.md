@@ -1822,3 +1822,69 @@ Dokumentations- und 299+120-Quellprüfung werden getrennt erfasst. Root übernim
 den reinen Dokumentations-Follow-up, normale Veröffentlichung und CI am neuen
 Head. Dies bleibt Quell-/Inventarnachweis, keine Standard-Paar-Abnahme, kein
 Traefik-Host- oder Vollprofilnachweis. Die vollständige Abnahme bleibt bei 0/10.
+
+
+### Separater funktionaler Traefik-WASM-MSE1-Lane-Kandidat, 2026-12-28
+
+Der veröffentlichte Parent `d11f3a927b4aeafd77dfa03d8460eb6e862cb5d5` ergänzt
+genau zwölf Dateien in `modsecurity-connectors/traefik/wasm-mse1-handoff/`:
+eigenes Manifest/Lock und zehn Rust-Module. Maßgebliche Git-Mitgliedschaft
+belegt 311 Parent-Eingaben neben den ursprünglichen 120 Framework-Inventar-
+eingaben; alle vierzehn Rust-Zeilen enthalten jetzt dieselben 431 Indizes.
+Ursprüngliche dreizehn Kernfälle/ein Overflow-Spezialist samt Definitionen,
+Selektoren, Budgets und Assertions bleiben gleich. Die erste Quellprüfung
+scheitert am mit `0600` statt Git-`0644` materialisierten veröffentlichten
+Guest-Lock. Root ändert ausschließlich diesen Dateimodus bei unveränderter
+Inode und Bytes. Ein neuer vollständiger 311+120-Snapshot besteht danach;
+der ursprüngliche Fehllauf bleibt erhalten.
+
+Die neue direkte Lane `traefik-wasm-mse1-handoff` bleibt vom unveränderten
+SDK-API-Modus getrennt und baut tatsächliche Native-EngineService-/Parent-
+WASI-Guest-Artefakte auf frischen Targets. Sie bindet physischen Compiler,
+gesperrtes Guest-SDK 1.2.0, gewähltes Native-SDK 3.0.19, Traefik 3.8.3,
+Quelleingaben und ursprüngliche Assertions. Der ursprüngliche Fall
+`v3_request_headers_names_pass_no_match.yaml` wird unverändert für Allow
+und denselben Allow mit gemessener Origin-Wartezeit über 500 ms gewählt.
+Eine separate P1-TX-Markerdefinition prüft in P3/P4 jeweils Existenz und Wert.
+Sie verändert oder imitiert keinen ursprünglichen Korpusfall. Anfrage und
+Antwort sind gepuffert; Listener-Adresse/-Port stammen aus der echten Fixture.
+
+Der Native-Validator erhält originale IDs `traefik-<seq>` und verwendet die
+vorhandene vollständige Common-Hashprojektion. Tatsächliche Engine-ELF-/
+Bibliotheks-Livemaps, private originale Eventdatei und nativefreier Traefik-
+Prozess werden separat gebunden. Eine erfolgreiche direkte UDS-Verbindung/
+BEGIN und der ursprüngliche Owner über beide Callbacks sind ausdrücklich
+Quell-plus-Lauf-Folgerungen aus Verbindungsquote eins, terminalem Serviceende,
+einer originalen Native-P1-P4-Transaktion und veröffentlichtem ContextSlot-/
+RequestHandoff-Quellcode. Dies sind keine Syscall-Zählungen oder direkten
+Peer-PID-Beobachtungen. SDK-Mutationen belegen kein COMMIT, HostOutcome oder
+disruptive physische Aktion. Vollständige effektive Konfiguration/Include-
+Hülle und vollständige Profilabnahme bleiben eigene Anforderungen.
+
+TDD hält zuerst einen Importfehler des fehlenden Moduls fest; danach bestehen
+vierzehn neue funktionale Guards. Die Membership-Fixture scheitert zuerst mit
+`299 != 311`; die zwei geänderten CI-SHA-Erwartungen scheitern zuerst an neun
+SHA-Assertions in fünf Methoden. Nach minimaler veröffentlichter Quellaufnahme
+und Workflow-Pin bestehen die vorhandenen fünf Setup- und siebzehn Katalog-/
+Controller-Tests sowie sechs vorhandene Indexkontrollen. Die endgültige neue
+Vierzehner-Guard-Selektion besteht separat. Eine zusätzliche unveränderte
+SDK-Regressionsselektion hat zuerst 24 PASS/einen AF_UNIX-Pfadlängenfehler
+im vorhandenen Cleanup-Test. Die einzige freigegebene Wiederholung nutzt
+einen vorhandenen kurzen privaten Task-Temp-Elternpfad und besteht alle 25
+Tests; alter Quellcode, Assertions, Fristen und globaler Umask bleiben gleich.
+Beide ursprünglichen Fehlläufe bleiben erhalten.
+
+Beide kanonischen Binding-Sequenzen check/apply/check verifizieren ohne
+Hashdrift oder Legacy-Schreibänderung. Legacy bleibt bytegleich mit 75/98
+Standardausführungen/-fällen, 1060/2457 Spezialistenausführungen/-fällen und
+523/234 Framework-/Parent-Eingaben. Der vorhandene Generator archiviert
+10125 verfügbare Definitionen in 764 Quellen, darunter vierzehn neue Guard-
+Definitionen; dies sind keine ausgeführten WAF-Fälle. Fokussiertes Ruff/Format
+und Actionlint/ShellCheck bestehen. Der Kindkontext bleibt `022`; private
+Belege verwenden `0600`-Dateien und `0700`-Verzeichnisse. Der eine unveränderliche
+kanonische Inventarfall, frische Artefakte und echte Hostbeobachtungen warten
+an diesem Punkt auf einen tatsächlich lokal committeten Framework-Kandidaten.
+Hier wird kein Hostergebnis, Gesamtsuite-PASS oder vollständige Profilabnahme
+behauptet. Root besitzt echten Kandidaten, Auslieferung und aktuelle CI;
+aufgezeichneter Parent-Framework-Pin `42f34b33` und MRTS `488e7538` bleiben
+gleich. Vollständige Abnahme bleibt 0/10.

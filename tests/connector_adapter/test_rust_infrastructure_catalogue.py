@@ -192,11 +192,11 @@ class RustInfrastructureCatalogueTests(unittest.TestCase):
         self.assertEqual(
             self.rust["connector_source_paths"], self.registry["source_policy"]["paths"]
         )
-        self.assertEqual(len(self.rust["connector_source_paths"]), 299)
+        self.assertEqual(len(self.rust["connector_source_paths"]), 311)
         self.assertEqual(len(self.rust["source_bindings"]), 120)
         for row in self.rust["executions"] + self.rust["offline_unit_exceptions"]:
             with self.subTest(execution=row["id"]):
-                self.assertEqual(row["sources"], list(range(419)))
+                self.assertEqual(row["sources"], list(range(431)))
         self.assertTrue(
             {
                 "modsecurity-connectors/engvoyext_proc/src/worker_pool/composite.rs",
@@ -211,6 +211,18 @@ class RustInfrastructureCatalogueTests(unittest.TestCase):
                 "modsecurity-connectors/traefik/src/engine_response/tests.rs",
                 "modsecurity-connectors/traefik/tests/engine_response.rs",
                 "modsecurity-connectors/traefik/tests/engine_response/fixture.rs",
+                "modsecurity-connectors/traefik/wasm-mse1-handoff/Cargo.lock",
+                "modsecurity-connectors/traefik/wasm-mse1-handoff/Cargo.toml",
+                "modsecurity-connectors/traefik/wasm-mse1-handoff/src/budget.rs",
+                "modsecurity-connectors/traefik/wasm-mse1-handoff/src/config.rs",
+                "modsecurity-connectors/traefik/wasm-mse1-handoff/src/context.rs",
+                "modsecurity-connectors/traefik/wasm-mse1-handoff/src/guest.rs",
+                "modsecurity-connectors/traefik/wasm-mse1-handoff/src/lib.rs",
+                "modsecurity-connectors/traefik/wasm-mse1-handoff/src/main.rs",
+                "modsecurity-connectors/traefik/wasm-mse1-handoff/src/metadata.rs",
+                "modsecurity-connectors/traefik/wasm-mse1-handoff/src/session.rs",
+                "modsecurity-connectors/traefik/wasm-mse1-handoff/src/tests.rs",
+                "modsecurity-connectors/traefik/wasm-mse1-handoff/src/transport.rs",
             }.issubset(self.rust["connector_source_paths"])
         )
         self.assertEqual(len(self.legacy["executions"]), 75)

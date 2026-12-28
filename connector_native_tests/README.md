@@ -889,3 +889,63 @@ executed WAF cases. Default80 selectors/100 cases, release/pin identities and
 original cases/expectations stay unchanged. H3, client abort/upstream reset,
 large/slow bodies, full streaming/configuration/C parity, fault/load/native
 memory and complete profile acceptance remain open. Full acceptance is0/10.
+
+
+## Separate Traefik WASM MSE1 Allow handoff lane
+
+`connector_native_tests.traefik_wasm_mse1` selects the explicit
+`traefik-wasm-mse1-handoff` profile. It builds the published Parent Guest
+`modsecurity-connectors/traefik/wasm-mse1-handoff` and the actual
+`traefik_engine_service` on fresh, separate native/WASI targets. It requires
+actual Traefik 3.8.3, locked Guest SDK 1.2.0, native SDK 3.0.19 and an explicitly
+selected physical Rust compiler with its preinstalled `wasm32-wasip1` library.
+The existing SDK API investigation remains separate with its original
+40 HTTP/64 callback/zero-native result. This lane does not reuse its fake peer.
+
+After setting the ordinary explicit Parent/Framework/source/output environment:
+
+```sh
+export ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=traefik-wasm-mse1-handoff
+"$PYTHON" -P -m connector_native_tests.traefik_wasm_mse1 \
+  --traefik-binary /external/private/traefik \
+  --traefik-sha256 <selected-ELF-sha256> --traefik-version 3.8.3 \
+  --toolchain-root /external/private/selected-toolchain/bin \
+  --compiler-version 1.100.1 --cargo-home /external/existing-cargo-cache \
+  --sdk-prefix /external/private/sdk-v3.0.19/prefix \
+  --target-root /external/private/fresh-empty-target \
+  --socket-parent /external/private/short-owned-socket-parent
+```
+
+The target and socket parents must already be physical owned `0700` directories;
+the target must be empty. The socket parent must leave room for the direct
+`/s` and preflight `/p` paths within the 107-byte Unix-socket limit. Scenarios
+run sequentially with one quota-limited engine and one Traefik process each.
+The same-context runtime preflight precedes traffic. Readiness uses engine
+stdout/socket metadata and the Traefik administration endpoint; it never opens
+a readiness connection to the quota-one native UDS. Cargo runs offline/locked.
+No artifacts are relabelled from protected earlier targets.
+
+The first two runs reuse the unchanged original
+`tests/cases/negative-pass-through/v3_request_headers_names_pass_no_match.yaml`,
+including rule 3362, GET `/`, `X-Smoke-Header`, status 200 and the original
+`TEST-OK-IF-YOU-SEE-THIS` assertion. The second runs the same definition with
+a measured origin wait above 500 ms; it does not change case deadlines or the
+Guest connect budget. A third, separate native-state marker uses the same HTTP
+shape but its own rules: only P1 sets TX value 47, and both P3/P4 check presence
+and value. It is not an original corpus case. Request and response buffering
+remain mandatory; the trusted listener IP/port come from the actual fixture.
+
+Receipts retain selected source/lock/compiler/ELF/WASM/SDK hashes, actual engine
+module/library maps, the native-free Traefik maps and the original engine event
+file. The narrow validator preserves native `traefik-<seq>` IDs and calls the
+existing Common event-integrity projection for P1-P4 and one normal cleanup.
+One successful UDS connection/BEGIN and the original cross-callback owner are
+explicitly a source-plus-run inference from quota one, terminal service exit,
+one original transaction and the published Guest ContextSlot/RequestHandoff.
+They are not syscall counts or direct peer-PID observations. Runtime scalar
+observations do not attest complete effective configuration or include closure.
+PASS requires natural engine completion, unforced host exit, joined fixture
+threads and removed owned socket. No COMMIT, HostOutcome or disruptive physical
+action is inferred from SDK mutations. Actual run results are recorded in the
+[existing Change Record](../reports/audits/change-records/CR-20261222-rust-workspace-support.md);
+full-profile acceptance remains 0/10.

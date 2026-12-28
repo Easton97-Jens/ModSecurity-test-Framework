@@ -950,3 +950,67 @@ Standard80 Selektoren/100 Fälle, Release-/Pin-Identitäten sowie Altfälle und
 Erwartungen bleiben erhalten. H3, Client-Abbruch/Upstream-Reset, große/langsame
 Bodies, vollständiges Streaming/Konfiguration/C-Parität, Fehler-/Last-/native
 Speicherprüfung und vollständige Profilabnahme bleiben offen. Gesamtstand0/10.
+
+
+## Separate Traefik-WASM-MSE1-Lane für den Allow-Handoff
+
+`connector_native_tests.traefik_wasm_mse1` wählt das explizite Profil
+`traefik-wasm-mse1-handoff`. Die Lane baut den veröffentlichten Parent-Guest
+`modsecurity-connectors/traefik/wasm-mse1-handoff` und den tatsächlichen
+`traefik_engine_service` auf frischen, getrennten Native-/WASI-Targets. Sie
+verlangt tatsächliches Traefik 3.8.3, gesperrtes Guest-SDK 1.2.0, Native-SDK
+3.0.19 und einen explizit gewählten physischen Rust-Compiler samt vorhandener
+`wasm32-wasip1`-Bibliothek. Die bisherige SDK-API-Untersuchung bleibt mit ihrem
+ursprünglichen Ergebnis 40 HTTP/64 Callbacks/Null Native getrennt. Ihr
+simulierter Peer wird hier nicht wiederverwendet.
+
+Nach Setzen der üblichen expliziten Parent-/Framework-/Quell-/Ausgabeumgebung:
+
+```sh
+export ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=traefik-wasm-mse1-handoff
+"$PYTHON" -P -m connector_native_tests.traefik_wasm_mse1 \
+  --traefik-binary /external/private/traefik \
+  --traefik-sha256 <selected-ELF-sha256> --traefik-version 3.8.3 \
+  --toolchain-root /external/private/selected-toolchain/bin \
+  --compiler-version 1.100.1 --cargo-home /external/existing-cargo-cache \
+  --sdk-prefix /external/private/sdk-v3.0.19/prefix \
+  --target-root /external/private/fresh-empty-target \
+  --socket-parent /external/private/short-owned-socket-parent
+```
+
+Target- und Socket-Eltern müssen bereits physische eigene `0700`-Verzeichnisse
+sein; das Target muss leer sein. Der Socket-Elternpfad muss Platz für direkte
+`/s`- und Preflight-`/p`-Pfade innerhalb der Unix-Socket-Grenze von 107 Bytes
+lassen. Szenarien laufen nacheinander mit je einem quotierten Engineprozess
+und einem Traefikprozess. Der Runtime-Preflight im selben Ausführungskontext
+liegt vor dem Verkehr. Bereitschaft verwendet Engine-stdout/Socket-Metadaten
+und den Traefik-Verwaltungsendpunkt; sie öffnet keine Bereitschaftsverbindung
+zum Native-UDS mit Quote eins. Cargo läuft offline/locked. Frühere geschützte
+Targets werden nicht als neue Artefakte umetikettiert.
+
+Die ersten beiden Läufe verwenden unverändert den ursprünglichen Fall
+`tests/cases/negative-pass-through/v3_request_headers_names_pass_no_match.yaml`,
+einschließlich Regel 3362, GET `/`, `X-Smoke-Header`, Status 200 und ursprünglicher
+`TEST-OK-IF-YOU-SEE-THIS`-Erwartung. Der zweite führt dieselbe Definition mit
+gemessener Origin-Wartezeit über 500 ms aus; Fallfristen und Connect-Budget des
+Guests bleiben gleich. Ein dritter separater Native-Zustandsmarker verwendet
+dieselbe HTTP-Form mit eigenen Regeln: Nur P1 setzt TX-Wert 47; P3 und P4 prüfen
+jeweils Existenz und Wert. Dies ist kein ursprünglicher Korpusfall. Anfrage und
+Antwort bleiben gepuffert; vertrauenswürdige Listener-IP und -Port stammen aus
+der tatsächlichen Fixture.
+
+Receipts behalten ausgewählte Quell-/Lock-/Compiler-/ELF-/WASM-/SDK-Hashes,
+tatsächliche Engine-Modul-/Bibliotheksmaps, nativefreie Traefik-Maps und die
+ursprüngliche Engine-Eventdatei. Der enge Validator erhält originale Native-IDs
+`traefik-<seq>` und nutzt die vorhandene Common-Eventintegritätsprojektion für
+P1-P4 und genau eine normale Bereinigung. Eine erfolgreiche UDS-Verbindung/BEGIN
+und der ursprüngliche Owner über beide Callbacks sind ausdrücklich eine
+Quell-plus-Lauf-Folgerung aus Quote eins, terminalem Serviceende, einer originalen
+Transaktion und dem veröffentlichten Guest-ContextSlot/RequestHandoff. Dies
+sind keine Syscall-Zählung oder direkte Peer-PID-Beobachtung. Runtime-Skalare
+attestieren keine vollständige effektive Konfiguration oder Include-Hülle.
+PASS verlangt natürliches Engineende, ungezwungenes Hostende, beendete
+Fixture-Threads und entfernten eigenen Socket. SDK-Mutationen belegen kein
+COMMIT, HostOutcome oder disruptive physische Aktion. Tatsächliche Laufergebnisse
+stehen im [bestehenden Change Record](../reports/audits/change-records/CR-20261222-rust-workspace-support.de.md);
+die vollständige Profilabnahme bleibt 0/10.

@@ -93,6 +93,7 @@ jobs:
           tests.connector_adapter.test_envoy_catalog_lane
           tests.connector_adapter.test_envoy_worker_lane
           tests.connector_adapter.test_traefik_wasm_api
+          tests.connector_adapter.test_traefik_wasm_mse1
 
       - name: Test direct commands and authenticated fixture staging
         env:
@@ -128,7 +129,7 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/connector_suite
           ON_DEMAND_TESTS: "1"
-          RUST_GUARD_PARENT_SHA: f991abb1cc95e4d68df3a6826064297adeb87ad3
+          RUST_GUARD_PARENT_SHA: d11f3a927b4aeafd77dfa03d8460eb6e862cb5d5
         run: |
           set -euo pipefail
           umask 077

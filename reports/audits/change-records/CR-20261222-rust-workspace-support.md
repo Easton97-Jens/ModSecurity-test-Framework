@@ -1674,3 +1674,62 @@ step above; final documentation and 299+120 source verification are recorded
 separately. Root owns the documentation-only follow-up, normal publication and
 new-head CI. This remains source/inventory proof, not a standard recorded-pair
 acceptance, Traefik host or complete profile. Full acceptance remains 0/10.
+
+
+### Separate functional Traefik WASM MSE1 lane candidate, 2026-12-28
+
+Published Parent `d11f3a927b4aeafd77dfa03d8460eb6e862cb5d5` adds exactly
+twelve files in `modsecurity-connectors/traefik/wasm-mse1-handoff/`: its own
+manifest/lock and ten Rust modules. Authoritative Git membership establishes
+311 Parent inputs alongside the original 120 Framework inventory inputs; all
+fourteen Rust rows now contain the same 431 indices. The original thirteen
+core cases/one overflow specialist and their definitions, selectors, budgets
+and assertions stay unchanged. Initial source inspection fails because the
+published Guest lock is materialized with mode `0600` instead of Git `0644`.
+Root changes only that file mode, preserving inode and bytes. A new complete
+311+120 snapshot then passes; the original failure is retained.
+
+The new direct `traefik-wasm-mse1-handoff` lane is separate from the unchanged
+SDK-only API mode and builds actual native EngineService/Parent WASI Guest
+artifacts on fresh targets. It binds physical compiler, locked Guest SDK 1.2.0,
+selected native SDK 3.0.19, Traefik 3.8.3, source inputs and original assertions.
+The original `v3_request_headers_names_pass_no_match.yaml` is selected unchanged
+for Allow and the same Allow with measured origin wait above 500 ms. A separate
+P1 TX-marker definition checks presence and value in both P3/P4. It does not
+change or impersonate an original corpus case. Both request and response are
+buffered; listener address/port are from the actual fixture.
+
+The native validator preserves original `traefik-<seq>` IDs and uses the
+existing complete Common hash projection. Actual engine ELF/library live maps,
+private original event file and native-free Traefik process are bound separately.
+One successful direct UDS connection/BEGIN and the original owner across both
+callbacks are explicitly source-plus-run inferences from the one-connection
+quota, terminal service completion, one original native P1-P4 transaction and
+published ContextSlot/RequestHandoff source. They are not syscall counts or
+direct peer-PID observations. SDK mutations do not prove COMMIT, HostOutcome
+or disruptive physical actions. Complete effective configuration/include
+closure and full-profile acceptance remain separate requirements.
+
+TDD first records one missing-module import error, then fourteen new functional
+guards pass. The membership fixture first fails `299 != 311`; the two changed
+CI SHA expectations first fail nine SHA assertions in five methods. After the
+minimal published-source admission and workflow pin, the existing five setup
+and seventeen catalogue/controller tests pass, as do six existing indexed
+controls. The final new fourteen-guard selection passes separately. An extra
+unchanged SDK regression selection initially has 24 passes/one AF_UNIX path-
+length error in its existing cleanup test. Its one authorized repeat uses an
+existing short private task temp parent and passes all 25 tests; no old source,
+assertion, deadline or global umask changes. Both original failures remain.
+
+Both canonical binding check/apply/check sequences verify without hash drift
+or Legacy writes. Legacy remains byte-identical with 75/98 default executions/
+cases, 1060/2457 specialist executions/cases and 523/234 Framework/Parent inputs.
+The existing generator archives 10125 available definitions in 764 sources,
+including fourteen new guard definitions; these are not executed WAF cases.
+Focused Ruff/format and Actionlint/ShellCheck pass. Child context stays `022`;
+private evidence uses `0600` files and `0700` directories. The one immutable
+canonical inventory case, fresh artifacts and actual host observations remain
+pending a real locally committed Framework candidate at this point. No host
+result, whole-suite pass or full-profile acceptance is claimed here. Root owns
+the real candidate, delivery and current-head CI; recorded Parent Framework
+pin `42f34b33` and MRTS `488e7538` are unchanged. Full acceptance remains 0/10.
