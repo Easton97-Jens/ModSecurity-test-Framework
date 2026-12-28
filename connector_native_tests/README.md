@@ -1043,6 +1043,95 @@ large/slow bodies, full streaming/configuration/C parity, fault/load/native
 memory and complete profile acceptance remain open. Full acceptance is0/10.
 
 
+## Native NGINX HTTP/3 lane and optional client
+
+`connector_native_tests.nginx_h3` selects the explicit on-demand profile
+`nginx-rust-native-h3`. It adapts the native H2 fixture with a persistent HTTP/3
+client process. It never installs dependencies, builds hosts, changes the
+default case selection or falls back to TCP/H2. The current source/guard
+checkpoint is preparation; no actual H3 runtime PASS is claimed here.
+
+The optional standalone client requires CPython 3.15.3 on Linux x86_64 in a
+**separate task-owned venv**. Its direct dependency is aioquic 1.10.0; eight
+transitive packages and all nine exact wheel hashes are pinned in
+[nginx-h3-client-linux-x86_64.txt](../connector_suite/modsecurity_connector_ci/requirements/nginx-h3-client-linux-x86_64.txt).
+After separately authorizing and creating that venv, install only its locked
+binary wheels and check their compatibility:
+
+```sh
+"$CLIENT_PYTHON" -m pip install --require-hashes --only-binary=:all: \
+  -r "$FRAMEWORK_SOURCE/connector_suite/modsecurity_connector_ci/requirements/nginx-h3-client-linux-x86_64.txt"
+"$CLIENT_PYTHON" -m pip check
+```
+
+The standard Framework venv, system packages and automatic CI selection stay
+unchanged. The client identity includes actual Python/package versions and
+consumed aioquic source hashes. This dependency contract is not a general
+distribution or combined-license guarantee.
+
+Run the lane with both Framework import roots, the normal explicit Parent and
+Framework context, the approved root-master execution context, and an external
+output root:
+
+```sh
+env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=nginx-rust-native-h3 \
+  CONNECTOR_ROOT="$CONNECTOR_ROOT" CONNECTOR_REVISION="$CONNECTOR_REVISION" \
+  TEST_ROOT="$FRAMEWORK_SOURCE" FRAMEWORK_ROOT="$FRAMEWORK_SOURCE" \
+  PYTHONPATH="$FRAMEWORK_SOURCE:$FRAMEWORK_SOURCE/connector_suite" \
+  "$PYTHON" -P -m connector_native_tests.nginx_h3 \
+  --build-review /external/private/nginx-h3-build-review.json \
+  --build-review-sha256 <exact-lowercase-sha256> \
+  --nginx-version 1.31.11 --rust-version 1.100.1 \
+  --client-python "$CLIENT_PYTHON" \
+  --worker-parent /external/traversable/task-tmp
+```
+
+The private build review must record factual completed build checks, status
+`PASS_NGINX_H3_BUILD_REVIEW`, `nginx_version`, `rust_version`, the current
+`connector_rust_source_sha256`, absolute `nginx_source`/`nginx_build`, and a
+closed `artifacts` object containing `nginx`, `module` and `libmodsecurity`
+path/SHA256 records. Its `runtime_inputs` map includes the selected source's
+`src/core/nginx.h`, build `Makefile` and `ngx_auto_config.h`, with HTTP/3 enabled.
+It is build evidence only. Historical H1/H2 receipts cannot satisfy this new
+source/ABI contract. Host/module/SDK artifacts are immutable during execution.
+
+The selected stock host needs `--with-http_v3_module`, TLS and a freshly bound
+Rust module; cached official archives can be extracted to new source/build/
+prefix roots. The fixture reserves UDP separately from the existing TCP-only
+port preflight. It retains root/chown/worker/path checks, trusts a private
+fixture CA and requires actual ALPN h3 plus a TLS 1.3 negotiated cipher from
+aioquic's original handshake event. Raw payloads, TLS secrets, packet traces
+and raw QUIC connection identifiers are not stored.
+
+The fixture selects nineteen synthetic requests: native P1/P2/P3 deny, Safe
+full-body continuation, Strict/default-Off original server `StreamReset`
+0x102, an unaffected concurrent stream, later follow-up on the same persistent
+QUIC client, disabled bypass, HEAD, four overlapping requests, a split/file
+request body, and initial/reloaded workers. Actual response lengths/SHA256,
+status and original FIN/reset events are retained. The client JSON keeps the
+overall result in `status` and the per-stream HTTP status map in
+`response_status` as separate fields. The selected stock source
+uses stream IDs 0/4/8 and sets `$connection_requests=(stream_id>>2)+1`; the
+runner checks this ordinal per unique synthetic URI and original native ID.
+`$connection` is a different virtual connection for each H3 stream and is never
+used as the H2 shared-connection invariant. Original Common hashes/sequences,
+P1–P4 and single cleanup remain required; a client reset never fabricates a
+separate native transport event. Client UDP closure, normal host exit/reload,
+no surviving process group, worker projection and private key removal are
+checked under the unchanged 600-second invocation budget.
+
+Focused optional guards run with the client venv and both import roots:
+
+```sh
+env PYTHONPATH="$FRAMEWORK_SOURCE:$FRAMEWORK_SOURCE/connector_suite" \
+  "$CLIENT_PYTHON" -B -m unittest tests.connector_adapter.test_nginx_h3_lane -v
+```
+
+They exercise actual aioquic request/reset/H3 event classes without network
+traffic, plus wire/host association, fresh artifact selection and failure
+cleanup. Their result does not establish a real QUIC handshake or hosted
+NGINX transaction; actual host receipts remain a separate required layer.
+
 ## Separate Traefik WASM MSE1 Allow handoff lane
 
 `connector_native_tests.traefik_wasm_mse1` selects the explicit

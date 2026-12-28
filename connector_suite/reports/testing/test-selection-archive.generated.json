@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10147,
+  "on_demand_definition_count": 10165,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14851,6 +14851,32 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_nginx_h3_lane.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.ReceiptBoundaryTests.test_main_serialized_receipt_preserves_http_status_map_for_validator",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.WireTests.test_real_h3_reset_and_followup_schema_accepts_zero_and_four",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.WireTests.test_tls13_cipher_certificate_and_alpn_are_required",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.WireTests.test_tcp_or_unobserved_udp_cannot_prove_quic",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.WireTests.test_strict_requires_original_h3_reset_not_fin_or_h2_code",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.WireTests.test_reset_cannot_substitute_complete_body_or_missing_original_event",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.WireTests.test_followup_requires_later_send_on_same_persistent_connection",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.WireTests.test_exact_status_body_digest_and_unforced_client_cleanup_are_required",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.HostJoinTests.test_distinct_h3_virtual_connections_join_original_stream_ordinals",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.HostJoinTests.test_wrong_stream_ordinal_worker_or_hq_fails",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.HostJoinTests.test_duplicate_path_or_false_disabled_native_owner_fails",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.ClientEventTests.test_real_request_api_allocates_zero_and_four_and_reset_keeps_peer_pending",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.ClientEventTests.test_actual_h3_event_types_record_exact_bytes_and_original_fin",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.ClientEventTests.test_unsolicited_or_duplicate_reset_is_not_an_original_terminal",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.AdmissionTests.test_exact_fresh_h3_artifacts_and_selected_abi_are_accepted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.AdmissionTests.test_legacy_or_source_changed_review_refuses_before_lane_allocation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.AdmissionTests.test_changed_abi_and_rebound_non_h3_abi_both_refuse",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.CleanupTests.test_wire_failure_still_stops_owned_process_and_removes_tls_key"
+      ],
+      "source": "framework/tests/connector_adapter/test_nginx_h3_lane.py",
+      "source_sha256": "85cfaed5d6bb0fa6403255939405cc34c8d8b54a4bff99cb2adda59378bb286d"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_nginx_native_lane.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.NativeNginxReaderTests.test_bounded_read_detects_short_content_length_without_incomplete_read_exception",
@@ -15000,7 +15026,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_supply_receipt_requires_exactly_one_started_method_without_skips_or_expected_failure"
       ],
       "source": "framework/tests/connector_adapter/test_rust_infrastructure_catalogue.py",
-      "source_sha256": "8e0fbecbe5b7aad876018863bc02fb68343d466651d217c06ef716263047cfaa"
+      "source_sha256": "97d608ce540ab5525fa18a93f35ff5021b340088fbcb32068de811f8a41481f1"
     },
     {
       "contains_selected_definitions": [],
