@@ -2155,3 +2155,56 @@ official archive generator records10165 available definitions in766 sources.
 The independent finding and RED snapshot remain retained. A corrected complete
 READY manifest precedes Root's genuine GREEN commit/canonical/sourcefreeze and
 any build/host GO; no actual H3 runtime PASS follows from these guards.
+
+### HEAD parser and P3 completion correction candidate
+
+After the genuine GREEN checkpoint, the first stock NGINX 1.31.11 / physical
+Rust 1.100.1 H3 lane actually failed. Its immutable receipt has one verified
+TLS 1.3/h3 handshake, eleven client requests and ten original native
+transactions with single cleanups. P3 delivered status 403 and all seventeen
+denial bytes, then reset 0x102 instead of its required clean FIN. HEAD stopped
+the connection with 0x10e before the remaining cases. Safe, isolated Strict
+reset and a later same-client follow-up are bounded observations, not overall
+acceptance. The original bundle, ELF target and all inputs stay unchanged;
+the other three original tuples were not run.
+
+Under a targeted source unfreeze, genuine QPACK/`handle_event` tests reproduced
+the own-client HEAD parser defect before correction. The probe now remembers
+the actual sent method per stream and subclasses H3 only for HEAD's zero-body
+semantics; header syntax and every other stream retain the installed parser's
+checks. Missing GET bytes, nonempty HEAD DATA and malformed length still fail.
+No installed library or optional lock changes. The separate Parent correction
+in its existing NGINX response source uses clean headers followed by status/
+Location and a positive return before H3 commit; stock callers stop the original
+body. H1/H2 filter-finalize and late Strict behavior stay unchanged. That path
+still needs a fresh actual host acceptance.
+
+Exactly one appended synthetic P3 redirect requires original rule 991007,
+response-header phase, redirect action, status 307, byte-exact Location and clean
+FIN. Its expected 164-byte entity was fixed before execution from unchanged
+stock 307-page and server-tokens-off tail contracts in both selected releases.
+Only its new location disables server tokens and MSIE refresh. Length/SHA256
+bind the original decoded Location event; the original entity must not appear.
+All nineteen earlier planned requests and expectations remain. New redirect
+reader/producer guards first failed at three actual boundaries before the
+minimal correction; their RED bytes/log are retained. The complete-denial-
+plus-reset guard continues to reject the original P3 failure.
+
+All twenty-six focused H3 guards pass, including the previous eighteen, four
+real HEAD parser controls, P3 clean-FIN and three redirect guards. On separate
+new targets, both physical Rust 1.100.1 and 1.90.0 pass the NGINX build, three
+existing libtests and all-target Clippy with warnings denied. The installed
+1.90.0 formatter checks the existing Parent response file; no formatter was
+installed for 1.100.1. Root's fresh preflight permits a 4.5 GiB whole-job
+allocation retaining the old FAIL and separate correction/final targets, with
+two build jobs maximum and unchanged system limits. These are source-only
+checks: all four corrected host tuples remain not_run until the new coherent
+Parent/Framework checkpoint, canonical check and explicit Root host GO.
+
+The focused H3/H2/H1/catalogue suite passes all 72 guards. Official authors
+refresh exactly the two changed H3 producer digests and the availability archive
+to 10173 definitions in 766 sources. The 125 Framework bindings, 311 Parent
+paths, 14 execution/control rows, existing IDs/selectors and quotas stay intact.
+Ruff check/format, Python syntax, binding/archive checks, native documentation
+and both repository diff checks pass. These source receipts supersede the
+earlier preparation candidate without changing the retained runtime FAIL.

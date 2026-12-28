@@ -1117,9 +1117,10 @@ Speicherprüfung und vollständige Profilabnahme bleiben offen. Gesamtstand0/10.
 `connector_native_tests.nginx_h3` wählt das ausdrückliche On-Demand-Profil
 `nginx-rust-native-h3`. Es passt die native H2-Fixture mit einem langlebigen
 HTTP/3-Clientprozess an. Es installiert keine Abhängigkeiten, baut keine Hosts,
-ändert keine Standardfallauswahl und fällt nicht auf TCP/H2 zurück. Der aktuelle
-Quell-/Guard-Checkpoint ist Vorbereitung; hier wird kein tatsächlicher
-H3-Laufzeit-PASS behauptet.
+ändert keine Standardfallauswahl und fällt nicht auf TCP/H2 zurück. Der erste
+echte Stockhostlauf scheiterte am HEAD-Parsing und am P3-Streamabschluss.
+Sein ursprüngliches Receipt bleibt FAIL; der aktuelle Korrekturkandidat hat
+keinen tatsächlichen H3-Laufzeit-PASS.
 
 Der optionale eigenständige Client benötigt CPython 3.15.3 auf Linux x86_64 in
 einem **separaten task-eigenen Venv**. Direkte Abhängigkeit ist aioquic 1.10.0;
@@ -1147,6 +1148,8 @@ einer externen Ausgabewurzel gestartet:
 env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=nginx-rust-native-h3 \
   CONNECTOR_ROOT="$CONNECTOR_ROOT" CONNECTOR_REVISION="$CONNECTOR_REVISION" \
   TEST_ROOT="$FRAMEWORK_SOURCE" FRAMEWORK_ROOT="$FRAMEWORK_SOURCE" \
+  FRAMEWORK_REVISION="$FRAMEWORK_REVISION" \
+  CONNECTOR_TEST_OUTPUT_ROOT="$CONNECTOR_TEST_OUTPUT_ROOT" \
   PYTHONPATH="$FRAMEWORK_SOURCE:$FRAMEWORK_SOURCE/connector_suite" \
   "$PYTHON" -P -m connector_native_tests.nginx_h3 \
   --build-review /external/private/nginx-h3-build-review.json \
@@ -1175,7 +1178,7 @@ verlangt tatsächliches ALPN h3 sowie eine TLS-1.3-Ciphersuite aus dem
 ursprünglichen aioquic-Handshakeereignis. Roh-Payloads, TLS-Geheimnisse,
 Pakettraces und rohe QUIC-Verbindungskennungen werden nicht gespeichert.
 
-Die Fixture wählt neunzehn synthetische Requests: native P1/P2/P3-Denials,
+Die Fixture behält ihre ursprünglichen neunzehn synthetischen Requests: native P1/P2/P3-Denials,
 vollständige Safe-Body-Fortsetzung, ursprüngliches serverseitiges
 `StreamReset` 0x102 bei Strict/Default-Off, einen unbeeinträchtigten parallelen
 Stream, späteren Follow-up über denselben langlebigen QUIC-Client, deaktivierten
@@ -1194,6 +1197,29 @@ kein gesondertes natives Transportereignis. UDP-Abschluss des Clients,
 normaler Hostexit/Reload, keine überlebende Prozessgruppe sowie Entfernung von
 Worker-Projektion und privatem Schlüssel werden unter dem unveränderten
 600-Sekunden-Aufrufbudget geprüft.
+
+Nach den bisherigen initialen Fällen wird genau ein separater P3-Redirectrequest
+ergänzt. Er verlangt native Regel 991007 bei Response-Headern, Status 307,
+exakte Location `https://redirect.invalid/keep%2Fbytes`, sauberes FIN und
+Unterdrückung der ursprünglichen statischen Entity. Location-Länge/SHA256 müssen
+mit dem ursprünglichen dekodierten `HeadersReceived`-Ereignis übereinstimmen.
+Seine erwartete 164-Byte-Entity besteht aus unverändertem Stock-
+`ngx_http_error_307_page` und `ngx_http_error_tail` und steht vor Ausführung fest;
+nur diese neue Location setzt `server_tokens off` und `msie_refresh off`.
+Der Buildreview bindet zusätzlich diese gewählte Stockquelldatei. Tatsächliche
+Request-/Native-Eventzahlen werden aus abgeschlossenen Receipts berichtet.
+
+Die Probe speichert die tatsächlich gesendete Methode je zugewiesenem Stream.
+Ausschließlich für HEAD erlaubt ihre eigene H3-Unterklasse eine gültige
+Repräsentations-`Content-Length` mit leerem Body und verlangt null empfangene
+DATA-Bytes. Der installierte Parser validiert weiterhin Headersyntax und die
+Bodylänge jedes anderen Streams. Echte QPACK-/`handle_event`-Guards erhalten
+Fehler bei fehlenden GET-Bytes, nichtleeren HEAD-DATA und ungültiger
+Längensyntax. Installierte Bibliotheken und Dependency-Lock ändern sich nicht.
+Ein vollständiger P3-Denialbody mit anschließendem Reset bleibt ein Fehler;
+P3 verlangt sein ursprüngliches sauberes FIN. Eine neue Parent-H3-Korrektur vor
+Headercommit muss auf einem frisch quellengebundenen Hosttuple gebaut und
+geprüft werden, bevor diese Lane sie qualifiziert.
 
 Fokussierte optionale Guards laufen mit Client-Venv und beiden Importwurzeln:
 

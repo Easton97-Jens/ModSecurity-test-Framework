@@ -2347,3 +2347,61 @@ Unabhängiger Fund und RED-Snapshot bleiben erhalten. Ein korrigiertes
 vollständiges READY-Manifest geht Roots echtem GREEN-Commit/Canonical/Sourcefreeze
 und jedem Build-/Host-GO voraus; aus diesen Guards folgt kein tatsächlicher
 H3-Laufzeit-PASS.
+
+### Korrekturkandidat für HEAD-Parser und P3-Abschluss
+
+Nach dem echten GREEN-Checkpoint scheiterte die erste H3-Lane mit Stock-NGINX
+1.31.11 und physischem Rust 1.100.1 tatsächlich. Ihr unveränderliches Receipt
+enthält einen verifizierten TLS-1.3/h3-Handshake, elf Clientrequests und zehn
+ursprüngliche native Transaktionen mit einmaligem Cleanup. P3 lieferte Status
+403 und alle siebzehn Denialbytes, danach Reset 0x102 statt des verlangten
+sauberen FIN. HEAD stoppte die Verbindung mit 0x10e vor den übrigen Fällen.
+Safe, isolierter Strict-Reset und späterer Follow-up desselben Clients sind
+begrenzte Beobachtungen, keine Gesamtabnahme. Ursprüngliches Bundle, ELFtarget
+und alle Inputs bleiben unverändert; die anderen drei ursprünglichen Tuples
+wurden nicht ausgeführt.
+
+Unter gezieltem Source-Unfreeze reproduzierten echte QPACK-/`handle_event`-Tests
+den HEAD-Parserfehler des eigenen Clients vor dessen Korrektur. Die Probe merkt
+sich jetzt die tatsächlich gesendete Methode je Stream und unterklasst H3 nur
+für HEADs Nullbody-Semantik; Headersyntax und jeder andere Stream behalten die
+Prüfungen des installierten Parsers. Fehlende GET-Bytes, nichtleere HEAD-DATA und
+ungültige Längensyntax scheitern weiter. Installierte Bibliotheken und optionaler
+Lock ändern sich nicht. Die getrennte Parentkorrektur in seiner bestehenden
+NGINX-Responsequelle bereinigt vor H3-Commit die Header, setzt danach Status/
+Location und gibt einen positiven Status zurück; Stockaufrufer stoppen den
+ursprünglichen Body. H1/H2-Filterfinalisierung und spätes Strict bleiben
+unverändert. Dieser Pfad benötigt weiterhin frische tatsächliche Hostabnahme.
+
+Genau ein angehängter synthetischer P3-Redirect verlangt ursprüngliche Regel
+991007, Response-Headerphase, Redirectaktion, Status 307, bytegenaue Location und
+sauberes FIN. Seine erwartete 164-Byte-Entity stand vor Ausführung anhand der
+unveränderten Stock-307-Seite und des Server-Tokens-Off-Tails beider gewählten
+Releases fest. Nur seine neue Location deaktiviert Server-Tokens und MSIE-
+Refresh. Länge/SHA256 binden das ursprüngliche dekodierte Location-Ereignis;
+die ursprüngliche Entity darf nicht erscheinen. Alle neunzehn bisherigen
+geplanten Requests und Erwartungen bleiben erhalten. Neue Redirect-Leser-/
+Producerguards scheiterten vor der minimalen Korrektur an drei tatsächlichen
+Grenzen; ihre RED-Bytes/-Logs bleiben erhalten. Der Guard gegen vollständigen
+Denialbody plus Reset weist den ursprünglichen P3-Fehler weiterhin ab.
+
+Alle sechsundzwanzig fokussierten H3-Guards bestehen: die bisherigen achtzehn,
+vier echte HEAD-Parserkontrollen, P3-Clean-FIN und drei Redirectguards. Auf
+getrennten neuen Targets bestehen beide physischen Rust 1.100.1 und 1.90.0
+NGINX-Build, drei bestehende Libtests und All-Target-Clippy mit verweigerten
+Warnungen. Der installierte 1.90.0-Formatter prüft die bestehende Parent-
+Responsedatei; für 1.100.1 wurde kein Formatter installiert. Roots frischer
+Preflight erlaubt eine 4,5-GiB-Gesamtallokation dieses Jobs mit altem FAIL und
+getrennten Korrektur-/Finaltargets, höchstens zwei Buildjobs und unveränderten
+Systemgrenzen. Das sind ausschließlich Quellenprüfungen: Alle vier korrigierten
+Hosttuples bleiben not_run bis zum neuen kohärenten Parent-/Framework-Checkpoint,
+Canonical und ausdrücklichem Root-Host-GO.
+
+Die fokussierte H3-/H2-/H1-/Katalogsuite besteht alle 72 Guards. Offizielle
+Autoren aktualisieren genau die zwei geänderten H3-Producerdigests und das
+Verfügbarkeitsarchiv auf 10173 Definitionen in 766 Quellen. 125 Framework-
+Bindings, 311 Parentpfade, 14 Ausführungs-/Kontrollzeilen, vorhandene IDs/
+Selectors und Quoten bleiben erhalten. Ruff-Check/-Format, Pythonsyntax,
+Binding-/Archivprüfung, native Dokumentation und Diffprüfungen beider Repositories
+bestehen. Diese Quellenreceipts ersetzen den früheren Vorbereitungskandidaten,
+ohne den erhaltenen Laufzeit-FAIL zu ändern.
