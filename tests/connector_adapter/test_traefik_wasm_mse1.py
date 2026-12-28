@@ -134,7 +134,10 @@ def action_rows(phase, action="deny", status=403, rule_id="3323"):
     )
     report = copy.deepcopy(decision)
     report.update(
-        actual_action=action, visible_http_status=status, transport_result="http_status"
+        event=f"phase{phase}_intervention",
+        actual_action=action,
+        visible_http_status=status,
+        transport_result="http_status",
     )
     cleanup = values[-1]
     cleanup["eos_seen"] = phase in (2, 4)
@@ -179,6 +182,13 @@ class ActionGuards(unittest.TestCase):
             result["phases"],
             ["request_headers", "request_body", "request_body", "logging"],
         )
+
+    def test_engine_decision_cannot_replace_the_phase_specific_host_report(self):
+        expected = {"phase": 1, "action": "deny", "status": 403, "rule_id": "3323"}
+        values = action_rows(1)
+        values[1]["event"] = "engine_decision"
+        with self.assertRaises(lane.NativeLaneError):
+            fixture.validate_action_native(rechain(values), "unit", expected)
 
     def test_missing_api_report_cannot_satisfy_completed_action(self):
         expected = {"phase": 1, "action": "deny", "status": 403, "rule_id": "3323"}
