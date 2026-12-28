@@ -251,7 +251,9 @@ class ConnectorActionPinsTests(unittest.TestCase):
             "e9e165a97f5e19c3f538a3a35de6c51757b596f6a31280edb481aea4c2dcb91e",
             "a56c86280cc5d8c51864356028cb28d5a34e57a63f4ff7941b0c158cf40bfed7",
         )
-        reviewed[".github/actions/connector-ci/test-nginx-exact-head/nginx-exact-head/action.yml"] = (
+        reviewed[
+            ".github/actions/connector-ci/test-nginx-exact-head/nginx-exact-head/action.yml"
+        ] = (
             "2fbf70e6497ca8d7b11ff322b8ccc8a17216db95b3d085d1b254e53c2a9dc0d5",
             "c13703fa02ee4f00d9f86df2d959a8c633e2f98240123cd386aefa18dc33111e",
         )

@@ -46,6 +46,8 @@ Gehosteter Linter 52295128414 scheitert nach erfolgreichen Inventar-/Archivprüf
 
 Nach der Ankertabellenerweiterung aktualisiert der offizielle Archivgenerator genau einen zusätzlichen bestehenden Framework-Testquellhash. Der unabhängige Staging-Vergleich prüft auch dieses exakte Staging-Blob; keine weiteren Archivstruktur-, Methodenzahl- oder Auswahländerungen werden zugelassen.
 
+Der gehostete Python-Qualitätslauf 52301106910 verlangt den deterministischen Umbruch des langen Änderungstabellenschlüssels. Gepinnter Ruff-Check und format --check bestehen nach dieser einen Formatkorrektur. Ein unabhängiger Vergleich belegt den identischen AST des gesamten Testmoduls gegenüber seiner veröffentlichten Fassung vor dem Umbruch. Der offizielle Generator aktualisiert denselben bestehenden Archiv-Quellhashslot; Definitionen und Auswahl bleiben unverändert.
+
 ## Sicherheitsauswirkung
 
 Der Maintainer hat die Veröffentlichung der geprüften nativen Publisher-Korrektur ausdrücklich freigegeben; deren Advisory bleibt privat. Das Framework lässt nur exakte profilspezifische Publisher-Bytes zu und erhält Token-, Rechte-, Identitäts-, Draft-, Marker-, Revisions- und Gate-Prüfungen. Die NGINX-Regression belegt das Fehlen einer fremden geerbten Variablen. Keine Zugangsdaten, privaten Logs oder Advisory-Details sind enthalten.

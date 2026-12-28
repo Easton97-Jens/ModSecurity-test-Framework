@@ -46,6 +46,8 @@ Hosted lint 52295128414 fails at the frozen NGINX source digest, after inventory
 
 After the anchor-table extension, the official archive generator refreshes exactly one additional existing Framework test-source SHA. The independent staged comparison also verifies this exact staged blob; no additional archive structure, method count or selection changes are admitted.
 
+Hosted Python-quality run 52301106910 requests deterministic wrapping of the long amendment-table key. The repository-pinned Ruff check and format --check both pass after that one formatting correction. An independent comparison proves the entire test module AST is identical to its pre-format published version. The official generator refreshes the same existing archive source-hash slot; definitions and selection remain unchanged.
+
 ## Security impact
 
 The maintainer explicitly authorized publication of the reviewed native publisher correction; its advisory remains private. The Framework admits only exact profile-specific publisher bytes and retains token, permission, identity, draft, marker, revision and Gate checks. The NGINX regression proves an unrelated inherited variable is absent. No credentials, private logs or advisory details are included.
