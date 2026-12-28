@@ -23,6 +23,12 @@ AUTHORITY = {"repository": "Easton97-Jens/ModSecurity-conector",
 ACTION_RECORDS_SHA256 = "3830ab9e7242edf449b834f83b08b0e862e601d7ac7ec6586bf4ea1490b9b240"
 SOURCES_SHA256 = "8b547af9b90cf5a93ed4c58ca7584308f84251ae02ccbfbed50411e036b0586b"
 REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
+    ".github/actions/connector-ci/test-nginx-exact-head/nginx-exact-head/action.yml": {
+        "baseline_sha256": "2fbf70e6497ca8d7b11ff322b8ccc8a17216db95b3d085d1b254e53c2a9dc0d5",
+        "current_sha256": "c13703fa02ee4f00d9f86df2d959a8c633e2f98240123cd386aefa18dc33111e",
+        "reason": "Carry the existing explicit source profile across the isolated NGINX runtime boundary while retaining exact revision, worker identity and selectors.",
+        "change_record": "CR-20261228-nginx-source-profile-handoff",
+    },
     ".github/workflows/connector-trusted-lighttpd-namespace.yml": {
         "baseline_sha256": "e3ce730eac85162fcf68dfda70ecf6f84407cee5469dc72f332761c1df0b824f",
         "current_sha256": "1da61526058b9e236f7f0c4b110888cfa397eef09c936ed6973caf01f1a490dc",
