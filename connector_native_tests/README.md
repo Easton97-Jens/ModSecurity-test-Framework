@@ -949,3 +949,26 @@ threads and removed owned socket. No COMMIT, HostOutcome or disruptive physical
 action is inferred from SDK mutations. Actual run results are recorded in the
 [existing Change Record](../reports/audits/change-records/CR-20261222-rust-workspace-support.md);
 full-profile acceptance remains 0/10.
+
+
+Observed at published Parent `d11f3a927b4aeafd77dfa03d8460eb6e862cb5d5` and
+selected Framework runtime `0c3e6f07737d079a06fac1be83fbd7464eae85aa`: actual
+Rust 1.100.1 and 1.90.0 each build fresh native/WASI artifacts and pass all three
+selected real Traefik 3.8.3/SDK 3.0.19 observations. Total: 6 product HTTP
+requests, 6 native transactions, 30 original Common events and 6 normal cleanups.
+One unchanged original YAML definition runs four times; two executions use the
+separate marker definition. Delayed original waits measure 750.285129 and
+750.217218 ms. Thirty owned plugin directories are observed as `0700`; all
+twelve engine/host process groups end unforced with exit 0. Original source,
+client bytes, event projection, engine ELF/library maps and native-free Traefik
+are bound to those runs. Private retained copies preserve the four actual new
+Native/WASM binaries and their compiler/Cargo producers; the actual MSRV WASM
+hash starts `4c3439ff`, independently of the earlier component artifact.
+
+This remains the explicit development combination; recorded Framework gitlink
+`42f34b33` stays unchanged. Connection/BEGIN and cross-callback ownership remain
+source-plus-run inferences, not direct peer-PID or syscall observations. The
+existing native SDK uses system PCRE; complete dependency/configuration closure,
+unbuffered paths, disruptive physical actions and full profiles remain open.
+No COMMIT/HostOutcome is inferred. The old zero-native SDK mode is unchanged.
+Full-profile acceptance remains 0/10.

@@ -1014,3 +1014,30 @@ Fixture-Threads und entfernten eigenen Socket. SDK-Mutationen belegen kein
 COMMIT, HostOutcome oder disruptive physische Aktion. Tatsächliche Laufergebnisse
 stehen im [bestehenden Change Record](../reports/audits/change-records/CR-20261222-rust-workspace-support.de.md);
 die vollständige Profilabnahme bleibt 0/10.
+
+
+Beobachtet am veröffentlichten Parent
+`d11f3a927b4aeafd77dfa03d8460eb6e862cb5d5` mit gewählter Framework-Runtime
+`0c3e6f07737d079a06fac1be83fbd7464eae85aa`: Tatsächliche Rust-Compiler
+1.100.1 und 1.90.0 bauen jeweils frische Native-/WASI-Artefakte und bestehen
+alle drei ausgewählten echten Traefik-3.8.3-/SDK-3.0.19-Beobachtungen. Gesamt:
+6 Produkt-HTTP-Anfragen, 6 Native-Transaktionen, 30 originale Common-Events
+und 6 normale Bereinigungen. Eine unveränderte ursprüngliche YAML-Definition
+läuft viermal; zwei Ausführungen verwenden die separate Markerdefinition.
+Die verzögerten Origin-Wartezeiten messen 750.285129 und 750.217218 ms.
+Dreißig eigene Plugin-Verzeichnisse werden mit `0700` beobachtet; alle zwölf
+Engine-/Hostprozessgruppen enden ungezwungen mit Exit 0. Ursprüngliche Quellen,
+Clientbytes, Eventprojektion, Engine-ELF-/Bibliotheksmaps und nativefreies
+Traefik sind an diese Läufe gebunden. Private retentive Kopien erhalten die
+vier tatsächlich neuen Native-/WASM-Binaries mit Compiler-/Cargo-Produzenten;
+der tatsächliche MSRV-WASM-Hash beginnt `4c3439ff`, unabhängig vom früheren
+Komponentenartefakt.
+
+Dies bleibt die explizite Entwicklungskombination; aufgezeichneter Framework-
+Gitlink `42f34b33` bleibt gleich. Verbindung/BEGIN und Owner über beide Callbacks
+bleiben Quell-plus-Lauf-Folgerungen, keine direkten Peer-PID- oder Syscall-
+Beobachtungen. Das vorhandene Native-SDK nutzt System-PCRE; vollständige
+Abhängigkeits-/Konfigurationshülle, ungepufferte Pfade, disruptive physische
+Aktionen und vollständige Profile bleiben offen. COMMIT/HostOutcome wird nicht
+abgeleitet. Der alte Null-Native-SDK-Modus bleibt gleich. Vollständige
+Profilabnahme bleibt 0/10.

@@ -1767,3 +1767,74 @@ through its existing generator for the changed guard-source hash. Root's
 normal follow-up candidate and fresh real host evidence are still required;
 the original candidate, all earlier failures and results are preserved.
 Full-profile acceptance remains 0/10.
+
+
+#### Observed real buffered WASM/native MSE1 handoff on both compilers
+
+The actual published runtime `0c3e6f07737d079a06fac1be83fbd7464eae85aa` runs
+against unchanged published Parent
+`d11f3a927b4aeafd77dfa03d8460eb6e862cb5d5`. A fresh existing registered
+4 GiB resource check/preflight passes without changed limits or registration.
+Actual physical Rust 1.100.1 and 1.90.0 produce fresh native EngineService and
+WASI Guest artifacts on separate own targets, offline/locked with warnings
+denied. Both three-observation real Traefik 3.8.3 runs pass, in 126.889 and
+132.042 seconds respectively. The actual four new producer artifacts are:
+
+| Actual Rust | Native EngineService ELF SHA256 | Parent Guest WASM SHA256 |
+| --- | --- | --- |
+| 1.100.1 | `39f09feb5a01b2aa8d2d5cb689e56285ca9b4624345ddd3bc2d08caff5a3f9d0` | `fd64acb055cdfd0d8a50a7cd319acaa1e14f033e88cbc4e4f4472f089c3cd2f9` |
+| 1.90.0 | `aab19d8eccb345aed68a3b31ee31383195a1f64f1b0b86a38e159fbe61f1e09a` | `4c3439ff030e239613e36ec5715b166903ed340bc078c5aec456131d48a024ab` |
+
+The selected official Traefik ELF is
+`7cf1b1e1abfae88f3786b3e3aad80360d9924d181e4aae49002dc9333148a95d`.
+The actual native SDK 3.0.19 library mapped in every Engine process is
+`57ac2eae5b21603213cd853d141287410847b4e114e6fda3004bbba8671da298`,
+with selected header hash
+`31da4f2fed3960063b9083668dd4ca33b5626ccfa8271b977ac4f1564d451349`.
+Guest SDK 1.2.0 resolves from the unchanged locked release. Both before/after
+bindings retain Parent Rust hash
+`a002d354f840ded899346accf4197ccf0514100ca6aa766491ebff854ac61714`
+and Framework executable-source hash
+`7f0fd258ee4e71c744006af7c6e8ece7eadf1e68bbe1fd58f6195638c7290cd5`.
+The Framework checkout is clean throughout both runs. Parent's dirty flag
+reflects the selected Framework development checkout against recorded gitlink
+`42f34b33`; published Parent product bytes are checked separately and unchanged.
+
+Exactly 6 product HTTP requests yield 6 original native transactions, 30
+original Common events and 6 normal cleanups. One original YAML definition
+`v3_request_headers_names_pass_no_match` runs four times, with unchanged YAML
+hash `fc9ec3f8ca14806635c0ace034a2423ea76c912ff5c0b131cc59cfbfcafb53af`,
+rule/input/expectation hashes and original assertions. Its two delayed runs
+measure 750.285129 and 750.217218 ms origin wait. The two remaining executions
+are the separate P1-only TX-marker definition whose P3/P4 rules require both
+existence and value 47. They are not additional original corpus cases.
+Each original event file retains one unmodified `traefik-1` ID through P1-P4
+and one normal cleanup; independent Engine processes/run IDs distinguish these
+IDs. Every engine's actual ELF/library maps and original private event file
+are associated with its observed PID; Traefik remains native-free before and
+after the request. No PID is inserted into an original native ID.
+
+The original client bytes and framing pass; all 30 events pass the existing
+complete Common projection. Thirty newly owned plugin directories are actually
+`0700`, all twelve engine/host process groups end with exit 0 without forced
+termination, fixture threads are joined and owned sockets removed. Original
+run receipts retain their own source/ELF/WASM/SDK/client/event provenance.
+Private `0600`/`0700` retentive copies preserve all four actual new artifacts
+and original compiler/Cargo producer evidence, without overwriting earlier
+protected targets. In particular, MSRV WASM `4c3439ff...` is this fresh host
+producer, not a relabelled earlier `6d389...` component artifact.
+
+One successful direct UDS connection/BEGIN and the original RequestHandoff
+owner across callbacks remain explicitly source-plus-run inferences from the
+quota-one service, original transaction and published session/context source.
+There is no syscall/attempt count or direct Traefik peer-PID observation.
+Positive marker continuity is inferred from those sources and the successful
+native phases/rule result, not a direct TX-variable dump. Runtime scalars do
+not attest complete effective configuration or include closure; the selected
+native SDK retains its existing system-PCRE restriction. Only buffered Allow
+is qualified here. COMMIT, HostOutcome, supported disruptive physical actions,
+unbuffered paths and all full profiles remain open. The old SDK mode stays
+40 HTTP/64 callbacks/zero native and is not promoted. This is the explicit
+selected development combination, not acceptance of recorded pin `42f34b33`.
+The canonical test remains solely the earlier genuine `f8a81733` result; it is
+not rerun or relabelled as a new-head result. Full acceptance remains 0/10.

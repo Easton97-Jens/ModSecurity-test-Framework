@@ -1926,3 +1926,81 @@ für den geänderten Guard-Quellhash erneuert. Roots normaler Folgekandidat und
 frische echte Hostbelege bleiben erforderlich; ursprünglicher Kandidat,
 frühere Fehlläufe und Ergebnisse bleiben erhalten. Vollständige Profilabnahme
 bleibt 0/10.
+
+
+#### Beobachteter echter gepufferter WASM-/Native-MSE1-Handoff mit beiden Compilern
+
+Die tatsächliche veröffentlichte Runtime
+`0c3e6f07737d079a06fac1be83fbd7464eae85aa` läuft gegen den unveränderten
+veröffentlichten Parent `d11f3a927b4aeafd77dfa03d8460eb6e862cb5d5`. Ein
+frischer vorhandener registrierter 4-GiB-Ressourcencheck/-Preflight besteht
+ohne Grenz- oder Registrierungsänderung. Tatsächliche physische Rust-Compiler
+1.100.1 und 1.90.0 erzeugen frische Native-EngineService- und WASI-Guest-
+Artefakte auf getrennten eigenen Targets, offline/locked mit verweigerten
+Warnings. Beide echten Traefik-3.8.3-Läufe mit je drei Beobachtungen bestehen
+in 126.889 beziehungsweise 132.042 Sekunden. Die vier tatsächlich neuen
+Produzentenartefakte sind:
+
+| Tatsächliches Rust | Native-EngineService-ELF-SHA256 | Parent-Guest-WASM-SHA256 |
+| --- | --- | --- |
+| 1.100.1 | `39f09feb5a01b2aa8d2d5cb689e56285ca9b4624345ddd3bc2d08caff5a3f9d0` | `fd64acb055cdfd0d8a50a7cd319acaa1e14f033e88cbc4e4f4472f089c3cd2f9` |
+| 1.90.0 | `aab19d8eccb345aed68a3b31ee31383195a1f64f1b0b86a38e159fbe61f1e09a` | `4c3439ff030e239613e36ec5715b166903ed340bc078c5aec456131d48a024ab` |
+
+Der ausgewählte offizielle Traefik-ELF hat Hash
+`7cf1b1e1abfae88f3786b3e3aad80360d9924d181e4aae49002dc9333148a95d`.
+Die tatsächliche in jedem Engineprozess gemappte Native-SDK-3.0.19-Bibliothek
+hat `57ac2eae5b21603213cd853d141287410847b4e114e6fda3004bbba8671da298`,
+der ausgewählte Header
+`31da4f2fed3960063b9083668dd4ca33b5626ccfa8271b977ac4f1564d451349`.
+Guest-SDK 1.2.0 wird aus dem unveränderten gesperrten Release aufgelöst.
+Beide Vorher-/Nachher-Bindungen behalten Parent-Rust-Hash
+`a002d354f840ded899346accf4197ccf0514100ca6aa766491ebff854ac61714`
+und Framework-Ausführungsquellhash
+`7f0fd258ee4e71c744006af7c6e8ece7eadf1e68bbe1fd58f6195638c7290cd5`.
+Der Framework-Checkout ist während beider Läufe sauber. Das Parent-Dirty-Flag
+betrifft den ausgewählten Framework-Entwicklungscheckout gegen aufgezeichneten
+Gitlink `42f34b33`; veröffentlichte Parent-Produktbytes werden separat geprüft
+und sind unverändert.
+
+Genau 6 Produkt-HTTP-Anfragen ergeben 6 originale Native-Transaktionen, 30
+originale Common-Events und 6 normale Bereinigungen. Eine ursprüngliche YAML-
+Definition `v3_request_headers_names_pass_no_match` läuft viermal mit gleichem
+YAML-Hash `fc9ec3f8ca14806635c0ace034a2423ea76c912ff5c0b131cc59cfbfcafb53af`,
+Regel-/Eingabe-/Erwartungshashes und ursprünglichen Assertions. Die beiden
+verzögerten Läufe messen 750.285129 und 750.217218 ms Origin-Wartezeit. Die
+übrigen zwei Ausführungen sind die separate P1-TX-Markerdefinition, deren
+P3-/P4-Regeln Existenz und Wert 47 verlangen. Dies sind keine zusätzlichen
+ursprünglichen Korpusfälle. Jede originale Eventdatei erhält eine unveränderte
+ID `traefik-1` über P1-P4 und genau eine normale Bereinigung; unabhängige
+Engineprozesse/Run-IDs unterscheiden diese IDs. Tatsächliche Engine-ELF-/
+Bibliotheksmaps und originale private Eventdatei sind jeweils an die beobachtete
+PID gebunden; Traefik bleibt vor und nach der Anfrage nativefrei. Keine PID
+wird in eine originale Native-ID eingefügt.
+
+Ursprüngliche Clientbytes und Framing bestehen; alle 30 Events bestehen die
+vorhandene vollständige Common-Projektion. Dreißig neu erzeugte eigene Plugin-
+Verzeichnisse haben tatsächlich `0700`; alle zwölf Engine-/Hostprozessgruppen
+enden mit Exit 0 ohne Zwangsbeendigung, Fixture-Threads sind beendet und
+eigene Sockets entfernt. Originalreceipts behalten ihre jeweilige Quell-/
+ELF-/WASM-/SDK-/Client-/Eventherkunft. Private retentive `0600`-/`0700`-Kopien
+erhalten alle vier tatsächlich neuen Artefakte und ursprünglichen Compiler-/
+Cargo-Produzentenbelege, ohne frühere geschützte Targets zu überschreiben.
+Insbesondere ist MSRV-WASM `4c3439ff...` dieser frische Hostproduzent, kein
+umetikettiertes früheres `6d389...`-Komponentenartefakt.
+
+Eine erfolgreiche direkte UDS-Verbindung/BEGIN und der ursprüngliche
+RequestHandoff-Owner über beide Callbacks bleiben ausdrücklich Quell-plus-
+Lauf-Folgerungen aus Servicequote eins, Originaltransaktion und veröffentlichtem
+Session-/Context-Quellcode. Es gibt keine Syscall-/Versuchszählung oder direkte
+Traefik-Peer-PID-Beobachtung. Positive Markerkontinuität folgt aus diesen
+Quellen und erfolgreichen Native-Phasen/Regelergebnis, nicht aus einem direkten
+TX-Variablendump. Runtime-Skalare attestieren keine vollständige effektive
+Konfiguration oder Include-Hülle; das ausgewählte Native-SDK behält seine
+System-PCRE-Einschränkung. Hier ist ausschließlich gepuffertes Allow belegt.
+COMMIT, HostOutcome, unterstützte disruptive physische Aktionen, ungepufferte
+Pfade und alle vollständigen Profile bleiben offen. Der alte SDK-Modus bleibt
+40 HTTP/64 Callbacks/Null Native und wird nicht hochgestuft. Dies ist die
+explizite ausgewählte Entwicklungskombination, keine Abnahme des aufgezeichneten
+Pins `42f34b33`. Der kanonische Test bleibt ausschließlich das frühere echte
+`f8a81733`-Ergebnis; er wird weder wiederholt noch als Ergebnis des neuen Heads
+umetikettiert. Vollständige Abnahme bleibt 0/10.
