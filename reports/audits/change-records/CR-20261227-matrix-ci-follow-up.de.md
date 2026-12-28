@@ -8,6 +8,7 @@
 | --- | --- |
 | Change-ID | CR-20261227-matrix-ci-follow-up |
 | UTC-Datum | 2026-12-27 |
+| Validierung der Runtime-Wartung | 2026-12-28 |
 | Framework-Basisrevision | 69ae009bf59514a70cc064af30a9536b59d7b157 |
 | Status | PRIVATE / UNPUBLISHED |
 
@@ -82,6 +83,20 @@ dem Redirect wird nicht gefolgt.
 Der offizielle Wartungsablauf regeneriert aktives Inventar und generiertes
 Auswahlarchiv. `connector_suite/source-map.json` bleibt unverändert.
 
+Die Runtime-Wartung entfernt aktive RTK-Wrapper und geerbte RTK-Pflichtvorgaben
+aus gepflegten Befehlen, Richtlinien und Tests. Programmargumente,
+Umgebungsgrenzen und Fehlerprüfungen bleiben erhalten. Generische native
+HAProxy- und lighttpd-Läufe behalten ihre kanonischen Capability-Manifeste;
+das veraltete Downgrade für geschlossene Profile entfällt. Der unabhängige
+Evidenzvalidator und das ausdrückliche Full-Lifecycle-Overlay bleiben erhalten.
+
+Die Erweiterung entfernt eine ungenutzte Shellbindung und den veralteten
+Go-Host-Snapshot-Test. Unit-Fixtures liefern jetzt die erforderliche
+Checkout-Identität und den kanonischen Framework-Produzentenpfad. Die
+HTTP-Version-Regression prüft die Ablehnung der nicht verfügbaren
+Request-only-API und durchläuft für erlaubte Anfragen den vollständigen nativen
+HTX-Lebenszyklus einschließlich genau einmaligem Logging und Cleanup.
+
 ## Geänderte Dateien und Tests
 
 - `connector_suite/modsecurity_connector_ci/lib/active_test_inventory.py`.
@@ -92,6 +107,9 @@ Auswahlarchiv. `connector_suite/source-map.json` bleibt unverändert.
 - `connector_suite/config/testing/active-cases.json`.
 - `connector_suite/reports/testing/test-selection-archive.generated.json`.
 - Dieses englisch-deutsche Record-Paar und die gepaarten Change-Record-Indizes.
+- Die drei aktiven lokalen Richtliniendateien, zehn gepaarte gepflegte
+  Dokumentationsdateien, Apache-/NGINX-/HAProxy-Ausführungshilfen, zwei
+  Lifecycle-Shellskripte und elf betroffene native Regressionsmodule im privaten Diff.
 
 Regressionen betreffen vollständige/abgeschnittene Antworten, erhaltene
 Cutoff-Ergebnisse, CLI-Auswahl und Pfade, Clientzulassung, Header-/Formgrenzen,
@@ -112,6 +130,14 @@ keine unbekannten Befehlsargumente und kopiert keine Rohevidenz.
 | Positive Kontrolle mit lokaler CA | Akzeptiert | Private TLS-Probe |
 | Negative Kontrolle mit falscher CA | Mit Curl-Exit 60 abgewiesen | Erwartete Ablehnung, keine erfolgreiche TLS-Verbindung |
 | Begrenzte native Integrationsauswahl | 20 Ausführungen / 23 Fälle PASS | Native Basis `bd8f79e`, privater Framework-Kandidat |
+| Regressionen der Runtime-Wartung | 108 PASS | Zwölf Module, private native Basis `8fc33cd`; echte libModSecurity-3.0.18-Probes und kontrollierte Shell-/Git-Fixtures |
+| Inventarbindungen und Auswahlarchiv | PASS | Beide offiziellen Generatoren und Prüfungen; 60 Standardfälle, feste Obergrenze 100 |
+
+Der vollständige Standard-Core-Lauf auf Native `bd8f79e` / Framework `d9a2c10`
+endete mit 44 bestandenen, drei fehlgeschlagenen und drei blockierten
+Ausführungen von insgesamt 50. Die spätere Runtime-Wartung gehört nicht zu
+diesem Tupel. Korrekturen an Manifesten und Umgebungsparametern benötigen neue
+Laufzeit-/CI-Prüfungen; die früheren Fehler bleiben dokumentiert.
 
 Das ältere breite Framework-Ergebnis bleibt **FAIL**: 155 Tests, 8 Failures,
 15 Errors und 2 Skips. Es ist ein anderer Lauf und wird durch die obigen
@@ -149,8 +175,8 @@ keine native Hostqualifikation.
   bleiben offen.
 - Vollständiges Defaultinventar, Vier-Host-, CRS- und Last-/Stabilitätsqualifikation
   werden durch die ausgewählten Prüfungen dieses Records nicht belegt.
-- Neues Record-Paar und Indexänderungen warten nach dem Schreiben auf Secrets-,
-  Bilingual-/Schema-, Link- und finale Diffprüfung durch den Hauptagenten.
+- Record- und Indexprüfungen bestanden für den früheren Kandidaten. Diese
+  Erweiterung benötigt vor ihrem privaten Commit dieselben fokussierten Prüfungen.
 
 ## Einschränkungen und Restrisiko
 

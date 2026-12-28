@@ -73,7 +73,7 @@ It creates no UDS. H3 needs the existing `AF_PACKET` observation permission.
 Missing preflight prerequisites produce `BLOCKED`, never PASS. Do not change
 global permissions or install dependencies to make a run pass.
 
-Inspect `--help` through RTK and the selected interpreter before execution.
+Inspect `--help` through the selected interpreter before execution.
 Supply `--case-id`, `--nginx-binary`, `--module`, `--output-root`, `--run-id`,
 `--parent-sha`, `--framework-sha`, `--mrts-sha`, `--framework-root`,
 `--curl-prefix`, `--client-build-root` and the applicable `--library-dir`.

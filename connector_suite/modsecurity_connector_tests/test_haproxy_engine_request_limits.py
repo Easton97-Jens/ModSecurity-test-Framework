@@ -83,7 +83,7 @@ class HaproxyRealEngineRequestLimitTests(unittest.TestCase):
         objroot = cls.build / "haproxy-modsecurity-binding"
         resolution = dict(line.split("=", 1) for line in (objroot / "paths.env").read_text().splitlines() if "=" in line)
         objects = [str(p) for p in objroot.glob("*.o") if p.name != "haproxy_modsecurity_binding_self_test.o" and not p.name.startswith("verify_")]
-        result = subprocess.run(["rtk", "proxy", "cc", "-std=c17", "-Wall", "-Wextra", "-Werror",
+        result = subprocess.run(["cc", "-std=c17", "-Wall", "-Wextra", "-Werror",
             "-I", str(response_harness.ROOT / "connectors/haproxy/src"),
             "-I", str(response_harness.ROOT / "common/include"), str(source), *objects,
             resolution["MODSECURITY_LIBRARY"], f'-Wl,-rpath,{resolution["MODSECURITY_LIB_DIR"]}',
@@ -109,7 +109,7 @@ class HaproxyRealEngineRequestLimitTests(unittest.TestCase):
                     if start <= marker < start + len(data):
                         data[marker - start] = ord("Z")
                     output.write(data)
-        result = subprocess.run(["rtk", "proxy", str(self.binary), str(rules), str(length),
+        result = subprocess.run([str(self.binary), str(rules), str(length),
             str(int(reject)), str(int(match)), representation, str(payload), str(marker)],
             capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

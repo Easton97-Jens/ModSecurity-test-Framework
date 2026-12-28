@@ -29,7 +29,7 @@ Leseproben öffnen eine Datei oder listen ein Verzeichnis; Schreibproben erzeuge
 Framework-eigenen Interpreter und Quellimportpfade verwenden. Im Framework-Checkout prüft dieses Beispiel nur den Kontext der aktuellen Identität, ohne Connector-Binary:
 
 ```sh
-rtk bypass env PYTHONDONTWRITEBYTECODE=1 PYTHONSAFEPATH=1 \
+env PYTHONDONTWRITEBYTECODE=1 PYTHONSAFEPATH=1 \
   PYTHONPATH="$PWD:$PWD/connector_suite" "$PYTHON" -P \
   -m modsecurity_connector_ci.runtime.common.hostruntime_preflight \
   --execution-context-only --profile current-identity \

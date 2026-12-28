@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "20e08f56c4e57424a1b6af7d5c9322c71a79695f71aedc5e5009322d92c31e37",
+  "inventory_sha256": "30a6d5439ef573b347edfd667d9fb92417223a58b95aa88c5b9fbbf05f44ec1a",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -498,7 +498,7 @@
       "source_sha256": "dee760f59fc260d6e5b2f357c0891ed7e7a47229c6e460724dade56a85d853ce"
     }
   ],
-  "on_demand_definition_count": 6521,
+  "on_demand_definition_count": 6520,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2885,7 +2885,7 @@
         "modsecurity_connector_tests.test_haproxy_engine_request_limits.HaproxyRealEngineRequestLimitTests.test_no_files_limit_remains_engine_owned"
       ],
       "source": "tests/test_haproxy_engine_request_limits.py",
-      "source_sha256": "4b93f85aba685aa5532670a4230eb0c9a2ec7a32366e99d03a1a3a74f79c82fd"
+      "source_sha256": "4399e7a3ede83d9818616e88356c5b7f1ea08837d4e2ffd7db0fddb9244804dd"
     },
     {
       "contains_selected_definitions": [],
@@ -2902,7 +2902,7 @@
         "modsecurity_connector_tests.test_haproxy_engine_response_limits.HaproxyRealEngineResponseLimitTests.test_missing_fixture_limit_or_action_fails_at_creation"
       ],
       "source": "tests/test_haproxy_engine_response_limits.py",
-      "source_sha256": "929585ba5006e5c9d89728deb3c1c7e92061f6b90da2aa9b2772ee08a8cd0c41"
+      "source_sha256": "6566dfc98cc51b75854d557e9b7a44f03d5603b298b0dcdd1e3f004ec7d0f77f"
     },
     {
       "contains_selected_definitions": [],
@@ -3193,10 +3193,10 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_haproxy_native_http_version.py",
       "on_demand_definitions": [
-        "modsecurity_connector_tests.test_haproxy_native_http_version.NativeHTTPVersion.test_actual_request_protocol_and_request_only_finish"
+        "modsecurity_connector_tests.test_haproxy_native_http_version.NativeHTTPVersion.test_actual_request_protocol_and_native_finish"
       ],
       "source": "tests/test_haproxy_native_http_version.py",
-      "source_sha256": "b092c8f2ff2f02b241bbd4a56e6c7aff18604f1e5c62f95f1ecf35c06f114dea"
+      "source_sha256": "1d7b7a7a1f07fc5a157ad53a03e83be8e13274850b831146149834382ff8f3ee"
     },
     {
       "contains_selected_definitions": [],
@@ -3220,7 +3220,7 @@
         "modsecurity_connector_tests.test_haproxy_native_request_body_events.NativeRequestBodyEvents.test_native_request_body_getter_out_of_range_is_rejected"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_native_request_body_events.py",
-      "source_sha256": "f182476b7c468fbf2ab8e10c58c788d3e8294b2769624137980715c4a50e142d"
+      "source_sha256": "0256ce1c35637fe049a76c0a104c31eb00d345c167ba92d0c339988ca7a435de"
     },
     {
       "contains_selected_definitions": [],
@@ -3262,7 +3262,7 @@
         "modsecurity_connector_tests.test_haproxy_redirect_contract.HAProxyNativeRedirect.test_real_native_p1_p2_and_canonical_p3_redirect"
       ],
       "source": "tests/test_haproxy_redirect_contract.py",
-      "source_sha256": "e4cf616aa4e14f44069eab8924c5958f1415b1f395b0e10b1211fc5e26f4cc4a"
+      "source_sha256": "cd2a40f64c71a707b3da86269ec898591144df209889077bba02a3017cb36376"
     },
     {
       "contains_selected_definitions": [],
@@ -3648,7 +3648,7 @@
         "modsecurity_connector_tests.test_lighttpd_phase2_pre_upstream_gate_contract.LighttpdEventSinkPathTest.test_config_selects_required_native_gate_and_only_event_path_is_canonical"
       ],
       "source": "tests/test_lighttpd_phase2_pre_upstream_gate_contract.py",
-      "source_sha256": "8bd949e6a8d960087e3951da3ed0b19b7e86708518dbfb11afc2f680e30f8ac8"
+      "source_sha256": "90bcfd8244abd4e89cab9cc6aa98f280f13845bd799ebae05fa917664ffa4b60"
     },
     {
       "contains_selected_definitions": [],
@@ -3820,7 +3820,7 @@
         "modsecurity_connector_tests.test_native_first_byte_shell_environment.FirstByteShellEnvironmentTests.test_lifecycle_scripts_have_no_warning_level_diagnostics"
       ],
       "source": "tests/test_native_first_byte_shell_environment.py",
-      "source_sha256": "fd8fac41ff19009950c47c57812622dc0dc378d03c1b78620e49e658ea8679f3"
+      "source_sha256": "e701b5da316244c01b9683dfa63554e0ebd5cf72fbf9e3fae9df08bc24d2065a"
     },
     {
       "contains_selected_definitions": [],
@@ -4867,7 +4867,7 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_nginx_native_authority.py",
       "on_demand_definitions": [
-        "modsecurity_connector_tests.test_nginx_native_authority.AuthorityTests.test_fixed_storage_is_exact_and_environment_independent",
+        "modsecurity_connector_tests.test_nginx_native_authority.AuthorityTests.test_loaded_authority_keeps_selected_storage_root",
         "modsecurity_connector_tests.test_nginx_native_authority.AuthorityTests.test_current_tuple_and_eight_actual_digests",
         "modsecurity_connector_tests.test_nginx_native_authority.AuthorityTests.test_dirty_source_rejected",
         "modsecurity_connector_tests.test_nginx_native_authority.AuthorityTests.test_changed_clean_child_pin_rejected",
@@ -4877,7 +4877,7 @@
         "modsecurity_connector_tests.test_nginx_native_authority.AuthorityTests.test_source_and_digest_recheck_rejected"
       ],
       "source": "tests/test_nginx_native_authority.py",
-      "source_sha256": "8ba2de79699d25c57056ff65fd250580daa380cccbfea90d987be1f6e5ecb873"
+      "source_sha256": "9de14dfcc7d7216f32a667c12d53a6b6f9f07440ef623a550692e9db9e571684"
     },
     {
       "contains_selected_definitions": [],
@@ -5798,7 +5798,7 @@
         "modsecurity_connector_tests.test_nginx_worker_self_maps.NativeCaptureTests.test_missing_append_writes_nothing"
       ],
       "source": "tests/test_nginx_worker_self_maps.py",
-      "source_sha256": "9361712770c9bd94b75cd873e058f8e18165cee1119bf127fc1bb126b61eb5c7"
+      "source_sha256": "12ffcdc9316be24d0d41ff068cbc79e22e2bfc8c157fd2f097558a52e9bde372"
     },
     {
       "contains_selected_definitions": [],
@@ -5818,12 +5818,11 @@
         "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_first_byte_outer_expansions_child_environment_exit_and_parent_scope",
         "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_apache_batch_controls_are_bound_to_the_canonical_raw_run",
         "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_haproxy_first_byte_stage_output_is_admitted_and_copied",
-        "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_native_snapshot_handoff_keeps_fixed_literal_path_and_success_scope",
         "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_post_snapshot_live_cache_reassertion_without_unused_export",
         "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_baseline_has_no_shellcheck_warnings"
       ],
       "source": "tests/test_no_crs_baseline_shell_environment.py",
-      "source_sha256": "1f0ea32558caa1a893d16dc17e1fab96bf43cc05950e291bdc2f26ec9a25fffc"
+      "source_sha256": "e717d36f402ffd68a1c01669f9bb0d6af5f3a98792c55f1275cdea34b41c3585"
     },
     {
       "contains_selected_definitions": [],
@@ -5840,7 +5839,7 @@
         "modsecurity_connector_tests.test_no_crs_native_authority_wiring.NativeAuthorityWiringTests.test_central_arguments_scope_and_initialization_order"
       ],
       "source": "tests/test_no_crs_native_authority_wiring.py",
-      "source_sha256": "f6451795e24d62037013abe013ea7d378c12928717217629d80269c6bd63e9c4"
+      "source_sha256": "ff7f2caaa605b563877a95579735d807739dddf3e6413065904e45776948a926"
     },
     {
       "contains_selected_definitions": [],

@@ -25,9 +25,24 @@ class NativeAuthorityWiringTests(unittest.TestCase):
         lifecycle = self.parent / "ci/runtime/lifecycle"
         lifecycle.mkdir(parents=True)
         (self.parent / "ci/lib").symlink_to(source_path('ci/lib', root=ROOT), target_is_directory=True)
+        (self.parent / "connectors").mkdir()
+        (self.parent / "common/include").mkdir(parents=True)
         producer = lifecycle / "nginx_native_authority.py"
         producer.write_text("import json, os, sys\nfrom pathlib import Path\nPath(os.environ['UNIT_ARGV']).write_text(json.dumps(sys.argv[1:]))\n")
+        git_env = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
+        git = ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+               "-C", str(self.parent)]
+        for arguments in (["init", "-q"], ["add", "ci/runtime/lifecycle/nginx_native_authority.py"],
+                          ["commit", "-qm", "fixture"]):
+            subprocess.run([*git, *arguments], env=git_env, capture_output=True, check=True)
+        revision = subprocess.check_output([*git, "rev-parse", "HEAD"], env=git_env, text=True).strip()
         self.framework = self.root / "framework"
+        package = self.framework / "modsecurity_test_framework"
+        package.mkdir(parents=True)
+        (package / "__init__.py").write_text("")
+        canonical_producer = self.framework / "connector_suite/modsecurity_connector_ci/runtime/lifecycle/nginx_native_authority.py"
+        canonical_producer.parent.mkdir(parents=True)
+        canonical_producer.write_text(producer.read_text())
         runners = self.framework / "tests/runners"
         runners.mkdir(parents=True)
         # Unit double for selection only, not a native validator or proof.
@@ -40,6 +55,8 @@ class NativeAuthorityWiringTests(unittest.TestCase):
         self.stage.mkdir(mode=0o700)
         self.env = dict(os.environ, connector="nginx", NO_CRS_ARTIFACT_PROFILE="full_lifecycle", CONNECTOR_ROOT=str(self.parent), FRAMEWORK_ROOT=str(self.framework), PYTHON=str(Path(os.sys.executable)), STAGE_BUILD_ROOT=str(self.stage), NO_CRS_RUN_ID="unit-run97", NO_CRS_SELECTED_CASE_IDS="single_request_cleanup allow_without_marker", NGINX_PREFIX=str(self.root / "prepared-prefix"), UNIT_ARGV=str(self.root / "argv.json"))
         self.env.pop("MRTS_ROOT", None)
+        self.env["CONNECTOR_REVISION"] = revision
+        self.env["TEST_ROOT"] = str(self.framework)
         for name in ("INPUT", "BEGIN", "FINISH", "WRITE", "ENGINE_BUDGET"):
             library = self.root / (name + ".so")
             library.write_bytes(b"unit fixture bytes, not compiled runtime proof")
@@ -47,7 +64,7 @@ class NativeAuthorityWiringTests(unittest.TestCase):
 
     def run_control(self, overrides=None):
         env = {**self.env, **(overrides or {})}
-        return subprocess.run(["rtk", "proxy", "sh", "-eu", "-c", self.function + '\nprepare_nginx_native_authority\nprintf "enabled=%s authority=%s\\n" "$NGINX_NATIVE_AUTHORITY_ENABLED" "$NGINX_NATIVE_AUTHORITY"'], env=env, capture_output=True, text=True, timeout=15)
+        return subprocess.run(["sh", "-eu", "-c", self.function + '\nprepare_nginx_native_authority\nprintf "enabled=%s authority=%s\\n" "$NGINX_NATIVE_AUTHORITY_ENABLED" "$NGINX_NATIVE_AUTHORITY"'], env=env, capture_output=True, text=True, timeout=15)
 
     def test_explicit_stage_authority_and_five_original_paths(self):
         result = self.run_control()
@@ -113,7 +130,7 @@ class NativeAuthorityWiringTests(unittest.TestCase):
         guard = self.source[start:end]
         for observed, expected in (("/prepared/original", 0), ("/snapshot/other", 1), ("", 1)):
             with self.subTest(observed=observed):
-                result = subprocess.run(["rtk", "proxy", "sh", "-eu", "-c", 'stage_rc=0\n' + guard + '\nprintf "stage=%s prefix=%s\\n" "$stage_rc" "$NGINX_NATIVE_AUTHORITY_PREFIX"'], env={**self.env, "NGINX_NATIVE_AUTHORITY_ENABLED": "1", "NGINX_NATIVE_AUTHORITY_PREFIX": "/prepared/original", "NGINX_PREFIX": observed}, capture_output=True, text=True, timeout=10)
+                result = subprocess.run(["sh", "-eu", "-c", 'stage_rc=0\n' + guard + '\nprintf "stage=%s prefix=%s\\n" "$stage_rc" "$NGINX_NATIVE_AUTHORITY_PREFIX"'], env={**self.env, "NGINX_NATIVE_AUTHORITY_ENABLED": "1", "NGINX_NATIVE_AUTHORITY_PREFIX": "/prepared/original", "NGINX_PREFIX": observed}, capture_output=True, text=True, timeout=10)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout, f"stage={expected} prefix=/prepared/original\n")
 

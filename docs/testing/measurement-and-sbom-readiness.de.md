@@ -39,7 +39,7 @@ Aus Parent mit expliziten genehmigten absoluten Pfaden `P`, `F`, `PYTHON`,
 `MEASUREMENT_ROOT`, `TMP_ROOT` und exaktem Parent-HEAD in `PARENT_SHA`:
 
 ```sh
-rtk bypass env CONNECTOR_ROOT="$P" CONNECTOR_REVISION="$PARENT_SHA" \
+env CONNECTOR_ROOT="$P" CONNECTOR_REVISION="$PARENT_SHA" \
   TEST_ROOT="$F" FRAMEWORK_ROOT="$F" PYTHONPATH="$F:$F/connector_suite" \
   PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 "$PYTHON" -P \
   "$F/connector_suite/modsecurity_connector_ci/checks/analysis/run-sonar-coverage.py" \
@@ -82,12 +82,12 @@ Unterstützte Eingaben:
   daraus folgen keine zehn qualifizierten Runtimeprofile.
 - `--go`: Objektstrom von `go list -mod=readonly -m -json all` im jeweiligen
   Modulverzeichnis mit der vorgesehenen Buildkonfiguration. Offline aus dem Cache:
-  `rtk bypass env GOTOOLCHAIN=local GOWORK=off GOPROXY=off GOSUMDB=off go list
+  `env GOTOOLCHAIN=local GOWORK=off GOPROXY=off GOSUMDB=off go list
   -mod=readonly -m -json all > "$INPUT_ROOT/module.json"`. Cachelücken scheitern;
   Vorbereitung nur über autorisierten Abhängigkeitsweg. Replacements und nicht
   aufgelöste Module werden zurückgewiesen. Eine Modulliste beweist keinen
   Binär-/Paketabhängigkeitsgraphen.
-- `--python`: JSON-Array von `rtk bypass "$PYTHON" -m pip list --format=json
+- `--python`: JSON-Array von `"$PYTHON" -m pip list --format=json
   --disable-pip-version-check > "$INPUT_ROOT/packages.json"`. Es beschreibt
   installierte Distributionen dieser Umgebung, keine Produktverlinkung.
 - `--artifacts`: JSON-Array mit `name`, `version`, `profile`, `path` und nichtleerem
@@ -105,7 +105,7 @@ Unterstützte Eingaben:
 Beispiel mit bekannten Eingaben und exakten ausgewählten HEADs:
 
 ```sh
-rtk bypass "$PYTHON" "$F/ci/tools/export-component-sbom.py" \
+"$PYTHON" "$F/ci/tools/export-component-sbom.py" \
   --parent-root "$P" --parent-revision "$PARENT_SHA" \
   --framework-root "$F" --framework-revision "$FRAMEWORK_SHA" \
   --source "$F/ci/provisioning/runtime-component-lock.json" \
@@ -124,4 +124,4 @@ oder Abhängigkeit entsteht. Versionsalter allein rechtfertigt kein Update;
 konkret betroffene Komponenten/Features gegen primäre Advisories bewerten.
 
 Gezielte On-demand-Exporterprüfung:
-`rtk bypass "$PYTHON" -m unittest -v tests.ci_security.test_component_sbom`.
+`"$PYTHON" -m unittest -v tests.ci_security.test_component_sbom`.

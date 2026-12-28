@@ -8,6 +8,7 @@
 | --- | --- |
 | Change ID | CR-20261227-matrix-ci-follow-up |
 | UTC date | 2026-12-27 |
+| Runtime maintenance validation | 2026-12-28 |
 | Framework base revision | 69ae009bf59514a70cc064af30a9536b59d7b157 |
 | Status | PRIVATE / UNPUBLISHED |
 
@@ -81,6 +82,19 @@ not followed.
 The official maintenance flow regenerates the active inventory and generated
 selection archive. `connector_suite/source-map.json` is unchanged.
 
+The runtime maintenance extension removes active RTK wrappers and inherited
+RTK execution requirements from maintained commands, policies and tests.
+Executable arguments, environment boundaries and failure checks are retained.
+Generic native HAProxy and lighttpd runs keep their canonical capability
+manifests; the obsolete closed-profile downgrade is removed without changing
+the independent evidence validator. The explicit full-lifecycle overlay remains.
+
+The extension removes an unused lifecycle shell binding and the obsolete
+Go-host snapshot test. Unit fixtures now provide the required checkout identity
+and canonical Framework producer path. The HTTP-version regression explicitly
+rejects the unavailable request-only API and exercises the complete native HTX
+lifecycle for allowed requests, retaining finite logging and cleanup checks.
+
 ## Changed files and tests
 
 - `connector_suite/modsecurity_connector_ci/lib/active_test_inventory.py`.
@@ -91,6 +105,9 @@ selection archive. `connector_suite/source-map.json` is unchanged.
 - `connector_suite/config/testing/active-cases.json`.
 - `connector_suite/reports/testing/test-selection-archive.generated.json`.
 - This English/German record pair and the paired change-record indices.
+- The three active local policy files, ten paired maintained documentation
+  files, Apache/NGINX/HAProxy execution helpers, two lifecycle shell scripts
+  and eleven affected native regression modules in the private diff.
 
 Regression coverage addresses complete versus truncated responses, retained
 cut-off results, CLI selections and paths, client admission, header/form
@@ -111,6 +128,14 @@ unknown command arguments or copy raw evidence.
 | Local CA positive control | Accepted | Private TLS probe |
 | Wrong CA negative control | Rejected with curl exit 60 | Expected rejection, not a successful TLS connection |
 | Bounded native integration selection | 20 executions / 23 cases PASS | Native base `bd8f79e`, private Framework candidate |
+| Runtime maintenance regression suite | 108 PASS | Twelve modules, native private base `8fc33cd`; real libModSecurity 3.0.18 probes and controlled shell/Git fixtures |
+| Inventory bindings and selection archive | PASS | Both official maintenance generators and checks; 60 default cases, 100 hard limit |
+
+The complete default Core run on native `bd8f79e` / Framework `d9a2c10`
+completed with 44 passed, three failed and three blocked executions out of 50.
+The later runtime-maintenance changes are not part of that tuple. Runtime
+manifest and environment corrections require fresh hosted/runtime verification;
+the earlier failures remain recorded.
 
 The older broad Framework result remains **FAIL**: 155 tests, 8 failures,
 15 errors and 2 skips. It is a different run and is not replaced by the focused
@@ -146,8 +171,8 @@ host qualification.
   pending.
 - Complete default-inventory, four-host, CRS and load/stability qualification
   are not established by the selected tests in this record.
-- The new record pair and index edits await main-agent Secrets, bilingual/schema,
-  link and final-diff checks after writing.
+- The record and index checks passed for the earlier candidate; this extension
+  requires the same focused checks before its private commit.
 
 ## Limitations and residual risk
 

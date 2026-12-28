@@ -16,9 +16,12 @@ MODULE = load_source(connector_root() / 'ci/runtime/lifecycle/nginx_native_autho
 
 
 class AuthorityTests(unittest.TestCase):
-    def test_fixed_storage_is_exact_and_environment_independent(self):
-        with patch.dict(os.environ, {'TMPDIR': '/foreign', 'TEMP': '/foreign', 'RUNNER_TEMP': '/foreign'}):
-            self.assertEqual(MODULE.EXTERNAL_ROOT, storage_root())
+    def test_loaded_authority_keeps_selected_storage_root(self):
+        selected = storage_root(create=False)
+        with patch.dict(os.environ, {'TEST_STORAGE_ROOT': '/foreign', 'TMPDIR': '/foreign',
+                                    'TEMP': '/foreign', 'RUNNER_TEMP': '/foreign'}):
+            self.assertEqual(MODULE.EXTERNAL_ROOT, selected)
+            self.assertEqual(storage_root(create=False), Path('/foreign'))
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(dir=storage_root("tmp"))
@@ -50,7 +53,7 @@ class AuthorityTests(unittest.TestCase):
 
     def git(self, root, *args):
         env = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
-        result = subprocess.run(["rtk", "proxy", "git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-C", str(root), *args], env=env, capture_output=True, check=True)
+        result = subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-C", str(root), *args], env=env, capture_output=True, check=True)
         return result.stdout.decode().strip()
 
     def pin(self, root, name, target):

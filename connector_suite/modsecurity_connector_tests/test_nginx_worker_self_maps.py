@@ -190,7 +190,7 @@ class NativeCaptureTests(unittest.TestCase):
         cls.temporary=tempfile.TemporaryDirectory(prefix='self-maps-',dir=STORAGE)
         cls.directory=Path(cls.temporary.name)
         source=cls.directory/'harness.c';source.write_text(HARNESS)
-        common=['rtk','proxy','cc','-std=c17','-D_DEFAULT_SOURCE','-Wall','-Wextra','-Werror']
+        common=['cc','-std=c17','-D_DEFAULT_SOURCE','-Wall','-Wextra','-Werror']
         subprocess.run(common+[str(source),'-o',str(cls.directory/'harness')],check=True,timeout=30)
         subprocess.run(common+['-fPIC','-shared',str(source_path('tests/fixtures/nginx_worker_self_maps.c', root=ROOT)),'-ldl','-o',str(cls.directory/'capture.so')],check=True,timeout=30)
     @classmethod
@@ -202,7 +202,7 @@ class NativeCaptureTests(unittest.TestCase):
         os.fchmod(descriptor,mode)
         env=dict(os.environ,LD_PRELOAD=str(self.directory/'capture.so'),MSCONNECTOR_OWNED_SELF_MAP_FD=str(descriptor))
         if target is not None:env['MSCONNECTOR_OWNED_SELF_MAP_UID']=target
-        process=subprocess.Popen(['rtk','proxy',str(self.directory/'harness'),worker],env=env,pass_fds=(descriptor,) if pass_descriptor else (),stdout=subprocess.PIPE,text=True)
+        process=subprocess.Popen([str(self.directory/'harness'),worker],env=env,pass_fds=(descriptor,) if pass_descriptor else (),stdout=subprocess.PIPE,text=True)
         try:
             pid=int(process.stdout.readline())
             deadline=time.monotonic()+1

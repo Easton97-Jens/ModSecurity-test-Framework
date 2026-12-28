@@ -77,7 +77,7 @@ bestehende `AF_PACKET`-Beobachtungsberechtigung. Fehlende Voraussetzungen
 ergeben `BLOCKED`, niemals PASS. Keine globalen Rechte ändern oder
 Abhängigkeiten installieren, um einen Lauf erfolgreich zu machen.
 
-Vor der Ausführung `--help` über RTK und den gewählten Interpreter prüfen.
+Vor der Ausführung `--help` über den gewählten Interpreter prüfen.
 `--case-id`, `--nginx-binary`, `--module`, `--output-root`, `--run-id`,
 `--parent-sha`, `--framework-sha`, `--mrts-sha`, `--framework-root`,
 `--curl-prefix`, `--client-build-root` und gegebenenfalls `--library-dir`

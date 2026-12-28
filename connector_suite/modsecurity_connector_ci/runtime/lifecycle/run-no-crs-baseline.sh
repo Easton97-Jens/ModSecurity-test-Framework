@@ -398,41 +398,11 @@ CONNECTOR_COMPONENT_CACHE=$SHARED_COMPONENT_CACHE
 VERIFIED_COMPONENT_CACHE=$SHARED_COMPONENT_CACHE
 CACHE_ROOT=$(dirname "$SHARED_COMPONENT_CACHE")
 
-# The closed four-connector profile runs each connector's selected native
-# host route.  For the four connectors whose checked-in manifest describes
-# their default compatibility path, this run therefore selects, initializes,
-# and finalizes against the selected route's own capability overlay instead
-# of the compatibility manifest.  The overlay is exactly the run-local
-# materialization the full-lifecycle targets use (it never upgrades a
-# capability and never modifies the checked-in file), so the canonical
-# identity records the route the lane actually executed.
-if [ "$five_connector_profile_enabled" -eq 1 ]; then
-    case "$connector" in
-        haproxy|lighttpd)
-            overlay_profile=$(expected_full_lifecycle_profile "$connector") || {
-                echo "FAIL: closed four-connector profile has no selected route for $connector" >&2
-                exit 1
-            }
-            overlay_root=$CANONICAL_VERIFIED_RUN_ROOT/effective-capabilities
-            mkdir -p "$overlay_root"
-            effective_capabilities=$overlay_root/$connector-$NO_CRS_RUN_ID.json
-            "$PYTHON" "$PROFILE_RESOLVER" \
-                --input "$CAPABILITIES_FILE" \
-                --output "$effective_capabilities" \
-                --runtime-root "$overlay_root" \
-                --profile "$overlay_profile" || {
-                echo "FAIL: unable to materialize the selected four-connector host profile for $connector" >&2
-                exit 1
-            }
-            CAPABILITIES_FILE=$effective_capabilities
-            ;;
-        apache|nginx) : ;;
-        *)
-            echo "FAIL: connector is outside the closed four-connector profile: $connector" >&2
-            exit 2
-            ;;
-    esac
-fi
+# The closed profile has already admitted each selected native integration
+# against its checked-in manifest. Preserve that exact contract through
+# selection, initialization and finalization so independent validation can
+# compare the run inventory to the same canonical source. Explicit
+# full_lifecycle callers retain their dedicated conservative overlay below.
 RUN_DIR=$EVIDENCE_RUN_ROOT
 RAW_DIR=$CONNECTOR_RUN_ROOT
 LOG_DIR=$CONNECTOR_LOG_ROOT

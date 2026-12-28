@@ -1,4 +1,4 @@
-"""Real libModSecurity REQUEST_PROTOCOL and finite authorization finish.
+"""Real libModSecurity REQUEST_PROTOCOL and the native HTX lifecycle.
 
 This is native engine evidence, separate from a HAProxy hosted request.
 """
@@ -45,13 +45,25 @@ int main(int argc, char **argv) {
     r.server_ip = "198.51.100.1"; r.server_port = 8080;
     r.headers = headers; r.header_count = 1; r.request_id = "native-version";
     assert(haproxy_modsecurity_engine_create(&config, &engine, &d) == 0);
-    assert(haproxy_modsecurity_transaction_begin_request_authorization(engine, &r, &d, &tx) == 0);
+    assert(haproxy_modsecurity_transaction_begin_request_authorization(engine, &r, &d, &tx) != 0);
+    assert(tx == NULL && logging_calls == 0 && cleanups == 0);
+    assert(strstr(d.log_message, "request-only authorization is unavailable") != NULL);
+    assert(haproxy_modsecurity_transaction_begin(engine, &r, &d, &tx) == 0);
     int expected = atoi(argv[3]);
     assert(d.disruptive == (expected != 200));
     assert(d.status == expected);
     if (expected != 200) assert(d.phase == 1 && d.rule_id == 1250911);
+    if (expected == 200) {
+        haproxy_modsecurity_header response_header = {"Content-Type", "text/plain"};
+        haproxy_modsecurity_response response = {0};
+        response.status = 200; response.protocol = "HTTP/1.1";
+        response.headers = &response_header; response.header_count = 1;
+        assert(haproxy_modsecurity_transaction_process_response_headers(tx, &response, &d) == 0);
+        assert(haproxy_modsecurity_transaction_finish_response_body(tx, &d) == 0);
+    }
     assert(haproxy_modsecurity_transaction_finish_with_decision(tx, &d) == 0);
-    assert(logging_calls == 1 && cleanups == 1 && p3_calls == 0 && p4_calls == 0);
+    assert(logging_calls == 1 && cleanups == 1);
+    assert(p3_calls == (expected == 200) && p4_calls == (expected == 200));
     printf("{\"http_version\":\"%s\",\"status\":%d,\"logging\":%u,\"cleanup\":%u,\"p3\":%u,\"p4\":%u}\n",
         r.http_version, expected, logging_calls, cleanups, p3_calls, p4_calls);
     haproxy_modsecurity_engine_destroy(engine);
@@ -68,7 +80,7 @@ class NativeHTTPVersion(unittest.TestCase):
         objroot = cls.build / "haproxy-modsecurity-binding"
         resolution = dict(line.split("=", 1) for line in (objroot / "paths.env").read_text().splitlines() if "=" in line)
         objects = [str(p) for p in objroot.glob("*.o") if p.name != "haproxy_modsecurity_binding_self_test.o" and not p.name.startswith("verify_")]
-        command = ["rtk", "proxy", "cc", "-std=c17", "-Wall", "-Wextra", "-Werror",
+        command = ["cc", "-std=c17", "-Wall", "-Wextra", "-Werror",
             "-I", str(native.ROOT / "connectors/haproxy/src"), "-I", str(native.ROOT / "common/include"),
             "-I", resolution["MODSECURITY_INCLUDE_DIR"], str(source), *objects,
             resolution["MODSECURITY_LIBRARY"], f'-Wl,-rpath,{resolution["MODSECURITY_LIB_DIR"]}', "-lstdc++",
@@ -85,14 +97,15 @@ class NativeHTTPVersion(unittest.TestCase):
                 engine_sha256=hashlib.sha256(Path(resolution["MODSECURITY_LIBRARY"]).read_bytes()).hexdigest()), indent=2) + "\n")
         if result.returncode: raise AssertionError(result.stdout + result.stderr)
 
-    def test_actual_request_protocol_and_request_only_finish(self):
+    def test_actual_request_protocol_and_native_finish(self):
         for version in ("1.0", "1.1", "2.0"):
             for match in (False, True):
                 rules = self.runroot / "version.conf"
                 expected = version if match else "9.9"
-                rules.write_text('SecRuleEngine On\nSecRequestBodyAccess On\nSecAuditEngine Off\n'
+                rules.write_text('SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\n'
+                    'SecResponseBodyMimeType text/plain\nSecAuditEngine Off\n'
                     f'SecRule REQUEST_PROTOCOL "@streq HTTP/{expected}" "id:1250911,phase:1,deny,status:409,log"\n')
-                command = ["rtk", "proxy", str(self.binary), str(rules), version, "409" if match else "200"]
+                command = [str(self.binary), str(rules), version, "409" if match else "200"]
                 result = subprocess.run(command, capture_output=True, text=True, timeout=30)
                 if self.receipt_root:
                     case = version.replace(".", "") + ("-match" if match else "-allow")
