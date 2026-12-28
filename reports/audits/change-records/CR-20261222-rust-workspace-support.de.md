@@ -1569,3 +1569,92 @@ muss diese Einstellung klären; danach muss eine Zielbranchanalyse laufen,
 bevor eine aktuelle `rust`-Basis behauptet wird. Projekteinstellungen,
 Issue-Einstufungen und Gates wurden nicht verändert. Die vollständige
 Rust-Migration bleibt offen.
+
+
+### Aufnahme der veröffentlichten Traefik-Quellen und exakte CI-Vorlage, 2026-12-28
+
+Das externe Parent-Feature ist als
+`bc342c1e4158ea952077a0c1994ad22cd0126614` veröffentlicht. Die Framework-
+Rust-Zulassung erfasst jetzt dessen drei neue Traefik-Requestclient-Dateien:
+`engine_request.rs`, `engine_request/payload.rs` und `engine_request/tests.rs`
+unter `modsecurity-connectors/traefik/src/`. Der explizite Parent-Pool wächst
+von 287 auf 290; alle vierzehn Rust-Zeilen nennen dieselben 410 Indizes über
+120 Framework- und 290 Parent-Eingaben. Produktregister und bestehender
+Mitgliedschaftstest stimmen überein. Das sind bekannte Projektquellen, kein
+Nachweis vollständiger externer Zugriffe oder echten Traefik-/Wasm-Hostverhaltens.
+
+Der Rust-Katalog behält dreizehn Kernfälle plus den getrennten Overflow-
+Spezialfall. Legacy behält 75 Ausführungen/98 Kernfälle, 1060 Spezialausführungen/
+2457 Spezialfälle und die Quellpools mit 523 Framework-/234 Parent-Dateien.
+Bestehende IDs, Selektoren, Erwartungen, Gruppen und Budgets sind unverändert.
+Der kanonische Digest-Updater erhält die vorherige Reparatur des einzelnen
+Legacy-Sonar-Workflow-Slots, aktualisiert den Slot der korrigierten Authoring-
+Vorlage sowie den Legacy-Daten-Rückverweis im Rust-Inventar und verifiziert
+danach beide Inventare. Hashes werden nicht von Hand geändert. Bestehender
+Archivgenerator und sein `--check` bestehen mit 10111 verfügbaren Definitionen
+in 763 Quellen; das bezeichnet Verfügbarkeit, keine Ausführungszahl.
+
+Zuerst wurden die beiden bestehenden SHA-Erwartungen der CI-Setup-Tests
+geändert. Der unveränderte Workflow lieferte das erwartete RED: fünf Methoden
+mit neun fehlgeschlagenen SHA-Assertions einschließlich der bestehenden
+Fehlerpfad-Untertests. Nur `RUST_GUARD_PARENT_SHA` wurde von
+`54ddb8eafbcf7f30d3efbe58a69d77ff117246e5` auf
+`bc342c1e4158ea952077a0c1994ad22cd0126614` geändert; damit bestehen alle fünf
+Methoden. Fetch-Ursprung, FSCK, isolierte Git-Konfiguration, private Metadaten-/
+Quellmodi, exakte HEAD-/Clean-Tree-Prüfungen, Fork-Prüfungen, Berechtigungen und
+Fristen bleiben unverändert. Der Vorlagen-Pin nimmt die veröffentlichten Dateien
+auf; er ändert nicht den Framework-Abhängigkeitszeiger des Parent.
+
+Die gezielte Authoring-Prüfung fand eine alte synthetische Vorlage mit sechs
+Kernfällen plus Overflow. Der bestehende Wartungstest verwendet jetzt die
+aktuellen dreizehn Kernfall-/Overflow-IDs und Selektoren sowie echte gemappte
+Framework-Eingaben für Laufzeit und Supply-Prüfung; diese Eingaben und ein
+Produktbaum werden dabei nicht ausgeführt. Bestehende Prüfungen für ungültige
+Selektoren, Partitionen, Pfade, atomaren Austausch und Digest-Erhalt bleiben
+streng. Ursprüngliche Fehler und ein erster Setup-Fehler am gemappten Pfad
+bleiben erhalten. Eine neue korrigierte Auswahl besteht 27 Wartungs-/Domänen-/
+Indexprüfungen einschließlich aller elf Wartungstests. Getrennte Gruppen
+bestehen siebzehn Rust-Katalog-/Controller-Prüfungen, sieben Quellmapping-/
+Overlay-Prüfungen und vier private Rust-Quellkopie-/Zulassungsprüfungen.
+Ruff/Format, Actionlint mit ShellCheck, Offline-Zizmor und die native
+Framework-Dokumentationsprüfung bestehen. Diese überlappenden Auswahlen
+werden nicht zum früheren Ergebnis mit 155 Guards addiert.
+
+Die ursprüngliche zusätzliche Authoring-Auswahl mit 28 Tests bleibt
+fehlgeschlagen: Ihr separater Legacy-Spezialfall
+`offline.shared-source.real-proposed-copy.case` benötigt Parent
+`scripts/generate_compiler_guides.py`. Diese Datei fehlt im veröffentlichten
+Parent `bc342c1e4158ea952077a0c1994ad22cd0126614` und fehlte bereits in
+`08bcd7bf1252d058b2d1f066ea7ed2cc2057d0f1`. Test und Proposed-Tree-Helfer sind
+bytegleich zu Framework `48aa53bb6e0bf6e34d183d37bbb6d8a690cb285d`. Der Fall
+gehört zur Legacy-Spezialpartition; weder Rust 13+1 noch die 98 Legacy-
+Standardfälle wählen ihn aus. Keine fehlende Datei, kein Fallback, Skip oder
+Pinwechsel wird erfunden. Die vier aktuellen Rust-Kopie-/Zulassungsprüfungen
+belegen ihre eigene Quellgrenze und machen dieses nicht verfügbare Legacy-
+Szenario nicht zu PASS.
+
+Das erhaltene Ergebnis des bestehenden CI-Kommandos mit acht Modulen bleibt
+155 bestandene Tests in 370.203 Sekunden für den aufgezeichneten Entwicklungs-
+kontext Parent `08bcd7bf` / Framework `48aa53bb`. Es wird nicht als neuer Lauf
+dieses Kandidaten oder der veröffentlichten Parent-Vorlage umetikettiert.
+Einzel-/Native-Fristen bleiben unverändert. Nach der Framework-Lieferung ist
+CI am neuen Head weiter erforderlich. Die beobachtete CI auf `48aa53bb` hat
+fünf Erfolge und zwei Fehler: Inventar-Digest-Lint und Sonar. Die lokale
+kanonische Reparatur behauptet keinen Erfolg eines künftigen gehosteten
+Lint-Jobs.
+
+Ein neuer anonymer, rein lesender SonarCloud-Abruf für PR 307 bestätigt den
+analysierten Framework-Commit `48aa53bb6e0bf6e34d183d37bbb6d8a690cb285d`:
+Gate `ERROR`, zwei Bugs, vier Vulnerabilities und 321 Code Smells. Das echte
+Ziel ist `rust`; die gemeldete Vergleichsbasis bleibt `master`. Das geerbte
+Muster für langlebige Branches `(branch|release)-.*` erfasst `rust` weiterhin
+nicht. Administratoraktion und eine echte Zielbranchanalyse bleiben offen.
+Issue-Einstufungen, Einstellungen und Gates werden nicht geändert; die private
+Triage bleibt getrennt.
+
+Der aufgezeichnete Framework-Pin `42f34b33` im Parent und der MRTS-Pin
+`488e7538` im Framework bleiben unverändert. Dies ist getrennte Framework-
+Integration; sie aktualisiert weder den Parent-Gitlink noch bestätigt sie ein
+Standardlieferpaar, Common-/Hostlaufzeit oder ein vollständiges Profil.
+Vollständige Profilabnahme bleibt 0/10. Unabhängige Schlussprüfung und gehostete
+Prüfungen am neuen Head bleiben Lieferanforderungen.

@@ -69,23 +69,37 @@ class InventoryBindingsMaintenanceTests(unittest.TestCase):
         path = root / RUST_INVENTORY
         path.parent.mkdir(parents=True, exist_ok=True)
         script = "ci/checks/security/check-workflow-fixture.sh"
+        runtime_script = "ci/checks/security/run-active-runtime-path-policy.sh"
+        supply_script = "connector_suite/modsecurity_connector_tests/test_install_ci_dependencies.py"
         (root / "connector_suite/source-map.json").write_text(
             json.dumps(
                 {
                     "schema_version": 1,
-                    "paths": {"tests/unit.py": "source.py", script: "workflow.sh"},
+                    "paths": {
+                        "tests/unit.py": "source.py",
+                        script: "workflow.sh",
+                        runtime_script: "runtime.sh",
+                    },
                     "connector_paths": {},
                 }
             )
         )
         (root / "source.py").write_text("reviewed source\n")
         (root / "workflow.sh").write_text("#!/bin/sh\nexit 0\n")
+        # These are retained Framework inputs for metadata authorship only;
+        # no selected controller, script or product source is executed here.
+        source_map = json.loads((test_root() / maintenance.SOURCE_MAP).read_bytes())
+        (root / "runtime.sh").write_bytes(
+            (test_root() / source_map["paths"][runtime_script]).read_bytes()
+        )
+        (root / supply_script).parent.mkdir(parents=True, exist_ok=True)
+        (root / supply_script).write_bytes((test_root() / supply_script).read_bytes())
 
         def row(identifier, selector, groups):
             return {
                 "id": identifier,
                 "groups": groups,
-                "sources": [0, 1, 2],
+                "sources": [0, 1, 2, 3, 4],
                 "selector": selector,
                 "cases": [
                     {
@@ -112,6 +126,12 @@ class InventoryBindingsMaintenanceTests(unittest.TestCase):
             )
             for token in ("insecure", "safe", "permission-unsafe", "permission-safe")
         )
+        canonical = json.loads((test_root() / RUST_INVENTORY).read_bytes())
+        core.extend(
+            row(item["id"], copy.deepcopy(item["selector"]), list(item["groups"]))
+            for item in canonical["executions"]
+            if item["id"].startswith(("supply.", "runtime-path."))
+        )
         overflow = row(
             "rust.common.header-overflow-length",
             {"kind": "rust-common", "scenario": "overflow-length"},
@@ -124,6 +144,11 @@ class InventoryBindingsMaintenanceTests(unittest.TestCase):
             "source_bindings": [
                 {"path": "tests/unit.py", "sha256": "0" * 64},
                 {"path": script, "sha256": "0" * 64},
+                {"path": runtime_script, "sha256": "0" * 64},
+                {
+                    "path": "modules/ModSecurity-test-Framework/" + supply_script,
+                    "sha256": "0" * 64,
+                },
             ],
             "connector_source_paths": ["modsecurity-core/src/headers.rs"],
         }
@@ -157,7 +182,13 @@ class InventoryBindingsMaintenanceTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), updated)
             expected = copy.deepcopy(value)
             for binding, physical in zip(
-                expected["source_bindings"], ("source.py", "workflow.sh")
+                expected["source_bindings"],
+                (
+                    "source.py",
+                    "workflow.sh",
+                    "runtime.sh",
+                    "connector_suite/modsecurity_connector_tests/test_install_ci_dependencies.py",
+                ),
             ):
                 binding["sha256"] = hashlib.sha256(
                     (root / physical).read_bytes()

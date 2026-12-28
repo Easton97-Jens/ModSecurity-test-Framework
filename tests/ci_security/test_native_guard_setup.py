@@ -106,7 +106,7 @@ class NativeGuardSetupTests(unittest.TestCase):
             if step["name"] == "Test exact Rust product and Common admission guards"
         )
         revision = step["env"]["RUST_GUARD_PARENT_SHA"]
-        self.assertEqual(revision, "54ddb8eafbcf7f30d3efbe58a69d77ff117246e5")
+        self.assertEqual(revision, "bc342c1e4158ea952077a0c1994ad22cd0126614")
         runner = self.root / ("rust-" + mode)
         runner.mkdir(mode=0o700)
         binary_root = self.root / "rust-bin"
@@ -186,7 +186,7 @@ class NativeGuardSetupTests(unittest.TestCase):
             "https://github.com/Easton97-Jens/ModSecurity-conector.git", fetches[0]
         )
         self.assertTrue(
-            fetches[0].endswith(" 54ddb8eafbcf7f30d3efbe58a69d77ff117246e5")
+            fetches[0].endswith(" bc342c1e4158ea952077a0c1994ad22cd0126614")
         )
         self.assertEqual(
             capture.read_text().split(),

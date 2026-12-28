@@ -1450,3 +1450,83 @@ does not match `rust`. A project administrator must resolve that setting and
 a target-branch analysis must run before claiming a current `rust` baseline.
 No project settings, issue dispositions or gates were changed. The complete
 Rust migration remains unfinished.
+
+
+### Published Traefik source admission and exact CI fixture, 2026-12-28
+
+The external Parent feature is published as
+`bc342c1e4158ea952077a0c1994ad22cd0126614`. Framework Rust admission now
+includes its three new Traefik request-client files: `engine_request.rs`,
+`engine_request/payload.rs` and `engine_request/tests.rs` beneath
+`modsecurity-connectors/traefik/src/`. The explicit Parent pool grows from
+287 to 290; all fourteen Rust rows name the same 410 indices over 120 Framework
+and 290 Parent inputs. The product registry and existing membership regression
+agree. These are known project-source inputs, not proof of complete external
+access or real Traefik/Wasm host behavior.
+
+The Rust catalogue retains thirteen core cases plus the separate overflow
+specialist. Legacy retains 75 executions/98 core cases, 1060 specialist
+executions/2457 specialist cases and its 523 Framework/234 Parent source pools.
+Existing IDs, selectors, expectations, groups and budgets are unchanged.
+The canonical digest updater preserves the earlier single-slot Legacy Sonar
+workflow repair, refreshes the corrected authoring-fixture slot and the Rust
+inventory's Legacy-data back-reference, then verifies both inventories. No
+hashes are edited by hand. The existing archive generator and its `--check`
+pass with 10111 available definitions in 763 sources; this is availability,
+not an execution count.
+
+The two existing CI setup-test SHA expectations were changed first. Their
+unchanged workflow produced the expected RED: five methods, with nine failed
+SHA assertions including the existing error-path subtests. Changing only
+`RUST_GUARD_PARENT_SHA` from `54ddb8eafbcf7f30d3efbe58a69d77ff117246e5` to
+`bc342c1e4158ea952077a0c1994ad22cd0126614` makes all five methods pass. Fetch
+origin, FSCK, isolated Git configuration, private metadata/source modes, exact
+HEAD/clean-tree checks, fork guards, permissions and timeouts remain unchanged.
+The fixture pin admits the published files; it does not change Parent's
+Framework dependency pointer.
+
+Focused authoring validation exposed an old six-core-plus-overflow synthetic
+fixture. The existing maintenance test now uses the current thirteen-core-plus-
+overflow identities/selectors and real mapped Framework runtime/supply inputs;
+it executes neither those inputs nor a product tree. Existing malformed-selector,
+partition, path, atomic-replacement and digest-preservation assertions stay
+strict. Its original failures and an initial mapped-path setup failure are
+retained. A new corrected selection passes 27 maintenance/domain/indexed
+controls, including all eleven maintenance tests. Separate groups pass seventeen
+Rust catalogue/controller controls, seven source-map/overlay controls and four
+private Rust source-copy/admission controls. Ruff/format, Actionlint with
+ShellCheck, offline Zizmor and native Framework documentation checks pass.
+These overlapping selections are not added to the earlier 155-guard result.
+
+The original additional 28-test authoring selection remains failed: its
+separate Legacy specialist `offline.shared-source.real-proposed-copy.case`
+requires Parent `scripts/generate_compiler_guides.py`, absent from published
+Parent `bc342c1e4158ea952077a0c1994ad22cd0126614` and already absent from
+`08bcd7bf1252d058b2d1f066ea7ed2cc2057d0f1`. The test and proposed-tree helper
+are byte-identical to Framework `48aa53bb6e0bf6e34d183d37bbb6d8a690cb285d`.
+This case belongs to the Legacy specialist partition; neither Rust 13+1 nor
+Legacy's 98 default cases select it. No missing file, fallback, skip or pin
+change is invented. The four current Rust copy/admission controls prove their
+own source boundary and do not turn this unavailable Legacy scenario into PASS.
+
+The retained eight-module CI guard result remains 155 passes in 370.203 seconds
+for its recorded Parent `08bcd7bf` / Framework `48aa53bb` development context.
+It is not relabelled as a new run of this candidate or the published Parent
+fixture. Individual/native deadlines stay unchanged. Current-head CI after
+Framework delivery remains required. The observed `48aa53bb` CI has five
+successes and two failures: inventory-digest lint and Sonar. Local canonical
+repair does not claim that a future hosted lint job has passed.
+
+A fresh anonymous, read-only SonarCloud query for PR 307 confirms analyzed
+Framework `48aa53bb6e0bf6e34d183d37bbb6d8a690cb285d`: gate `ERROR`, two bugs,
+four vulnerabilities and 321 code smells. The actual target is `rust`; the
+reported comparison base remains `master`. The inherited long-lived pattern
+`(branch|release)-.*` still does not match `rust`. Administrator action and a
+real target-branch analysis remain open. No issue disposition, setting or gate
+is changed; private triage remains separate.
+
+Parent's recorded Framework `42f34b33` and Framework's MRTS `488e7538` remain
+unchanged. This is separate Framework integration work; it neither updates the
+Parent gitlink nor accepts a standard delivery pair, Common/host runtime or a
+complete profile. Full-profile acceptance remains 0/10. Independent final
+review and new-head hosted checks remain delivery requirements.

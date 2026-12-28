@@ -192,7 +192,14 @@ class RustInfrastructureCatalogueTests(unittest.TestCase):
         self.assertEqual(
             self.rust["connector_source_paths"], self.registry["source_policy"]["paths"]
         )
-        self.assertEqual(len(self.rust["connector_source_paths"]), 287)
+        self.assertEqual(len(self.rust["connector_source_paths"]), 290)
+        self.assertTrue(
+            {
+                "modsecurity-connectors/traefik/src/engine_request.rs",
+                "modsecurity-connectors/traefik/src/engine_request/payload.rs",
+                "modsecurity-connectors/traefik/src/engine_request/tests.rs",
+            }.issubset(self.rust["connector_source_paths"])
+        )
         self.assertEqual(len(self.legacy["executions"]), 75)
         self.assertEqual(
             sum(len(row["cases"]) for row in self.legacy["executions"]), 98
