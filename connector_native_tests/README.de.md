@@ -326,7 +326,7 @@ Zwei beobachtete Worker belegen nicht, dass beide native Transaktionen ausführt
 Der Caller hält Quellen-, Host-, Artefakt-, Client-, Audit- und Cleanup-Belege
 getrennt fest. Die Standard-Inventarauswahl ändert sich nicht.
 
-**Beobachtete Prefork-H1-Ergebnisse, 2026-12-28.** Parent
+**Historischer Prefork-H1-Checkpoint, c98/970c90, 2026-12-28.** Parent
 `c98c04594a88a4ab64a206f213bf32b63565b4e3` mit ausdrücklich ausgewähltem Framework
 `970c90ae28d6c500828034aed6fe9beb76ca2ed5` besteht alle vier tatsächlichen
 Apache 2.4.72-/libModSecurity 3.0.19-Kohorten:
@@ -370,7 +370,7 @@ CI-Ergebnisse bedeuten keine Vollprofilabnahme. Private Native-Verifikation 43 u
 unveränderliches Artefaktmanifest 44 binden die vier Kohorten; ihr letzter
 Parent-Lesecutoff ist 2026-12-28T15:23:18.784257+00:00.
 
-**Zwei ursprüngliche Pass-through-Singletons, Vorbereitung 2026-12-28.** Derselbe
+**Zwei ursprüngliche Pass-through-Singletons und c98/fac1d0-Qualifikation, 2026-12-28.** Derselbe
 Caller akzeptiert zusätzlich jeweils eines der folgenden Original-YAMLs einzeln.
 Sie dürfen weder miteinander noch mit dem Baseline-Trio kombiniert werden:
 
@@ -387,9 +387,10 @@ ON_DEMAND_TESTS=1 "$PYTHON" -P -m connector_native_tests.apache_catalog \
 Beide behalten `GET /`, originale Header und Regeln 2701/P4 beziehungsweise
 3362/P1 sowie ursprüngliche HTTP-200-/Body-Erwartungen. Der Responsebody-Fall
 behält `rule_id: none`; beim Headernamenfall fehlt `expect.rule_id` weiterhin.
-Der bestehende Materialisierer erhält weder Preamble noch Auditpfade; es wird
+Preamble und Auditpfade bleiben im bestehenden Materialisierer `None`; es wird
 keine Auditausgabedatei erzeugt. Das Baseline-Trio behält ursprüngliches Preamble,
-Auditvorbereitung und Assertions.
+Auditvorbereitung und Assertions. Der Responsebody-PASS qualifiziert Pass-through;
+Responsebody-Blocking bleibt unbelegt.
 
 Beim Singleton leitet ein exaktes `ProxyPassMatch "^/$"` nur `/` zum eigenen
 Backend. Sein Handler liefert `core.response_body(document)` als HTTP 200
@@ -400,16 +401,45 @@ ursprüngliche gemeinsame Assertions. Der Defaulthandler bleibt Echo; zusätzlic
 Default-Proxykonfiguration ist leer. P3-Header- und NGINX-spezifische MIME-Fälle
 liegen außerhalb dieser Auswahl.
 
-Funktionale Guards und bestehende Regressionen bestehen; für diese Erweiterung
-liegt noch keine native Hostqualifikation vor. Am späteren Kandidaten müssen
-beide Singletons getrennt, Baseline-Trio und Legacy47 je tatsächlichem Compiler
-laufen. Qualifizierte Cachewiederverwendung verlangt gleiche c98-/Lock-/ABI-/SDK-/
-physische Compilerinputs und eine unabhängige Kopie oder Reflink in ein neues
-externes Target, ohne Hardlinks oder Cargoaufrufe in versiegelten alten Targets.
-Der normale Offline-/Locked-Cargoaufruf bleibt; tatsächliche Wiederverwendung oder
-Kompilation ist auszuweisen. Ein kopierter Cache ist kein leeres Frischtarget.
-Die c98/970c90-Beobachtungen oben behalten ihren ursprünglichen Umfang;
-Vollprofilabnahme bleibt 0/10.
+Alle acht tatsächlichen Apache-2.4.72-Prefork-H1-/libModSecurity-3.0.19-Kohorten
+bestehen an Parent `c98c04594a88a4ab64a206f213bf32b63565b4e3` und ausdrücklich
+ausgewähltem Framework `fac1d0167c74c33ebc1f66efaaae49778296a62b`. Jede Zeile lief
+einmal mit physischem Rust 1.100.1 und einmal mit physischem Rust 1.90.0:
+
+| Lane je Compiler | Fallprüfungen | HTTP-Anfragen | Native TX/Events |
+| --- | ---: | ---: | --- |
+| Responsebody-Singleton | 1 | 2 | 2/10 |
+| Headernamen-Singleton | 1 | 2 | 2/10 |
+| Baseline-Trio | 3 | 4 | 4/15 |
+| Legacy47 | 47 | 47 | 44/203 |
+
+Fünf einzigartige Original-YAMLs ergeben somit zehn Originalausführungen neben
+94 Legacyprüfungen. Diese 104 Fallprüfungen und sechs getrennte Readinessanfragen
+ergeben 110 HTTP-Anfragen, 104 native TX, 476 Events, 104 normale Cleanups und 64
+Startkontrollen.
+Jedes der vier Singletonbackends protokolliert genau ein `GET /`; Native-IDs
+belegen bei jedem Singleton einen tatsächlichen Originalexecutor unter zwei
+beobachteten Workern. Alle acht Master, 20 beobachteten Worker und acht CLI-Gruppen
+fehlen, alle acht Projektionen sind nach normalem SIGWINCH /Exit 0 entfernt.
+Originale Clientbodys und Baseline3-Auditbytes sind gesichert. Legacybodys wurden
+live verglichen; für Legacyantworten sind nur Status, Länge und Framing gespeichert.
+
+Beide Compilerkohorten verwenden unabhängige neue Cachekopien der oben
+identifizierten qualifizierten Module `a4509f…` /`c897cf…`. Alle acht normalen
+Offline-/Locked-Cargoaufrufe liefen ohne Compilezeilen; Modulbytes, Produzenten und
+c98-/Lock-/ABI-/SDK-/physische Toolinputs bleiben vorher/nachher gleich. Keine neue
+Targetdatei teilt einen Inode mit alten Quelldateien; kein Cargoaufruf lief in
+versiegelten alten Targets. Das ist Artefaktwiederverwendung ohne Frischbauaussage.
+
+Das unveränderliche 503-Artefakt-Bundle bindet diese Läufe über Native-Verifikation 24
+und Artefaktmanifest 25, SHA256
+`831392f2ca0a17376c803023cf26e28b02787e38411bbc7ba843236893bc729e`.
+Runtimequellen- und unabhängiger Readercutoff sind 2026-12-28T16:30:07.926212Z und
+16:30:24.175533Z, bei null verbleibenden eigenen Prozessen. Früherer c98/970c90-
+Checkpoint und beide BLOCKED-/FAIL-Versuche behalten ursprüngliche Bindung und
+Status. Das aktuelle Ergebnis qualifiziert dieses Entwicklungspaar; aufgezeichneter
+Framework-Pin `42f34b33`, System-PCRE-Abhängigkeit außerhalb des vollständigen SDK-Prefix,
+ungemessene Coverage und Vollprofilabnahme 0/10 bleiben unverändert.
 
 ## MTP1-Go-/Rust-Komponenten-Interoperabilität
 

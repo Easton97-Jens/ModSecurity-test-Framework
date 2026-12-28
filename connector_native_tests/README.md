@@ -306,7 +306,7 @@ not establish that both executed native transactions. The caller records separat
 source, host, artifact, client, audit and cleanup evidence. No default inventory
 selection changes.
 
-**Observed Prefork H1 results, 2026-12-28.** Parent
+**Historical Prefork H1 checkpoint, c98/970c90, 2026-12-28.** Parent
 `c98c04594a88a4ab64a206f213bf32b63565b4e3` with explicitly selected Framework
 `970c90ae28d6c500828034aed6fe9beb76ca2ed5` passed all four actual Apache 2.4.72 /
 libModSecurity 3.0.19 cohorts:
@@ -347,7 +347,7 @@ integration gates remain FAIL. These CI results do not promote full-profile
 acceptance. Private native verification 43 and immutable artifact manifest 44 bind
 the four cohorts; their final Parent read cutoff is 2026-12-28T15:23:18.784257+00:00.
 
-**Two original pass-through singletons, preparation 2026-12-28.** The same caller
+**Two original pass-through singletons and c98/fac1d0 qualification, 2026-12-28.** The same caller
 also accepts either of the following original YAMLs individually. They cannot be
 combined with each other or the baseline trio:
 
@@ -363,9 +363,10 @@ ON_DEMAND_TESTS=1 "$PYTHON" -P -m connector_native_tests.apache_catalog \
 
 Both retain `GET /`, their original headers and rules 2701/P4 or 3362/P1, and their
 original HTTP 200/body expectations. The response-body case keeps `rule_id: none`;
-the header-name case still has no `expect.rule_id`. The existing materializer
-receives no preamble or audit paths, and no audit output file is created. The
-baseline trio retains its original preamble, audit setup and assertions.
+the header-name case still has no `expect.rule_id`. Preamble and audit paths remain
+`None` in the existing materializer, and no audit output file is created. The
+baseline trio retains its original preamble, audit setup and assertions. The
+response-body PASS qualifies pass-through; response-body blocking remains unproved.
 
 For a singleton, an exact `ProxyPassMatch "^/$"` sends only `/` to its own backend.
 That handler returns `core.response_body(document)` as HTTP 200 `text/plain` with
@@ -375,15 +376,45 @@ readiness native TX, unchanged Common IDs/hash chains and original shared
 assertions. The default handler remains Echo and the default extra proxy config
 is empty. P3-header and NGINX-specific MIME cases are outside this selection.
 
-Functional guards and existing regressions pass; this extension has no native
-host qualification yet. Later candidate qualification must run both singletons
-separately, the baseline trio and legacy47 on each actual compiler. Any qualified
-cache reuse requires equal c98/lock/ABI/SDK/physical-compiler inputs and an
-independent copy or reflink into a new external target, without hardlinks or Cargo
-commands in sealed old targets. The normal offline/locked Cargo command still
-runs; report actual reuse or compilation. A copied cache is not an empty fresh
-target. The c98/970c90 observations above retain their original scope; full-profile
-acceptance remains 0/10.
+All eight actual Apache 2.4.72 Prefork H1 /libModSecurity 3.0.19 cohorts passed at
+Parent `c98c04594a88a4ab64a206f213bf32b63565b4e3` and explicitly selected Framework
+`fac1d0167c74c33ebc1f66efaaae49778296a62b`. Each row ran once with physical
+Rust 1.100.1 and once with physical Rust 1.90.0:
+
+| Lane per compiler | Case checks | HTTP requests | Native TX/events |
+| --- | ---: | ---: | --- |
+| Response-body singleton | 1 | 2 | 2/10 |
+| Header-name singleton | 1 | 2 | 2/10 |
+| Baseline trio | 3 | 4 | 4/15 |
+| Legacy47 | 47 | 47 | 44/203 |
+
+Five unique original YAMLs therefore yielded ten original executions, alongside
+94 legacy checks. These 104 case checks and six separate readiness requests give
+110 HTTP requests, 104 native TX, 476 events, 104 normal cleanups and 64 startup
+controls.
+Each of the four singleton backends recorded exactly one `GET /`; native IDs
+show one actual original executor among two observed workers in each singleton.
+All eight masters, 20 observed workers and eight CLI groups were absent, all eight
+projections removed, after normal SIGWINCH /exit 0. Original client bodies and
+Baseline3 audit bytes are retained. Legacy bodies were compared live; only status,
+length and framing are stored for legacy responses.
+
+Both compiler cohorts used independent new cache copies of the qualified
+`a4509f…` /`c897cf…` modules identified above. All eight normal offline/locked Cargo
+commands ran without compilation lines; module bytes, producers and
+c98/lock/ABI/SDK/physical-tool inputs stayed equal before/after. No new target file
+shared an inode with an old source file; no Cargo command ran in sealed old
+targets. This is artifact reuse, without a fresh-build claim.
+
+The immutable 503-artifact bundle binds these runs through native verification 24
+and artifact manifest 25, SHA256
+`831392f2ca0a17376c803023cf26e28b02787e38411bbc7ba843236893bc729e`.
+Runtime source and independent reader cutoffs are 2026-12-28T16:30:07.926212Z and
+16:30:24.175533Z, with zero remaining task processes. The earlier c98/970c90
+checkpoint and both BLOCKED/FAIL attempts keep their original binding and status.
+The current result qualifies this development pair; recorded Framework pin `42f34b33`,
+system-PCRE dependency outside the full SDK prefix, unmeasured coverage and
+full-profile acceptance 0/10 remain unchanged.
 
 ## MTP1 Go/Rust component interoperability
 

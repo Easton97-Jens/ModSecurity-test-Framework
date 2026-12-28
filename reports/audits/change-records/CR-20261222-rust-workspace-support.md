@@ -2,15 +2,17 @@
 
 **Language:** English | [Deutsch](CR-20261222-rust-workspace-support.de.md)
 
-**Apache pass-through singleton preparation, 2026-12-28**
+**Apache pass-through singleton qualification, c98/fac1d0, 2026-12-28**
 
 The caller now additionally admits exactly one original
 `response/body/response_body_pass.yaml` or
 `negative-pass-through/v3_request_headers_names_pass_no_match.yaml`. Each keeps
 `GET /`, its original rule 2701/P4 or 3362/P1, headers, HTTP 200/body expectations and
 optional rule-ID semantics. Neither receives the No-CRS preamble, audit paths,
-an artificial audit file or an invented `expect.rule_id`. The baseline trio's
-existing materialization and audit assertions stay unchanged.
+an artificial audit file or an invented `expect.rule_id`: the body case retains
+`rule_id: none`, the header-name case omits it, and preamble/audit paths remain
+`None`. The baseline trio's materialization and actual audit assertions stay
+unchanged. Response-body pass-through is qualified; blocking remains unproved.
 
 Two minimal native hooks select a backend handler and extra proxy configuration;
 defaults remain the exact Echo handler and empty configuration. Only singleton
@@ -29,15 +31,40 @@ pass. The official author refreshes only the two existing Apache source digests;
 the official generator refreshes the existing guard archive. No workflow,
 default quota, shared validator, Parent product, SDK or pin changes.
 
-This preparation starts from Framework 33b12d4 /Parent c98; no new native build or
-host acceptance is claimed. After a reviewed candidate, both singletons must run
-individually on both actual compilers, alongside baseline3 and legacy47 on each.
-Artifact reuse requires equal c98/lock/ABI/SDK/physical-compiler inputs, an
-independent copy/reflink into a new external target without hardlinks, and the
-normal offline/locked Cargo command. Sealed old targets stay untouched; report
-actual reuse/rebuild, never label copied cache as empty/fresh. Earlier sealed
-evidence and c98/970c90 runtime claims retain their original binding. Coverage
-remains unmeasured and full-profile acceptance 0/10.
+Preparation began at Framework 33b12d4 /Parent c98. The reviewed runtime candidate,
+Parent `c98c04594a88a4ab64a206f213bf32b63565b4e3` with explicitly selected Framework
+`fac1d0167c74c33ebc1f66efaaae49778296a62b`, passes eight actual Apache 2.4.72 Prefork
+H1 /libModSecurity 3.0.19 cohorts: both singletons individually, Baseline3 and
+Legacy47 on each physical Rust 1.100.1 /1.90.0. Five unique original YAMLs yield ten
+original executions alongside 94 legacy checks. These 104 case checks and six
+separate readiness requests give 110 actual HTTP requests, 104 native TX, 476 events,
+104 normal cleanups and 64 startup controls. Each singleton has 2 TX/10 events and
+exactly one backend `GET /`;
+each baseline lane has 4 TX/15 events; each legacy lane has 47 HTTP/44 TX/203 events.
+
+The qualified A450/C897 modules come from two independent new cache copies,
+without hardlinks to old files or Cargo commands in sealed old targets. All eight
+normal offline/locked Cargo commands produce no compilation lines; actual
+physical tools, c98/lock/ABI/SDK/header inputs, producers and module bytes remain
+equal before/after. These are artifact-reuse runs without a fresh-build claim.
+Original raw client bodies and Baseline3 audit bytes are retained. Legacy bodies
+are checked live; stored legacy responses cover only status, length and framing.
+Native IDs identify the actual original executor among two observed workers per
+singleton. Eight masters, 20 observed workers and eight CLI groups are gone, with
+eight projections removed after normal SIGWINCH /exit 0 and zero remaining task
+processes.
+
+Native verification `24-final-native-verification.json` and the sealed 503-entry
+`25-final-native-artifact-manifest.json`, SHA256
+`831392f2ca0a17376c803023cf26e28b02787e38411bbc7ba843236893bc729e`, preserve actual
+source/tool/header/artifact/client/backend/cleanup bindings. Source and independent
+reader cutoffs are 2026-12-28T16:30:07.926212Z /16:30:24.175533Z. Earlier c98/970c90
+results and both original BLOCKED/FAIL attempts retain their original source
+binding and outcome. This development pair does not qualify unchanged recorded
+Framework pin `42f34b33`. System PCRE remains outside the full SDK prefix; complete
+SDK dependency closure stays unproved. Coverage remains unmeasured and full-profile
+acceptance remains 0/10. Later reader-only commits preserve the c98/fac1d0 runtime
+binding.
 
 **Apache original-case preparation, 2026-12-28**
 
@@ -70,7 +97,7 @@ coverage percentage is claimed.
 
 **Focused audit-output preparation after the first actual host attempt**
 
-The first current-candidate attempt retained a successful fresh build but was
+The first attempt at Framework 43642ee7 retained a successful fresh build but was
 blocked before host start by native-child umask0077 masking public fixture
 directories. The invocation correction uses the normal0022, preserving explicit
 private output modes. Its retry physically observed HTTP403/429/403, then failed
@@ -86,7 +113,7 @@ unchanged. A functional RED reproduces the missing prepared file; the corrected
 guard checks real rendering first, then the empty0600 output. The subsequent
 successful cohorts do not change either earlier attempt's outcome.
 
-**Observed Apache original and legacy results, 2026-12-28**
+**Historical Apache original and legacy results, c98/970c90, 2026-12-28**
 
 All four actual Apache 2.4.72 Prefork H1 /libModSecurity 3.0.19 cohorts PASS at
 Parent `c98c04594a88a4ab64a206f213bf32b63565b4e3` and explicitly selected Framework
@@ -130,7 +157,7 @@ At the runtime Framework 970c90 head, Common 52323821042, connector
 contract 52323820886 and Lint 52323820828 are SUCCESS. Parent c98 Rust CI is SUCCESS;
 its two separately recorded integration gates remain FAIL. These three Framework
 CI results establish no general Quality Gate or full-profile promotion. Later
-reader commits retain the original c98/970c90 runtime source binding.
+reader commits retain this checkpoint's original c98/970c90 runtime source binding.
 
 ## Identity
 

@@ -2,15 +2,17 @@
 
 **Sprache:** [English](CR-20261222-rust-workspace-support.md) | Deutsch
 
-**Vorbereitung der Apache-Pass-through-Singletons, 2026-12-28**
+**Qualifikation der Apache-Pass-through-Singletons, c98/fac1d0, 2026-12-28**
 
 Der Caller akzeptiert zusätzlich genau ein Original
 `response/body/response_body_pass.yaml` oder
 `negative-pass-through/v3_request_headers_names_pass_no_match.yaml`. Jedes behält
 `GET /`, ursprüngliche Regel 2701/P4 oder 3362/P1, Header, HTTP-200-/Body-Erwartungen
 und optionale Regel-ID-Semantik. Beide erhalten weder No-CRS-Preamble, Auditpfade,
-künstliche Auditdatei noch erfundenes `expect.rule_id`. Bestehende Materialisierung
-und Auditassertions des Baseline-Trios bleiben unverändert.
+künstliche Auditdatei noch erfundenes `expect.rule_id`: Der Bodyfall behält
+`rule_id: none`, beim Headernamenfall fehlt es; Preamble/Auditpfade bleiben `None`.
+Materialisierung und tatsächliche Auditassertions des Baseline-Trios bleiben
+unverändert. Responsebody-Pass-through ist qualifiziert; Blocking bleibt unbelegt.
 
 Zwei minimale native Hooks wählen Backendhandler und zusätzliche
 Proxykonfiguration; Defaults bleiben exakter Echohandler und leere Konfiguration.
@@ -31,16 +33,42 @@ nur die beiden bestehenden Apache-Quelldigests; der offizielle Generator
 aktualisiert das bestehende Guardarchiv. Keine Workflow-, Defaultquoten-,
 Sharedvalidator-, Parentprodukt-, SDK- oder Pinänderung.
 
-Diese Vorbereitung beginnt an Framework 33b12d4 /Parent c98; sie behauptet keinen
-neuen nativen Build oder Hostabnahme. Nach einem geprüften Kandidaten müssen beide
-Singletons einzeln auf beiden tatsächlichen Compilern sowie Baseline3 und Legacy47
-je Compiler laufen. Artefaktwiederverwendung verlangt gleiche c98-/Lock-/ABI-/SDK-/
-physische Compilerinputs, unabhängige Kopie/Reflink in ein neues externes Target
-ohne Hardlinks und den normalen Offline-/Locked-Cargoaufruf. Versiegelte alte
-Targets bleiben unberührt; tatsächliche Wiederverwendung/Neubuild ausweisen,
-kopierten Cache nie als leer/frisch bezeichnen. Frühere versiegelte Belege und
-c98/970c90-Laufzeitaussagen behalten ihre ursprüngliche Bindung. Coverage bleibt
-ungemessen, Vollprofilabnahme 0/10.
+Die Vorbereitung begann an Framework 33b12d4 /Parent c98. Der geprüfte
+Laufzeitkandidat, Parent `c98c04594a88a4ab64a206f213bf32b63565b4e3` mit ausdrücklich
+ausgewähltem Framework `fac1d0167c74c33ebc1f66efaaae49778296a62b`, besteht acht
+tatsächliche Apache 2.4.72-Prefork-H1-/libModSecurity 3.0.19-Kohorten: beide Singletons
+einzeln, Baseline3 und Legacy47 je physischem Rust 1.100.1 /1.90.0. Fünf einzigartige
+Original-YAMLs ergeben zehn Originalausführungen neben 94 Legacyprüfungen. Diese
+104 Fallprüfungen und sechs getrennte Readinessanfragen ergeben 110 tatsächliche
+HTTP-Anfragen, 104 native TX, 476 Events, 104 normale Cleanups und 64 Startkontrollen.
+Jeder Singleton hat 2 TX/
+10 Events und genau ein Backend-`GET /`; jede Baselinelane hat 4 TX/15 Events; jede
+Legacylane hat 47 HTTP/44 TX/203 Events.
+
+Die qualifizierten A450-/C897-Module stammen aus zwei unabhängigen neuen
+Cachekopien, ohne Hardlinks zu alten Dateien oder Cargoaufrufe in versiegelten
+alten Targets. Alle acht normalen Offline-/Locked-Cargoaufrufe liefern keine
+Compilezeilen; tatsächliche physische Tools, c98-/Lock-/ABI-/SDK-/Headerinputs,
+Produzenten und Modulbytes bleiben vorher/nachher gleich. Das sind Läufe mit
+Artefaktwiederverwendung ohne Frischbauaussage. Originale Clientrohbodys und
+Baseline3-Auditbytes sind gesichert. Legacybodys werden live geprüft; gespeicherte
+Legacyantworten enthalten nur Status, Länge und Framing. Native-IDs bestimmen bei
+jedem Singleton den tatsächlichen Originalexecutor unter zwei beobachteten Workern.
+Acht Master, 20 beobachtete Worker und acht CLI-Gruppen fehlen; acht Projektionen
+sind nach normalem SIGWINCH /Exit 0 entfernt, verbleibende eigene Prozesse null.
+
+Native-Verifikation `24-final-native-verification.json` und das versiegelte
+503-Einträge-Manifest `25-final-native-artifact-manifest.json`, SHA256
+`831392f2ca0a17376c803023cf26e28b02787e38411bbc7ba843236893bc729e`, erhalten
+tatsächliche Quellen-/Tool-/Header-/Artefakt-/Client-/Backend-/Cleanup-Bindungen.
+Quellen- und unabhängiger Readercutoff sind 2026-12-28T16:30:07.926212Z /
+16:30:24.175533Z. Frühere c98/970c90-Ergebnisse und beide ursprünglichen
+BLOCKED-/FAIL-Versuche behalten ihre Quellenbindung und ihr Ergebnis. Dieses
+Entwicklungspaar qualifiziert nicht den unveränderten aufgezeichneten
+Framework-Pin `42f34b33`. System-PCRE liegt weiterhin außerhalb des vollständigen
+SDK-Prefix; vollständige SDK-Abhängigkeitsschließung bleibt unbelegt. Coverage bleibt
+ungemessen und Vollprofilabnahme bei 0/10. Spätere reine Readercommits erhalten die
+c98/fac1d0-Laufzeitbindung.
 
 **Vorbereitung ursprünglicher Apache-Fälle, 2026-12-28**
 
@@ -74,7 +102,7 @@ Coverageprozentsatz behauptet.
 
 **Gezielte Audit-Ausgabevorbereitung nach dem ersten tatsächlichen Hostversuch**
 
-Der erste Versuch des aktuellen Kandidaten behält einen erfolgreichen frischen
+Der erste Versuch an Framework 43642ee7 behält einen erfolgreichen frischen
 Build, war aber vor Hoststart blockiert: Native-Child-Umask0077 maskierte öffentliche
 Fixtureverzeichnisse. Die Aufrufkorrektur verwendet den normalen0022 und erhält
 explizite private Ausgabemodi. Ihr Retry beobachtete physisch HTTP403/429/403 und
@@ -90,7 +118,7 @@ bleiben unverändert. Ein funktionaler RED reproduziert die fehlende vorbereitet
 Datei; der korrigierte Guard prüft zuerst reales Rendern und dann die leere0600-
 Ausgabe. Die nachfolgenden erfolgreichen Kohorten ändern kein früheres Ergebnis.
 
-**Beobachtete Apache-Original- und Legacyergebnisse, 2026-12-28**
+**Historische Apache-Original- und Legacyergebnisse, c98/970c90, 2026-12-28**
 
 Alle vier tatsächlichen Apache 2.4.72-Prefork-H1-/libModSecurity 3.0.19-Kohorten
 bestehen an Parent `c98c04594a88a4ab64a206f213bf32b63565b4e3` und ausdrücklich
@@ -138,7 +166,7 @@ Runtime-Frameworkhead 970c90 bestehen Common 52323821042, Connector-Vertrag 5232
 und Lint 52323820828. Parent c98-Rust-CI besteht; seine zwei getrennt aufgezeichneten
 Integrationsgates bleiben FAIL. Diese drei Framework-CI-Ergebnisse belegen kein
 allgemeines Quality Gate und keine Vollprofilabnahme. Spätere Readercommits erhalten
-die ursprüngliche Laufzeitquellenbindung c98/970c90.
+die ursprüngliche Laufzeitquellenbindung c98/970c90 dieses Checkpoints.
 
 ## Identität
 
