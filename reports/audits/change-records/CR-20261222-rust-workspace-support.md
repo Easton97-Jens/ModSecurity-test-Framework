@@ -1838,3 +1838,61 @@ unbuffered paths and all full profiles remain open. The old SDK mode stays
 selected development combination, not acceptance of recorded pin `42f34b33`.
 The canonical test remains solely the earlier genuine `f8a81733` result; it is
 not rerun or relabelled as a new-head result. Full acceptance remains 0/10.
+
+
+### Common consumed-source closure correction, 2026-12-28
+
+Framework CI run `52302146094`, structure job `161751407309`, at published
+Framework `ce037bcbba5789af32e30e82733890b6ee09d9cd` reports 164 passing
+component guards and 82 passing direct-command tests, followed by exactly one
+failure in its 155-test exact-product/Common selection:
+`CommonConsumedSourceBindingTests.test_runtime_digest_consumed_sources_are_declared`.
+The real broad `native_common._framework_sources` digest already consumes
+`connector_native_tests/traefik_wasm_mse1.py` and
+`connector_native_tests/traefik_wasm_mse1_fixture.py`. Common reaches it through
+`rust_common_integration.controller_snapshot` and `common_rust.Lane` via
+`native_common._binding`. Both files were absent from the declared Rust pool.
+The correct unchanged consumption guard exposes this metadata gap.
+
+Earlier 120-input source comparisons truthfully describe the declared pool;
+that pool does not cover the complete actual Common digest consumption after
+the two modules are introduced. This corrects that earlier completeness
+assumption. The observed `f8a81733` canonical result stays at its original
+revision and scope. The real 6/6/30/6 host evidence stays at Parent `d11f3a92`
+and Framework `0c3e6f07`, including its already captured broad source digest.
+Those results are not relabelled as this correction or as a new-head CI pass.
+
+At the newly published external Parent dependency
+`c98c04594a88a4ab64a206f213bf32b63565b4e3` and unchanged Framework base
+`ce037bcb`, exactly the original failing guard first fails locally with both
+missing paths. Original log SHA256
+`36f6e440e0b83fb3e069ec82acf0f4f8672ab9b5c6adc3f33b437bc3da691d65`.
+The minimal correction explicitly declares exactly these two real files,
+retains the original 120 bindings and all 311 Parent paths, and extends each
+of the fourteen existing Rust rows from 431 to 433 indices. The pool is now
+122 Framework inputs. Existing thirteen core cases/one overflow specialist,
+IDs, selectors, expectations, deadlines and budgets remain unchanged. The
+catalogue regression also requires both exact transitive memberships.
+
+The existing canonical binding author first reports exactly the two newly
+declared digest slots, fills their actual hashes with `--apply`, and verifies
+with `--check`; there is no manual hash fallback. No placeholder remains in
+the candidate. The unchanged consumption/reference group then passes both
+methods; seventeen catalogue/controller, six existing index and eleven
+existing binding-author controls pass independently. Legacy binding check
+verifies without writes. The shared collector, actual Common callers, original
+consumption guard, MSE1 modules, product source and original YAML stay unchanged.
+The immutable CI Parent fixture remains `d11f3a92`; its workflow and setup
+literals are unchanged. Legacy selectors/counts/bindings remain unchanged.
+
+Only the Rust inventory, its existing catalogue regression, generator-owned
+archive and this existing EN/DE Change Record change. The archive is updated
+through its original generator; no new test definition or selector is added.
+Focused Ruff/format pass. Native documentation and a genuine new locally
+committed Framework candidate are separate remaining checks at this point;
+exactly one new candidate-bound canonical source test follows Root's actual
+commit. Native/WASI host runs are not repeated when their consumed product/
+runner code is unchanged. Earlier protected host artifacts and the finalised
+1277-file host-job manifest are untouched. Root owns Git/delivery/current-head
+CI; Parent gitlink `42f34b33`, MRTS `488e7538` and full-profile acceptance 0/10
+remain unchanged.

@@ -53,6 +53,8 @@ TRANSITIVE_INPUTS = (
     "requirements-ci-build.lock",
     PREFIX + "ci/lib/common.sh",
     PREFIX + "tests/runners/case_cli.py",
+    PREFIX + "connector_native_tests/traefik_wasm_mse1.py",
+    PREFIX + "connector_native_tests/traefik_wasm_mse1_fixture.py",
 )
 
 
@@ -193,10 +195,10 @@ class RustInfrastructureCatalogueTests(unittest.TestCase):
             self.rust["connector_source_paths"], self.registry["source_policy"]["paths"]
         )
         self.assertEqual(len(self.rust["connector_source_paths"]), 311)
-        self.assertEqual(len(self.rust["source_bindings"]), 120)
+        self.assertEqual(len(self.rust["source_bindings"]), 122)
         for row in self.rust["executions"] + self.rust["offline_unit_exceptions"]:
             with self.subTest(execution=row["id"]):
-                self.assertEqual(row["sources"], list(range(431)))
+                self.assertEqual(row["sources"], list(range(433)))
         self.assertTrue(
             {
                 "modsecurity-connectors/engvoyext_proc/src/worker_pool/composite.rs",

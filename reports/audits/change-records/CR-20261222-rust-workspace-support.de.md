@@ -2004,3 +2004,65 @@ explizite ausgewählte Entwicklungskombination, keine Abnahme des aufgezeichnete
 Pins `42f34b33`. Der kanonische Test bleibt ausschließlich das frühere echte
 `f8a81733`-Ergebnis; er wird weder wiederholt noch als Ergebnis des neuen Heads
 umetikettiert. Vollständige Abnahme bleibt 0/10.
+
+
+### Korrektur der tatsächlich konsumierten Common-Quellhülle, 2026-12-28
+
+Framework-CI-Lauf `52302146094`, Strukturjob `161751407309`, am veröffentlichten
+Framework `ce037bcbba5789af32e30e82733890b6ee09d9cd` meldet 164 bestandene
+Komponentenguards und 82 bestandene Direktbefehlstests, danach genau einen
+Fehler in seiner 155-Test-Selektion für exaktes Produkt/Common:
+`CommonConsumedSourceBindingTests.test_runtime_digest_consumed_sources_are_declared`.
+Der echte breite Digest `native_common._framework_sources` konsumiert bereits
+`connector_native_tests/traefik_wasm_mse1.py` und
+`connector_native_tests/traefik_wasm_mse1_fixture.py`. Common erreicht ihn über
+`rust_common_integration.controller_snapshot` und `common_rust.Lane` durch
+`native_common._binding`. Beide Dateien fehlen im deklarierten Rust-Pool.
+Der korrekte unveränderte Consumption-Guard zeigt diese Metadatenlücke auf.
+
+Frühere Quellvergleiche mit 120 Eingaben beschreiben wahrheitsgemäß den
+deklarierten Pool; dieser deckt nach Aufnahme der beiden Module nicht den
+vollständigen tatsächlichen Common-Digestkonsum ab. Dies berichtigt die frühere
+Vollständigkeitsannahme. Das beobachtete kanonische `f8a81733`-Ergebnis bleibt
+an seiner ursprünglichen Revision und seinem Scope. Die echten 6/6/30/6-
+Hostbelege bleiben an Parent `d11f3a92` und Framework `0c3e6f07` gebunden,
+einschließlich ihres bereits erfassten breiten Quelldigests. Diese Ergebnisse
+werden nicht als Korrekturbeleg oder CI-PASS eines neuen Heads umetikettiert.
+
+An der neu veröffentlichten externen Parent-Abhängigkeit
+`c98c04594a88a4ab64a206f213bf32b63565b4e3` und unveränderter Frameworkbasis
+`ce037bcb` scheitert lokal zuerst genau der ursprüngliche Guard mit beiden
+fehlenden Pfaden. Ursprünglicher Log-SHA256
+`36f6e440e0b83fb3e069ec82acf0f4f8672ab9b5c6adc3f33b437bc3da691d65`.
+Die minimale Korrektur deklariert genau diese beiden echten Dateien, erhält
+die ursprünglichen 120 Bindungen sowie alle 311 Parent-Pfade und erweitert
+jede der vierzehn bestehenden Rust-Zeilen von 431 auf 433 Indizes. Der Pool
+enthält nun 122 Framework-Eingaben. Bestehende dreizehn Kernfälle/ein
+Overflow-Spezialist, IDs, Selektoren, Erwartungen, Fristen und Budgets bleiben
+gleich. Die Katalogregression verlangt zusätzlich beide exakten transitiven
+Mitgliedschaften.
+
+Der vorhandene kanonische Bindingautor meldet zuerst genau die beiden neu
+deklarierten Digestslots, setzt deren tatsächliche Hashes mit `--apply` und
+verifiziert mit `--check`; es gibt keinen manuellen Hashersatz. Im Kandidaten
+bleibt kein Platzhalter. Danach besteht die unveränderte Consumption-/
+Referenzgruppe beide Methoden; siebzehn Katalog-/Controller-, sechs vorhandene
+Index- und elf vorhandene Bindingautorenkontrollen bestehen separat. Der
+Legacy-Bindingcheck verifiziert ohne Schreibänderung. Gemeinsamer Collector,
+tatsächliche Common-Aufrufer, ursprünglicher Consumption-Guard, MSE1-Module,
+Produktquelle und ursprüngliche YAML bleiben gleich. Die unveränderliche
+CI-Parent-Fixture bleibt `d11f3a92`; Workflow und Setup-Literale sind gleich.
+Legacy-Selektoren/-Zahlen/-Bindungen bleiben gleich.
+
+Ausschließlich Rust-Inventar, seine vorhandene Katalogregression, generator-
+eigenes Archiv und dieser bestehende EN/DE-Change-Record ändern sich. Das
+Archiv wird über seinen ursprünglichen Generator erneuert; keine neue
+Testdefinition und kein Selektor kommen hinzu. Fokussiertes Ruff/Format
+bestehen. Native Dokumentation und ein echter neu lokal committeter Framework-
+Kandidat bleiben an diesem Punkt separate Prüfungen; genau ein neuer
+kandidatgebundener kanonischer Quelltest folgt Roots tatsächlichem Commit.
+Native-/WASI-Hosts werden bei unverändert konsumierter Produkt-/Runnerquelle
+nicht wiederholt. Frühere geschützte Hostartefakte und das finalisierte
+1277-Dateien-Hostjobmanifest bleiben unangetastet. Root besitzt Git/Auslieferung/
+aktuelle CI; Parent-Gitlink `42f34b33`, MRTS `488e7538` und vollständige
+Profilabnahme 0/10 bleiben gleich.
