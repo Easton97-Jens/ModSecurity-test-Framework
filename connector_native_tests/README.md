@@ -267,7 +267,8 @@ Default selection and MRTS remain unchanged.
 ### Three original Apache baseline cases
 
 The separate on-demand `apache_catalog.py` caller reuses the Prefork H1 host
-preparation and existing cleanup owner. It accepts exactly these original YAMLs:
+preparation and existing cleanup owner. Its baseline selection accepts exactly
+these three original YAMLs:
 
 ```sh
 ON_DEMAND_TESTS=1 "$PYTHON" -P -m connector_native_tests.apache_catalog \
@@ -345,6 +346,44 @@ Lint 52323820828 passed. Parent c98 Rust CI passed; its two separately recorded
 integration gates remain FAIL. These CI results do not promote full-profile
 acceptance. Private native verification 43 and immutable artifact manifest 44 bind
 the four cohorts; their final Parent read cutoff is 2026-12-28T15:23:18.784257+00:00.
+
+**Two original pass-through singletons, preparation 2026-12-28.** The same caller
+also accepts either of the following original YAMLs individually. They cannot be
+combined with each other or the baseline trio:
+
+```sh
+ON_DEMAND_TESTS=1 "$PYTHON" -P -m connector_native_tests.apache_catalog \
+  --apache-prefix "$APACHE_SDK_PREFIX" --worker-parent "$WORKER_PARENT" \
+  --case tests/cases/response/body/response_body_pass.yaml
+
+ON_DEMAND_TESTS=1 "$PYTHON" -P -m connector_native_tests.apache_catalog \
+  --apache-prefix "$APACHE_SDK_PREFIX" --worker-parent "$WORKER_PARENT" \
+  --case tests/cases/negative-pass-through/v3_request_headers_names_pass_no_match.yaml
+```
+
+Both retain `GET /`, their original headers and rules 2701/P4 or 3362/P1, and their
+original HTTP 200/body expectations. The response-body case keeps `rule_id: none`;
+the header-name case still has no `expect.rule_id`. The existing materializer
+receives no preamble or audit paths, and no audit output file is created. The
+baseline trio retains its original preamble, audit setup and assertions.
+
+For a singleton, an exact `ProxyPassMatch "^/$"` sends only `/` to its own backend.
+That handler returns `core.response_body(document)` as HTTP 200 `text/plain` with
+the actual content length, and records the one actual backend `GET /`.
+`/allow` stays static readiness. The finalizer requires exactly the original and
+readiness native TX, unchanged Common IDs/hash chains and original shared
+assertions. The default handler remains Echo and the default extra proxy config
+is empty. P3-header and NGINX-specific MIME cases are outside this selection.
+
+Functional guards and existing regressions pass; this extension has no native
+host qualification yet. Later candidate qualification must run both singletons
+separately, the baseline trio and legacy47 on each actual compiler. Any qualified
+cache reuse requires equal c98/lock/ABI/SDK/physical-compiler inputs and an
+independent copy or reflink into a new external target, without hardlinks or Cargo
+commands in sealed old targets. The normal offline/locked Cargo command still
+runs; report actual reuse or compilation. A copied cache is not an empty fresh
+target. The c98/970c90 observations above retain their original scope; full-profile
+acceptance remains 0/10.
 
 ## MTP1 Go/Rust component interoperability
 

@@ -1,7 +1,8 @@
-"""Run three unchanged baseline YAML cases through the selected Rust Apache host."""
+"""Run the baseline trio or one selected original pass-through case on Rust Apache."""
 from __future__ import annotations
 
 import hashlib
+from http.server import BaseHTTPRequestHandler
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,10 @@ from modsecurity_test_framework.runners import runner_core as core
 CASE_NAMES = (
     "deny_header_marker_403", "deny_with_alternative_status", "deny_request_body_marker_403",
 )
+SINGLETON_PATHS = (
+    "tests/cases/response/body/response_body_pass.yaml",
+    "tests/cases/negative-pass-through/v3_request_headers_names_pass_no_match.yaml",
+)
 MAX_OUTPUT = 1024 * 1024
 
 
@@ -26,8 +31,11 @@ def selection(paths, framework):
     selected = catalog_cases.load_cases(paths, framework)
     expected = {(framework / "tests/cases/no-crs-baseline" / (name + ".yaml")).resolve()
                 for name in CASE_NAMES}
+    if len(selected) == 1 and selected[0].path in {
+            (framework / name).resolve() for name in SINGLETON_PATHS}:
+        return selected
     if {case.path for case in selected} != expected:
-        raise NativeLaneError("Apache catalogue requires exactly the three original baseline cases")
+        raise NativeLaneError("Apache catalogue requires the baseline trio or one allowed original singleton")
     if any(case.document["rules"] != selected[0].document["rules"] for case in selected):
         raise NativeLaneError("Apache catalogue requires the originals' identical rule blocks")
     return selected
@@ -45,7 +53,7 @@ def case_groups(selected, rows, run_id, worker_pids):
     groups = _validate_events(rows, run_id, worker_pids, connector="apache",
                               integration_mode="native-httpd-module", id_prefix="httpd")
     if len(groups) != len(selected) + 1:
-        raise NativeLaneError("Apache catalogue requires three original transactions and one readiness")
+        raise NativeLaneError("Apache catalogue requires the selected original transactions and one readiness")
     by_path = {}
     for identity, events in groups.items():
         requests = {(row.get("uri"), row.get("method")) for row in events
@@ -104,9 +112,11 @@ class Lane(apache_native.Lane):
         for directory in ("tests/runners", "tests/normalizers"):
             for path in sorted((self.context.tests / directory).glob("*.py")):
                 self.input(path)
-        for name in ("tests/rules/no-crs-baseline.conf", "tests/cases/no-crs-baseline/catalog.json",
-                     "ci/lib/runtime_path_safety.py", "ci/lib/generated_report_utils.py"):
+        for name in ("ci/lib/runtime_path_safety.py", "ci/lib/generated_report_utils.py"):
             self.input(self.context.tests / name)
+        if len(selected) == 3:
+            for name in ("tests/rules/no-crs-baseline.conf", "tests/cases/no-crs-baseline/catalog.json"):
+                self.input(self.context.tests / name)
 
     def input(self, path):
         self.inputs[path] = rust_invoke._source_digest(path)
@@ -124,32 +134,74 @@ class Lane(apache_native.Lane):
             case.verify_unchanged()
         if any(case.document["rules"] != self.selected[0].document["rules"] for case in self.selected):
             raise NativeLaneError("Apache original rule blocks differ")
-        audit_dir = state / "audit"
-        audit_dir.mkdir(mode=0o700)
-        self.audit_file = state / "audit.log"
+        self.audit_file = audit_dir = preamble = None
+        if len(self.selected) == 3:
+            audit_dir = state / "audit"
+            audit_dir.mkdir(mode=0o700)
+            self.audit_file = state / "audit.log"
+            preamble = self.context.tests / "tests/rules/no-crs-baseline.conf"
         rendered = self.worker_root / "catalogue-rules.conf"
         core.write_rules_file(self.selected[0].document, rendered, output_root=self.worker_root,
                               audit_log_file=self.audit_file, audit_log_dir=audit_dir,
-                              rules_preamble_file=self.context.tests / "tests/rules/no-crs-baseline.conf")
-        private_bytes(self.audit_file, b"")
+                              rules_preamble_file=preamble)
+        if self.audit_file is not None:
+            private_bytes(self.audit_file, b"")
         raw = rendered.read_bytes()
         private_bytes(path, raw)
         if path.read_bytes() != raw:
             raise NativeLaneError("Apache materialized rules changed during private transfer")
         rendered.unlink()
-        os.chown(audit_dir, worker.pw_uid, group.gr_gid)
-        self.receipt["audit_materialization"] = {
-            "source_path": str(self.audit_file), "storage_directory": str(audit_dir),
-            "rules_path": str(path), "rules_sha256": hashlib.sha256(raw).hexdigest(),
-            "shared_identical_original_rules": True,
-            "worker_uid": worker.pw_uid, "worker_gid": group.gr_gid}
+        if audit_dir is not None:
+            os.chown(audit_dir, worker.pw_uid, group.gr_gid)
+            self.receipt["audit_materialization"] = {
+                "source_path": str(self.audit_file), "storage_directory": str(audit_dir),
+                "rules_path": str(path), "rules_sha256": hashlib.sha256(raw).hexdigest(),
+                "shared_identical_original_rules": True,
+                "worker_uid": worker.pw_uid, "worker_gid": group.gr_gid}
+        else:
+            self.receipt["rules_materialization"] = {
+                "rules_path": str(path), "rules_sha256": hashlib.sha256(raw).hexdigest(),
+                "rules_preamble": None, "audit_log_file": None, "audit_log_dir": None}
 
     def populate_document_root(self, docroot):
+        if len(self.selected) == 1:
+            return
         for case in self.selected:
             path = docroot / case.document["request"]["path"].lstrip("/")
             path.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
             path.write_bytes(core.response_body(case.document).encode())
             path.chmod(0o444)
+
+    def backend_handler(self):
+        if len(self.selected) == 3:
+            return super().backend_handler()
+        lane = self
+        payload = core.response_body(self.selected[0].document).encode()
+        self.receipt["backend_requests"] = []
+
+        class Original(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def do_GET(self):
+                lane.receipt["backend_requests"].append({"method": self.command, "path": self.path})
+                if self.path != "/":
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, _format, *_args):
+                pass
+
+        return Original
+
+    def additional_proxy_configuration(self):
+        if len(self.selected) == 3:
+            return super().additional_proxy_configuration()
+        return f'ProxyPassMatch "^/$" http://127.0.0.1:{self.backend.server_port}/\n'
 
     def prepare_compiler(self):
         tools = {}
@@ -231,9 +283,13 @@ class Lane(apache_native.Lane):
             raise NativeLaneError("Apache catalogue unexpectedly executed a scoped fixture")
         workers = {worker["pid"] for worker in self.receipt["workers"]}
         groups, cases, readiness = case_groups(self.selected, rows, self.directory.name, workers)
-        audit = self.directory / "audit.log"
-        if _artifact(audit) != self.receipt["audit_output"]["retained"]:
-            raise NativeLaneError("retained original audit output changed")
+        audit = None
+        if len(self.selected) == 3:
+            audit = self.directory / "audit.log"
+            if _artifact(audit) != self.receipt["audit_output"]["retained"]:
+                raise NativeLaneError("retained original audit output changed")
+        elif self.receipt.get("backend_requests") != [{"method": "GET", "path": "/"}]:
+            raise NativeLaneError("Apache singleton requires exactly one actual backend GET /")
         self.verify_catalogue(groups, cases, audit)
         self.receipt["readiness"]["native_transaction_id"] = readiness
         self.receipt["event_evidence"] = {
@@ -256,10 +312,11 @@ class Lane(apache_native.Lane):
             errors = catalog_cases.assert_observation(
                 selected, check["observed"], body_file=Path(check["body_path"]),
                 audit_file=audit, rows=groups[identity])
-            check.update(transaction_id=identity, worker_pid=int(identity.split("-")[1]),
-                         audit_rule_id=selected.expect["rule_id"],
-                         audit_artifact=self.receipt["audit_output"]["retained"], errors=errors,
+            check.update(transaction_id=identity, worker_pid=int(identity.split("-")[1]), errors=errors,
                          status="FAIL" if errors else "PASS")
+            if audit is not None:
+                check.update(audit_rule_id=selected.expect["rule_id"],
+                             audit_artifact=self.receipt["audit_output"]["retained"])
             if errors:
                 raise NativeLaneError("unchanged Apache original failed: " + selected.case_id)
 
@@ -268,7 +325,7 @@ def main(argv=None):
     parser = apache_native.argument_parser()
     parser.description = __doc__
     parser.add_argument("--case", type=Path, action="append", required=True,
-                        help="repeat the three existing baseline YAML paths explicitly")
+                        help="select the baseline trio or exactly one of the two allowed original pass-through YAMLs")
     args = parser.parse_args(argv)
     if os.environ.get("ON_DEMAND_TESTS") != "1":
         parser.error("Apache catalogue requires explicit ON_DEMAND_TESTS=1")

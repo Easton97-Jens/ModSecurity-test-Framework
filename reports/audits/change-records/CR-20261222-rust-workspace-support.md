@@ -2,6 +2,43 @@
 
 **Language:** English | [Deutsch](CR-20261222-rust-workspace-support.de.md)
 
+**Apache pass-through singleton preparation, 2026-12-28**
+
+The caller now additionally admits exactly one original
+`response/body/response_body_pass.yaml` or
+`negative-pass-through/v3_request_headers_names_pass_no_match.yaml`. Each keeps
+`GET /`, its original rule 2701/P4 or 3362/P1, headers, HTTP 200/body expectations and
+optional rule-ID semantics. Neither receives the No-CRS preamble, audit paths,
+an artificial audit file or an invented `expect.rule_id`. The baseline trio's
+existing materialization and audit assertions stay unchanged.
+
+Two minimal native hooks select a backend handler and extra proxy configuration;
+defaults remain the exact Echo handler and empty configuration. Only singleton
+selection adds `ProxyPassMatch "^/$"` to its own backend. The backend emits the
+original `core.response_body(document)` with 200, `text/plain` and correct length,
+and records exactly one actual `GET /`. Readiness remains static `/allow` and a
+separate native transaction. The unchanged Common validator and original
+assertion helper check both TX; Apache-local optional audit reporting handles the
+pass cases without changing shared helpers or Original-YAMLs.
+
+A real RED first demonstrates unwanted baseline preamble bytes in both singleton
+rulesets; GREEN checks exact original materialization, real loopback backend bytes
+and framing, original assertions, separate native IDs and existing cleanup.
+Apache guards 24, seven selected shared-catalogue regressions and existing Ruff
+pass. The official author refreshes only the two existing Apache source digests;
+the official generator refreshes the existing guard archive. No workflow,
+default quota, shared validator, Parent product, SDK or pin changes.
+
+This preparation starts from Framework 33b12d4 /Parent c98; no new native build or
+host acceptance is claimed. After a reviewed candidate, both singletons must run
+individually on both actual compilers, alongside baseline3 and legacy47 on each.
+Artifact reuse requires equal c98/lock/ABI/SDK/physical-compiler inputs, an
+independent copy/reflink into a new external target without hardlinks, and the
+normal offline/locked Cargo command. Sealed old targets stay untouched; report
+actual reuse/rebuild, never label copied cache as empty/fresh. Earlier sealed
+evidence and c98/970c90 runtime claims retain their original binding. Coverage
+remains unmeasured and full-profile acceptance 0/10.
+
 **Apache original-case preparation, 2026-12-28**
 
 The separate on-demand Apache catalogue caller selects the unchanged baseline

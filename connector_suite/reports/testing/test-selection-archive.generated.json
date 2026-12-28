@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10139,
+  "on_demand_definition_count": 10147,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14429,22 +14429,30 @@
       "framework_path": "tests/connector_adapter/test_apache_catalog_lane.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_exact_original_selection_retains_all_inputs_and_assertions",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_allowed_singletons_retain_original_documents_and_cannot_be_combined",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_rules_and_audit_use_existing_worker_state_without_exposing_private_rules",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_paths_are_materialized_without_rewriting_request_documents",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_singleton_materializes_only_original_rules_without_preamble_or_audit",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_requests_keep_original_method_headers_path_and_body",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_singleton_keeps_static_readiness_without_writing_the_root_request_path",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_singleton_backend_serves_original_bytes_with_one_actual_get_and_length",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_baseline_backend_preserves_original_echo_post_behavior",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_native_groups_keep_readiness_separate_from_three_original_cases",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_extra_transaction_and_missing_original_cannot_be_hidden_as_readiness",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_shared_native_hash_worker_and_normal_cleanup_checks_remain_effective",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_audit_rule_phase_status_and_framing_assertions_are_executed",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_cleanup_stops_host_before_retaining_audit_and_removing_worker_projection",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_failed_host_cleanup_preserves_worker_projection_for_diagnosis",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_singleton_finalizer_keeps_two_native_transactions_and_no_invented_audit_rule",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_singleton_cannot_pass_missing_or_duplicate_backend_request",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_singleton_original_body_status_framing_and_no_intervention_assertions_remain_effective",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_finalizer_consumes_original_outputs_and_reports_only_executing_workers",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_finalizer_cannot_pass_correct_native_events_with_wrong_actual_client_status",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_cli_on_demand_and_selection_are_checked_before_lane_factory",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_cli_passes_selected_originals_to_existing_cleanup_factory"
       ],
       "source": "framework/tests/connector_adapter/test_apache_catalog_lane.py",
-      "source_sha256": "61f132ee853c6e5b219bb97ebf17103c88f2a575a631e607ca6baeffc9292e20"
+      "source_sha256": "34e094c2d793255c4c1e21ca97d319ffacb3fab4484e564d154d00945d00ac60"
     },
     {
       "contains_selected_definitions": [],

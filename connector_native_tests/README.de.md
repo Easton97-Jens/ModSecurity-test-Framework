@@ -284,8 +284,8 @@ Standardauswahl und MRTS bleiben unverändert.
 ### Drei ursprüngliche Apache-Baseline-Fälle
 
 Der getrennte On-Demand-Caller `apache_catalog.py` verwendet die Vorbereitung des
-Prefork-H1-Hosts und den bestehenden Cleanup-Besitzer. Er akzeptiert genau diese
-ursprünglichen YAMLs:
+Prefork-H1-Hosts und den bestehenden Cleanup-Besitzer. Seine Baseline-Auswahl
+akzeptiert genau diese drei ursprünglichen YAMLs:
 
 ```sh
 ON_DEMAND_TESTS=1 "$PYTHON" -P -m connector_native_tests.apache_catalog \
@@ -369,6 +369,47 @@ seine zwei getrennt aufgezeichneten Integrationsgates bleiben FAIL. Diese
 CI-Ergebnisse bedeuten keine Vollprofilabnahme. Private Native-Verifikation 43 und
 unveränderliches Artefaktmanifest 44 binden die vier Kohorten; ihr letzter
 Parent-Lesecutoff ist 2026-12-28T15:23:18.784257+00:00.
+
+**Zwei ursprüngliche Pass-through-Singletons, Vorbereitung 2026-12-28.** Derselbe
+Caller akzeptiert zusätzlich jeweils eines der folgenden Original-YAMLs einzeln.
+Sie dürfen weder miteinander noch mit dem Baseline-Trio kombiniert werden:
+
+```sh
+ON_DEMAND_TESTS=1 "$PYTHON" -P -m connector_native_tests.apache_catalog \
+  --apache-prefix "$APACHE_SDK_PREFIX" --worker-parent "$WORKER_PARENT" \
+  --case tests/cases/response/body/response_body_pass.yaml
+
+ON_DEMAND_TESTS=1 "$PYTHON" -P -m connector_native_tests.apache_catalog \
+  --apache-prefix "$APACHE_SDK_PREFIX" --worker-parent "$WORKER_PARENT" \
+  --case tests/cases/negative-pass-through/v3_request_headers_names_pass_no_match.yaml
+```
+
+Beide behalten `GET /`, originale Header und Regeln 2701/P4 beziehungsweise
+3362/P1 sowie ursprüngliche HTTP-200-/Body-Erwartungen. Der Responsebody-Fall
+behält `rule_id: none`; beim Headernamenfall fehlt `expect.rule_id` weiterhin.
+Der bestehende Materialisierer erhält weder Preamble noch Auditpfade; es wird
+keine Auditausgabedatei erzeugt. Das Baseline-Trio behält ursprüngliches Preamble,
+Auditvorbereitung und Assertions.
+
+Beim Singleton leitet ein exaktes `ProxyPassMatch "^/$"` nur `/` zum eigenen
+Backend. Sein Handler liefert `core.response_body(document)` als HTTP 200
+`text/plain` mit tatsächlicher Inhaltslänge und protokolliert das eine reale
+Backend-`GET /`. `/allow` bleibt statische Readiness. Der Finalizer verlangt genau
+Original- und Readiness-Native-TX, unveränderte Common-IDs/Hashketten sowie
+ursprüngliche gemeinsame Assertions. Der Defaulthandler bleibt Echo; zusätzliche
+Default-Proxykonfiguration ist leer. P3-Header- und NGINX-spezifische MIME-Fälle
+liegen außerhalb dieser Auswahl.
+
+Funktionale Guards und bestehende Regressionen bestehen; für diese Erweiterung
+liegt noch keine native Hostqualifikation vor. Am späteren Kandidaten müssen
+beide Singletons getrennt, Baseline-Trio und Legacy47 je tatsächlichem Compiler
+laufen. Qualifizierte Cachewiederverwendung verlangt gleiche c98-/Lock-/ABI-/SDK-/
+physische Compilerinputs und eine unabhängige Kopie oder Reflink in ein neues
+externes Target, ohne Hardlinks oder Cargoaufrufe in versiegelten alten Targets.
+Der normale Offline-/Locked-Cargoaufruf bleibt; tatsächliche Wiederverwendung oder
+Kompilation ist auszuweisen. Ein kopierter Cache ist kein leeres Frischtarget.
+Die c98/970c90-Beobachtungen oben behalten ihren ursprünglichen Umfang;
+Vollprofilabnahme bleibt 0/10.
 
 ## MTP1-Go-/Rust-Komponenten-Interoperabilität
 

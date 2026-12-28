@@ -116,6 +116,12 @@ class Lane(NativeLane):
         """Allow explicit callers to add files before the unchanged host preflight."""
         return None
 
+    def backend_handler(self):
+        return Echo
+
+    def additional_proxy_configuration(self):
+        return ""
+
     def prepare_runtime(self):
         prefix = self.args.apache_prefix.resolve(strict=True)
         if prefix.is_relative_to(self.context.connector):
@@ -175,7 +181,7 @@ SecRule RESPONSE_BODY "@contains directory-phase-4" "id:992103,phase:4,deny,stat
         with socket.socket() as reservation:
             reservation.bind(("127.0.0.1", 0))
             port = reservation.getsockname()[1]
-        self.backend = ThreadingHTTPServer(("127.0.0.1", 0), Echo)
+        self.backend = ThreadingHTTPServer(("127.0.0.1", 0), self.backend_handler())
         self.backend.daemon_threads = True
         self.backend_thread = threading.Thread(target=self.backend.serve_forever, daemon=True)
         self.backend_thread.start()
@@ -215,7 +221,7 @@ TypesConfig {quote(prefix / 'conf/mime.types')}
 <Files p3>
     ForceType application/x-rust-p3
 </Files>
-ProxyPass /stream-location-strict http://127.0.0.1:{self.backend.server_port}/
+{self.additional_proxy_configuration()}ProxyPass /stream-location-strict http://127.0.0.1:{self.backend.server_port}/
 ProxyPass /stream http://127.0.0.1:{self.backend.server_port}/
 ProxyPass /echo http://127.0.0.1:{self.backend.server_port}/
 <Directory {quote(docroot / 'scoped')}>

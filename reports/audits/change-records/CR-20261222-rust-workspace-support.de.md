@@ -2,6 +2,46 @@
 
 **Sprache:** [English](CR-20261222-rust-workspace-support.md) | Deutsch
 
+**Vorbereitung der Apache-Pass-through-Singletons, 2026-12-28**
+
+Der Caller akzeptiert zusätzlich genau ein Original
+`response/body/response_body_pass.yaml` oder
+`negative-pass-through/v3_request_headers_names_pass_no_match.yaml`. Jedes behält
+`GET /`, ursprüngliche Regel 2701/P4 oder 3362/P1, Header, HTTP-200-/Body-Erwartungen
+und optionale Regel-ID-Semantik. Beide erhalten weder No-CRS-Preamble, Auditpfade,
+künstliche Auditdatei noch erfundenes `expect.rule_id`. Bestehende Materialisierung
+und Auditassertions des Baseline-Trios bleiben unverändert.
+
+Zwei minimale native Hooks wählen Backendhandler und zusätzliche
+Proxykonfiguration; Defaults bleiben exakter Echohandler und leere Konfiguration.
+Nur Singleton-Auswahl ergänzt `ProxyPassMatch "^/$"` zum eigenen Backend. Dieses
+liefert das originale `core.response_body(document)` mit 200, `text/plain` und
+korrekter Länge und protokolliert genau ein tatsächliches `GET /`. Readiness bleibt
+statisch `/allow` und eine getrennte native Transaktion. Unveränderter
+Common-Validator und ursprünglicher Assertionhelper prüfen beide TX; Apache-lokale
+optionale Auditprotokollierung bedient Pass-Fälle ohne Änderung gemeinsamer Helfer
+oder Original-YAMLs.
+
+Ein echter RED zeigt zuerst unerwünschte Baseline-Preamble-Bytes in beiden
+Singleton-Regelsätzen. GREEN prüft exakte Originalmaterialisierung, echte
+Loopback-Backendbytes und Framing, ursprüngliche Assertions, getrennte Native-IDs
+und bestehenden Cleanup. Apache-Guards 24, sieben ausgewählte gemeinsame
+Katalogregressionen und vorhandenes Ruff bestehen. Der offizielle Autor erneuert
+nur die beiden bestehenden Apache-Quelldigests; der offizielle Generator
+aktualisiert das bestehende Guardarchiv. Keine Workflow-, Defaultquoten-,
+Sharedvalidator-, Parentprodukt-, SDK- oder Pinänderung.
+
+Diese Vorbereitung beginnt an Framework 33b12d4 /Parent c98; sie behauptet keinen
+neuen nativen Build oder Hostabnahme. Nach einem geprüften Kandidaten müssen beide
+Singletons einzeln auf beiden tatsächlichen Compilern sowie Baseline3 und Legacy47
+je Compiler laufen. Artefaktwiederverwendung verlangt gleiche c98-/Lock-/ABI-/SDK-/
+physische Compilerinputs, unabhängige Kopie/Reflink in ein neues externes Target
+ohne Hardlinks und den normalen Offline-/Locked-Cargoaufruf. Versiegelte alte
+Targets bleiben unberührt; tatsächliche Wiederverwendung/Neubuild ausweisen,
+kopierten Cache nie als leer/frisch bezeichnen. Frühere versiegelte Belege und
+c98/970c90-Laufzeitaussagen behalten ihre ursprüngliche Bindung. Coverage bleibt
+ungemessen, Vollprofilabnahme 0/10.
+
 **Vorbereitung ursprünglicher Apache-Fälle, 2026-12-28**
 
 Der getrennte On-Demand-Apache-Katalogcaller wählt die unveränderten Baseline-YAMLs
