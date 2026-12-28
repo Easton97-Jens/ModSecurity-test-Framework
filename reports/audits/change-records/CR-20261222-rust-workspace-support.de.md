@@ -2,6 +2,44 @@
 
 **Sprache:** [English](CR-20261222-rust-workspace-support.md) | Deutsch
 
+**HAProxy-Quellvorbereitung für zwei originale P1-Fälle, 2026-12-28**
+
+An Framework-Basis `69c8346b955e93ac0c97f53204835c4a3aa93e67` akzeptiert der neue
+Caller auf Abruf `connector_native_tests/haproxy_catalog.py` genau Original
+`no-crs-baseline/deny_header_marker_403.yaml` und
+`no-crs-baseline/deny_with_alternative_status.yaml`. Originale YAML-/Regel-/Request-/
+Erwartungsbytes bleiben gleich. Vorhandener Originalfall-Loader, Preamble,
+Auditmakro-Materialisierung und Assertionshelper prüfen native Regeln 1100001/
+1100002, Client 403/429, Auditmeldungen und Bodybeleg. HAProxy-Accessrecords mit
+Methode/URI ordnen tatsächliche Stream-IDs ohne zusätzlichen Korrelationsheader
+zu; originales P1/P5, genau ein Cleanup und null Origin-Anfragen sind Pflicht.
+
+Ein echtes RED beobachtet falsche Fixtureregeln und eine ignorierte originale
+Auditerwartung. Dieselben archivierten Testbytes bestehen nach Verdrahtung
+originaler Materialisierung und Assertions. Zusätzliche funktionale Guards
+prüfen echten HTTP-Wire-Serializer/-Parser, unvollständiges Framing, native
+Hashes/Identität/Phase/Aktion/Cleanup, Originalquell-Nachprüfungen und Verweigerung
+von Buffered-P2 vor nativer Vorbereitung. Diese synthetischen Unitbeobachtungen
+sind kein nativer Hostbeleg. Der vorhandene Direct-Caller extrahiert nur
+Build-/SDK-/Compiler-/Preflight-Vorbereitung; seine Fälle und Kontrollen bleiben.
+
+Der neue Producer wird vom breiten nativen Quelldigest konsumiert und im Rust-
+Quellenpool registriert. Der offizielle Metadatenautor aktualisiert den neuen
+Slot und die geänderte Direct-Vorbereitungsquelle; zugehörige Quellenzahlguards
+und das offizielle Spezialistenarchiv werden gepflegt. Default-IDs, Selektoren,
+Quoten, gemeinsame Kataloghelper, andere Connectoren, Parentquellen/-Locks/-Pins/
+-Gitlink und MRTS bleiben gleich. Es gibt keine Sicherheitsbehebung oder neue
+Bewertung.
+
+Dies ist Quellvorbereitung. Aktuelle Stock-3.2.28-Quellen/-Archiv sind durch den
+Koordinator unter dem unveränderten vorhandenen Pin bereitgestellt; frische Builds
+und tatsächliche Hostabnahme mit beiden physischen Compilern warten auf
+Koordinator-GREEN/Freeze/GO. Frühere 3.2.26-Receipts qualifizieren 3.2.28 nicht.
+Strict, Multithread-/CPU-Worker-/Reload, Buffered-P2 und vollständige Profilabnahme
+bleiben offen. Kein Worker-Commit/Push/PR oder Merge findet statt. EN/DE-Dokumentation
+des nativen Callers hält explizite CLI und Beleggrenze fest. Gemessene Coverage ist
+nicht verfügbar; es wird kein Prozentwert behauptet.
+
 **Qualifikation der Apache-Pass-through-Singletons, c98/fac1d0, 2026-12-28**
 
 Der Caller akzeptiert zusätzlich genau ein Original

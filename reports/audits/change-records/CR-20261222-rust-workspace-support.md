@@ -2,6 +2,41 @@
 
 **Language:** English | [Deutsch](CR-20261222-rust-workspace-support.de.md)
 
+**HAProxy two-original-P1 source preparation, 2026-12-28**
+
+At Framework base `69c8346b955e93ac0c97f53204835c4a3aa93e67`, the new on-demand
+`connector_native_tests/haproxy_catalog.py` admits exactly original
+`no-crs-baseline/deny_header_marker_403.yaml` and
+`no-crs-baseline/deny_with_alternative_status.yaml`. Original YAML/rules/request/
+expectation bytes remain unchanged. The existing original-case loader, preamble,
+audit macro materializer and assertion helper check native rules 1100001/1100002,
+client 403/429, audit messages and body evidence. HAProxy method/URI access records
+associate actual stream IDs without adding a correlation header; original P1/P5,
+one cleanup and zero origin requests are required.
+
+A genuine RED observes wrong fixture rules and an ignored original audit
+expectation. The same archived test bytes pass after original materialization and
+assertions are wired. Additional functional guards exercise the actual HTTP wire
+serializer/parser, incomplete framing, native hash/identity/phase/action/cleanup,
+original-source rechecks and pre-native refusal of buffered P2. These synthetic
+unit observations are not native host proof. The existing direct lane only
+extracts build/SDK/compiler/preflight preparation; its cases and controls remain.
+
+The new producer is consumed by the broad native source digest and registered in
+the Rust source pool. The official metadata author refreshes the new slot and
+changed direct preparation source; corresponding source-count guards and the
+official specialist archive are maintained. Default IDs, selectors, quotas,
+shared catalog helpers, other connectors, Parent source/locks/pins/gitlink and
+MRTS remain unchanged. No security remediation or new assessment is performed.
+
+This is source preparation. Current stock 3.2.28 source/archive is staged by the
+coordinator under the unchanged existing pin; fresh builds and actual host
+acceptance on both physical compilers are pending coordinator GREEN/freeze/GO.
+Earlier 3.2.26 receipts do not qualify 3.2.28. Strict, multithread/CPU-worker/reload,
+buffered P2 and full-profile acceptance remain open. No worker commit/push/PR or
+merge is performed. EN/DE native-caller documentation records the explicit CLI
+and evidence boundary. Measured coverage is unavailable; no percentage is claimed.
+
 **Apache pass-through singleton qualification, c98/fac1d0, 2026-12-28**
 
 The caller now additionally admits exactly one original

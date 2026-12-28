@@ -83,7 +83,8 @@ class Lane(native.Lane):
                 raise NativeLaneError("direct invalid native rules did not produce controlled startup refusal")
             self.bindings()
 
-    def execute(self):
+    def prepare_native_host(self):
+        """Verify the selected build/SDK/compiler and native execution context."""
         review_path = self.input(self.args.haproxy_build_review)
         if _artifact(review_path)["sha256"] != self.args.haproxy_build_review_sha256 or review_path.stat().st_size > 65536:
             raise NativeLaneError("selected direct build review differs or exceeds bound")
@@ -131,6 +132,9 @@ class Lane(native.Lane):
             "--execution-context-only", "--connector", "haproxy", "--profile", PROFILE,
             "--runtime-root", self.directory, "--output-dir", self.directory / "preflight",
             "--uds-root", self.socket_root, "--uds-path", self.socket_root / "safe.sock"])
+
+    def execute(self):
+        self.prepare_native_host()
         self.configuration_guards()
         self.origin = native.Origin()
         self.origin_thread = threading.Thread(target=self.origin.serve_forever, name="haproxy-direct-native-origin")
