@@ -5839,7 +5839,7 @@
         "modsecurity_connector_tests.test_no_crs_native_authority_wiring.NativeAuthorityWiringTests.test_central_arguments_scope_and_initialization_order"
       ],
       "source": "tests/test_no_crs_native_authority_wiring.py",
-      "source_sha256": "ff7f2caaa605b563877a95579735d807739dddf3e6413065904e45776948a926"
+      "source_sha256": "479d3f368b67eaffb0c8f3a56d177f1b99ca203db6b70cbe0133addac7f86528"
     },
     {
       "contains_selected_definitions": [],
