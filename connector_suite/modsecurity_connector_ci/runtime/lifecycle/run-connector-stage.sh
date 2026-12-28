@@ -289,9 +289,14 @@ case "$connector:$stage" in
     lighttpd:start_smoke)
         run_remaining_connector_native runtime-smoke-lighttpd-patched
         ;;
-    apache:minimal_runtime_smoke|nginx:minimal_runtime_smoke)
+    apache:minimal_runtime_smoke)
         run_framework_host "run-$connector-smoke.sh" minimal_runtime_smoke \
             RUN_ONE_CASE=0 SMOKE_CASES="allow_without_marker deny_header_marker_403"
+        ;;
+    nginx:minimal_runtime_smoke)
+        run_framework_host "run-nginx-smoke.sh" minimal_runtime_smoke \
+            RUN_ONE_CASE=0 SMOKE_CASES="allow_without_marker deny_header_marker_403" \
+            NGINX_PHASE4_LOG_SCOPE=location_if_missing
         ;;
     haproxy:minimal_runtime_smoke)
         run_full_lifecycle_haproxy_htx
