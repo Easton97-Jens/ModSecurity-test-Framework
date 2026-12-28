@@ -1,0 +1,282 @@
+"""Run three unchanged baseline YAML cases through the selected Rust Apache host."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import stat
+
+from connector_native_tests import apache_native, catalog_cases, rust_invoke
+from connector_native_tests.native_common import (
+    NativeLane, NativeLaneError, _artifact, _request, _validate_events,
+)
+from modsecurity_test_framework.connector_context import ConnectorContext
+from modsecurity_test_framework.runners import runner_core as core
+
+
+CASE_NAMES = (
+    "deny_header_marker_403", "deny_with_alternative_status", "deny_request_body_marker_403",
+)
+MAX_OUTPUT = 1024 * 1024
+
+
+def selection(paths, framework):
+    selected = catalog_cases.load_cases(paths, framework)
+    expected = {(framework / "tests/cases/no-crs-baseline" / (name + ".yaml")).resolve()
+                for name in CASE_NAMES}
+    if {case.path for case in selected} != expected:
+        raise NativeLaneError("Apache catalogue requires exactly the three original baseline cases")
+    if any(case.document["rules"] != selected[0].document["rules"] for case in selected):
+        raise NativeLaneError("Apache catalogue requires the originals' identical rule blocks")
+    return selected
+
+
+def request(port, selected):
+    document = selected.document
+    body = core.request_body_bytes(document)
+    return _request(port, document["request"]["path"],
+                    method=document["request"].get("method", "GET"),
+                    headers=core.request_headers(document), body=body or None)
+
+
+def case_groups(selected, rows, run_id, worker_pids):
+    groups = _validate_events(rows, run_id, worker_pids, connector="apache",
+                              integration_mode="native-httpd-module", id_prefix="httpd")
+    if len(groups) != len(selected) + 1:
+        raise NativeLaneError("Apache catalogue requires three original transactions and one readiness")
+    by_path = {}
+    for identity, events in groups.items():
+        requests = {(row.get("uri"), row.get("method")) for row in events
+                    if row.get("event") != "transaction_cleanup"}
+        if len(requests) != 1:
+            raise NativeLaneError("Apache native transaction changed its original request identity")
+        path_method = next(iter(requests))
+        if path_method in by_path:
+            raise NativeLaneError("Apache request has more than one native transaction")
+        by_path[path_method] = identity
+    try:
+        readiness = by_path.pop(("/allow", "GET"))
+        cases = {case.case_id: by_path.pop((case.document["request"]["path"],
+                                          case.document["request"]["method"])) for case in selected}
+    except KeyError as error:
+        raise NativeLaneError("Apache original case or separate readiness transaction is missing") from error
+    if by_path:
+        raise NativeLaneError("Apache catalogue has an unaccounted native transaction")
+    if any(row.get("event") == "engine_decision" for row in groups[readiness]):
+        raise NativeLaneError("Apache readiness received a native intervention")
+    return groups, cases, readiness
+
+
+def private_bytes(path, payload):
+    descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(descriptor, "wb") as output:
+        output.write(payload)
+
+
+def output_bytes(path):
+    metadata = path.lstat()
+    if not stat.S_ISREG(metadata.st_mode) or stat.S_IMODE(metadata.st_mode) & 0o077 \
+            or metadata.st_size > MAX_OUTPUT:
+        raise NativeLaneError("Apache catalogue output is not a bounded private regular file")
+    with path.open("rb") as source:
+        raw = source.read(MAX_OUTPUT + 1)
+    if len(raw) > MAX_OUTPUT:
+        raise NativeLaneError("Apache catalogue output exceeds its bound")
+    return raw
+
+
+class Lane(apache_native.Lane):
+    def __init__(self, args):
+        if os.environ.get("ON_DEMAND_TESTS") != "1":
+            raise NativeLaneError("Apache catalogue requires explicit ON_DEMAND_TESTS=1")
+        selected = selection(args.case, ConnectorContext.from_environment().tests)
+        super().__init__(args)
+        self.selected = selected
+        self.environment["CARGO_NET_OFFLINE"] = "true"
+        self.receipt.update(selection_mode="existing_framework_yaml",
+                            catalogue=[case.binding() for case in selected],
+                            original_rules_requests_expectations=True,
+                            added_correlation_header=None)
+        for case in selected:
+            self.input(case.path)
+        for directory in ("tests/runners", "tests/normalizers"):
+            for path in sorted((self.context.tests / directory).glob("*.py")):
+                self.input(path)
+        for name in ("tests/rules/no-crs-baseline.conf", "tests/cases/no-crs-baseline/catalog.json",
+                     "ci/lib/runtime_path_safety.py", "ci/lib/generated_report_utils.py"):
+            self.input(self.context.tests / name)
+
+    def input(self, path):
+        self.inputs[path] = rust_invoke._source_digest(path)
+
+    def bindings(self):
+        super().bindings()
+        for case in getattr(self, "selected", ()):
+            case.verify_unchanged()
+        for path, digest in self.inputs.items():
+            if rust_invoke._source_digest(path) != digest:
+                raise NativeLaneError("Apache catalogue source or static input changed")
+
+    def write_primary_rules(self, path, *, state, worker, group):
+        for case in self.selected:
+            case.verify_unchanged()
+        if any(case.document["rules"] != self.selected[0].document["rules"] for case in self.selected):
+            raise NativeLaneError("Apache original rule blocks differ")
+        audit_dir = state / "audit"
+        audit_dir.mkdir(mode=0o700)
+        self.audit_file = state / "audit.log"
+        rendered = self.worker_root / "catalogue-rules.conf"
+        core.write_rules_file(self.selected[0].document, rendered, output_root=self.worker_root,
+                              audit_log_file=self.audit_file, audit_log_dir=audit_dir,
+                              rules_preamble_file=self.context.tests / "tests/rules/no-crs-baseline.conf")
+        raw = rendered.read_bytes()
+        private_bytes(path, raw)
+        if path.read_bytes() != raw:
+            raise NativeLaneError("Apache materialized rules changed during private transfer")
+        rendered.unlink()
+        os.chown(audit_dir, worker.pw_uid, group.gr_gid)
+        self.receipt["audit_materialization"] = {
+            "source_path": str(self.audit_file), "storage_directory": str(audit_dir),
+            "rules_path": str(path), "rules_sha256": hashlib.sha256(raw).hexdigest(),
+            "shared_identical_original_rules": True,
+            "worker_uid": worker.pw_uid, "worker_gid": group.gr_gid}
+
+    def populate_document_root(self, docroot):
+        for case in self.selected:
+            path = docroot / case.document["request"]["path"].lstrip("/")
+            path.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+            path.write_bytes(core.response_body(case.document).encode())
+            path.chmod(0o444)
+
+    def prepare_compiler(self):
+        tools = {}
+        for name in ("rustc", "cargo"):
+            executable = shutil.which(name, path=self.environment.get("PATH"))
+            if executable is None:
+                raise NativeLaneError("Apache catalogue requires installed physical Rust tools")
+            physical = Path(executable).resolve(strict=True)
+            if physical.name != name:
+                raise NativeLaneError("Apache catalogue requires physical tools without rustup aliases")
+            tools[name] = _artifact(physical)
+        self.stage("rust-compiler", [tools["rustc"]["path"], "--version", "--verbose"])
+        self.receipt["compiler_tools"] = tools
+        self.receipt["rust_compiler"] = (self.directory / "rust-compiler.stdout").read_text().strip()
+
+    def execute(self):
+        self.prepare_compiler()
+        prepared = self.prepare_runtime()
+        if isinstance(prepared, int):
+            return prepared
+        port, ready, _, _, _ = prepared
+        if ready["body"] != b"ordinary-response\n" or ready["truncated"]:
+            raise NativeLaneError("Apache catalogue readiness response differs")
+        self.receipt["readiness"] = {key: value for key, value in ready.items() if key != "body"}
+        module = self.receipt["artifacts"]["module"]["path"]
+        self.stage("module-producer", ["/usr/bin/readelf", "-p", ".comment", module])
+        producer = (self.directory / "module-producer.stdout").read_text().strip()
+        version = self.receipt["rust_compiler"].splitlines()[0].split()[1]
+        if "rustc version " + version + " " not in producer:
+            raise NativeLaneError("Apache module producer differs from the selected physical compiler")
+        self.receipt["module_producer"] = producer
+        for index, case in enumerate(self.selected, 1):
+            case.verify_unchanged()
+            response = request(port, case)
+            body = self.directory / f"case-{index}.body"
+            private_bytes(body, response["body"])
+            public = {key: value for key, value in response.items() if key != "body"}
+            public.update(body_length=len(response["body"]),
+                          body_sha256=hashlib.sha256(response["body"]).hexdigest())
+            self.receipt["checks"].append({"name": case.case_id, "catalogue": case.binding(),
+                                           "body_path": str(body), "observed": public,
+                                           "status": "NOT_VERIFIED"})
+        return 0
+
+    def cleanup(self):
+        # Stop and drain through the existing owner before retaining worker output.
+        # Then invoke its unchanged projection cleanup, with no live host remaining.
+        worker_root = self.worker_root
+        self.worker_root = None
+        try:
+            super().cleanup()
+        finally:
+            self.worker_root = worker_root
+        audit = getattr(self, "audit_file", None)
+        if audit is not None and audit.exists():
+            raw = output_bytes(audit)
+            metadata = audit.stat()
+            private_bytes(self.directory / "audit.log", raw)
+            self.receipt["audit_output"] = {
+                "source_path": str(audit), "owner_uid": metadata.st_uid,
+                "owner_gid": metadata.st_gid, "bytes": len(raw),
+                "retained": _artifact(self.directory / "audit.log")}
+        NativeLane.cleanup(self)
+
+    def verify_final(self):
+        self.verify_runtime_artifacts()
+        if not self.receipt["cleanup"].get("process_group_gone") or \
+                not self.receipt["cleanup"].get("worker_projection_removed"):
+            raise NativeLaneError("Apache catalogue cleanup is incomplete")
+        for tool in self.receipt["compiler_tools"].values():
+            if _artifact(Path(tool["path"])) != tool:
+                raise NativeLaneError("Apache physical compiler tool changed")
+        event_file = self.directory / "events.jsonl"
+        rows = [json.loads(line) for line in output_bytes(event_file).splitlines()]
+        if len(rows) > 4096:
+            raise NativeLaneError("Apache event count exceeds its existing bound")
+        scoped = self.directory / "scoped-events.jsonl"
+        if scoped.exists() and output_bytes(scoped):
+            raise NativeLaneError("Apache catalogue unexpectedly executed a scoped fixture")
+        workers = {worker["pid"] for worker in self.receipt["workers"]}
+        groups, cases, readiness = case_groups(self.selected, rows, self.directory.name, workers)
+        audit = self.directory / "audit.log"
+        if _artifact(audit) != self.receipt["audit_output"]["retained"]:
+            raise NativeLaneError("retained original audit output changed")
+        self.verify_catalogue(groups, cases, audit)
+        self.receipt["readiness"]["native_transaction_id"] = readiness
+        self.receipt["event_evidence"] = {
+            "artifacts": [_artifact(event_file)], "events": len(rows),
+            "transactions": len(groups), "cleanups": len(groups),
+            "original_case_transactions": len(cases), "extra_readiness_transactions": 1,
+            "observed_worker_pids": sorted(workers),
+            "original_case_executing_worker_pids": sorted({int(value.split("-")[1]) for value in cases.values()}),
+            "integrity": "verified_common_projection_and_links"}
+        self.receipt["runtime_inputs"] = {str(path): digest for path, digest in self.inputs.items()}
+        self.receipt["status"] = "PASS"
+
+    def verify_catalogue(self, groups, cases, audit):
+        if len(self.receipt["checks"]) != len(self.selected):
+            raise NativeLaneError("Apache catalogue lacks a selected client observation")
+        for selected, check in zip(self.selected, self.receipt["checks"], strict=True):
+            if check["name"] != selected.case_id or check["catalogue"] != selected.binding():
+                raise NativeLaneError("Apache result changed its original case identity or expectations")
+            identity = cases[selected.case_id]
+            errors = catalog_cases.assert_observation(
+                selected, check["observed"], body_file=Path(check["body_path"]),
+                audit_file=audit, rows=groups[identity])
+            check.update(transaction_id=identity, worker_pid=int(identity.split("-")[1]),
+                         audit_rule_id=selected.expect["rule_id"],
+                         audit_artifact=self.receipt["audit_output"]["retained"], errors=errors,
+                         status="FAIL" if errors else "PASS")
+            if errors:
+                raise NativeLaneError("unchanged Apache original failed: " + selected.case_id)
+
+
+def main(argv=None):
+    parser = apache_native.argument_parser()
+    parser.description = __doc__
+    parser.add_argument("--case", type=Path, action="append", required=True,
+                        help="repeat the three existing baseline YAML paths explicitly")
+    args = parser.parse_args(argv)
+    if os.environ.get("ON_DEMAND_TESTS") != "1":
+        parser.error("Apache catalogue requires explicit ON_DEMAND_TESTS=1")
+    try:
+        selection(args.case, ConnectorContext.from_environment().tests)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    return apache_native.run_lane(args, lane_factory=Lane)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

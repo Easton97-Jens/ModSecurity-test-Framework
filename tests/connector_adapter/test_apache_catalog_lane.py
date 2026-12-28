@@ -1,0 +1,278 @@
+"""Functional guards for the three unchanged Apache baseline cases; no host proof."""
+from __future__ import annotations
+
+from contextlib import redirect_stderr
+from copy import deepcopy
+import importlib
+import io
+import json
+import os
+from pathlib import Path
+from types import SimpleNamespace
+import tempfile
+import unittest
+from unittest import mock
+
+from connector_native_tests import apache_native, catalog_cases
+from connector_native_tests.native_common import NativeLane, NativeLaneError, _artifact
+from modsecurity_test_framework.connector_context import ConnectorContext
+from modsecurity_test_framework.event_integrity import event_integrity_hash
+from modsecurity_test_framework.runners import runner_core as core
+from tests.connector_adapter import test_nginx_native_lane as nginx_tests
+
+
+FRAMEWORK = Path(__file__).resolve().parents[2]
+CASES = tuple(Path("tests/cases/no-crs-baseline") / (name + ".yaml") for name in (
+    "deny_header_marker_403", "deny_with_alternative_status", "deny_request_body_marker_403"))
+
+
+def event_rows(selected, *, extra=False, run_id="native-fixture"):
+    template = nginx_tests.NativeNginxEventTests.rows()[0]
+    rows, previous = [], 0
+    requests = [("/allow", "GET", None)] + [
+        (case.document["request"]["path"], case.document["request"]["method"], case)
+        for case in selected]
+    if extra:
+        requests.append(("/extra", "GET", None))
+    for number, (path, method, case) in enumerate(requests, 1):
+        if case is None:
+            events = [("phase_complete", phase, False) for phase in
+                      ("request_headers", "request_body", "response_headers", "response_body")]
+        else:
+            phase = {"phase1": "request_headers", "phase2": "request_body"}[case.phase]
+            events = [("phase_complete", "request_headers", False)] if case.phase == "phase2" else []
+            events += [("engine_decision", phase, True), (case.phase + "_intervention", phase, True)]
+        events.append(("transaction_cleanup", "logging", case is not None))
+        for sequence, (event, phase, has_rule) in enumerate(events, 1):
+            cleanup = event == "transaction_cleanup"
+            row = deepcopy(template)
+            row.update(connector="apache", integration_mode="native-httpd-module",
+                       transaction_id=f"httpd-123-{number}", run_id=run_id,
+                       phase=phase, sequence=sequence, previous_event_hash=previous,
+                       uri="" if cleanup else path, method="" if cleanup else method,
+                       event=event, status="blocked" if has_rule and not cleanup else "ok",
+                       eos_seen=True, cleanup_reason="normal" if cleanup else "",
+                       rule_id=str(case.expect["rule_id"]) if has_rule else "",
+                       http_status=case.expect["status"] if has_rule and not cleanup else 0)
+            row["event_hash"] = event_integrity_hash(row, previous)
+            previous = row["event_hash"]
+            rows.append(row)
+    return rows
+
+
+class ApacheCatalogueTests(unittest.TestCase):
+    def setUp(self):
+        self.catalog = importlib.import_module("connector_native_tests.apache_catalog")
+        self.selected = catalog_cases.load_cases(list(CASES), FRAMEWORK)
+
+    def fixture_lane(self, directory):
+        root = Path(directory)
+        lane = object.__new__(self.catalog.Lane)
+        lane.directory = root / "private"
+        lane.directory.mkdir(mode=0o700)
+        lane.worker_root = root / "workers"
+        lane.worker_root.mkdir(mode=0o755)
+        state = lane.worker_root / "state"
+        state.mkdir(mode=0o700)
+        lane.context = SimpleNamespace(tests=FRAMEWORK)
+        lane.selected, lane.inputs = self.selected, {}
+        lane.receipt = {"checks": [], "cleanup": {}}
+        lane.process = None
+        return lane, state
+
+    def test_exact_original_selection_retains_all_inputs_and_assertions(self):
+        selected = self.catalog.selection(list(CASES), FRAMEWORK)
+        for case, path in zip(selected, CASES, strict=True):
+            original = core.load_case(FRAMEWORK / path)
+            self.assertEqual(case.document, original)
+            self.assertEqual(case.expect, original["expect"])
+        with self.assertRaises(NativeLaneError):
+            self.catalog.selection([CASES[0]], FRAMEWORK)
+        with self.assertRaises(NativeLaneError):
+            self.catalog.selection([*CASES[:2], Path("tests/cases/no-crs-baseline/allow_without_marker.yaml")], FRAMEWORK)
+
+    def test_rules_and_audit_use_existing_worker_state_without_exposing_private_rules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            lane, state = self.fixture_lane(directory)
+            rules = lane.directory / "rules.conf"
+            worker = SimpleNamespace(pw_uid=os.getuid())
+            group = SimpleNamespace(gr_gid=os.getgid())
+            lane.write_primary_rules(rules, state=state, worker=worker, group=group)
+            self.assertEqual(lane.audit_file, state / "audit.log")
+            self.assertFalse(lane.audit_file.exists())
+            self.assertTrue((state / "audit").is_dir())
+            preamble = (FRAMEWORK / "tests/rules/no-crs-baseline.conf").read_text()
+            local = self.selected[0].document["rules"].replace("@@AUDIT_LOG@@", str(lane.audit_file))
+            local = local.replace("@@AUDIT_LOG_DIR@@", str(state / "audit"))
+            self.assertEqual(rules.read_bytes(), (preamble + local).encode())
+            self.assertEqual(rules.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(lane.directory.stat().st_mode & 0o777, 0o700)
+            self.assertEqual((state / "audit").stat().st_mode & 0o777, 0o700)
+            self.assertFalse((lane.worker_root / "catalogue-rules.conf").exists())
+            for case in self.selected:
+                case.verify_unchanged()
+
+    def test_original_paths_are_materialized_without_rewriting_request_documents(self):
+        with tempfile.TemporaryDirectory() as directory:
+            lane, _ = self.fixture_lane(directory)
+            docroot = lane.worker_root / "www"
+            docroot.mkdir()
+            lane.populate_document_root(docroot)
+            for case in self.selected:
+                path = docroot / case.document["request"]["path"].lstrip("/")
+                self.assertEqual(path.read_bytes(), core.response_body(case.document).encode())
+                case.verify_unchanged()
+
+    def test_requests_keep_original_method_headers_path_and_body(self):
+        for case in self.selected:
+            with self.subTest(case=case.case_id), mock.patch.object(
+                    self.catalog, "_request", return_value={"status": case.expect["status"]}) as request:
+                self.catalog.request(1234, case)
+                body = core.request_body_bytes(case.document)
+                request.assert_called_once_with(1234, case.document["request"]["path"],
+                    method=case.document["request"]["method"],
+                    headers=core.request_headers(case.document), body=body or None)
+
+    def test_native_groups_keep_readiness_separate_from_three_original_cases(self):
+        groups, cases, readiness = self.catalog.case_groups(
+            self.selected, event_rows(self.selected), "native-fixture", {123})
+        self.assertEqual(len(groups), 4)
+        self.assertEqual(set(cases), {case.case_id for case in self.selected})
+        self.assertEqual(readiness, "httpd-123-1")
+        self.assertNotIn(readiness, cases.values())
+
+    def test_extra_transaction_and_missing_original_cannot_be_hidden_as_readiness(self):
+        with self.assertRaises(NativeLaneError):
+            self.catalog.case_groups(self.selected, event_rows(self.selected, extra=True),
+                                     "native-fixture", {123})
+        with self.assertRaises(NativeLaneError):
+            self.catalog.case_groups(self.selected, event_rows(self.selected)[:-4],
+                                     "native-fixture", {123})
+
+    def test_shared_native_hash_worker_and_normal_cleanup_checks_remain_effective(self):
+        original = event_rows(self.selected)
+        changed = deepcopy(original)
+        changed[0]["uri"] = "/substituted"
+        for rows, workers in ((changed, {123}), (original, {456}), (original[:-1], {123})):
+            with self.subTest(workers=workers), self.assertRaises(NativeLaneError):
+                self.catalog.case_groups(self.selected, rows, "native-fixture", workers)
+
+    def test_original_audit_rule_phase_status_and_framing_assertions_are_executed(self):
+        for case in self.selected:
+            with self.subTest(case=case.case_id), tempfile.TemporaryDirectory() as directory:
+                body, audit = Path(directory) / "body", Path(directory) / "audit"
+                body.write_bytes(b"actual client bytes")
+                audit.write_text(f"{case.expect['rule_id']} {case.expect['audit_log']['message']}")
+                response = {"status": case.expect["status"], "body": body.read_bytes(), "truncated": False}
+                phase = {"phase1": "request_headers", "phase2": "request_body"}[case.phase]
+                decision = {"event": "engine_decision", "phase": phase,
+                            "rule_id": str(case.expect["rule_id"]), "http_status": case.expect["status"]}
+                self.assertEqual(catalog_cases.assert_observation(case, response,
+                    body_file=body, audit_file=audit, rows=[decision]), [])
+                for bad in (dict(decision, rule_id="992001"), dict(decision, phase="response_body"),
+                            dict(decision, http_status=200)):
+                    self.assertTrue(catalog_cases.assert_observation(case, response,
+                        body_file=body, audit_file=audit, rows=[bad]))
+                self.assertTrue(catalog_cases.assert_observation(case, dict(response, truncated=True),
+                    body_file=body, audit_file=audit, rows=[decision]))
+                audit.write_text("unrelated audit entry")
+                self.assertTrue(catalog_cases.assert_observation(case, response,
+                    body_file=body, audit_file=audit, rows=[decision]))
+
+    def test_cleanup_stops_host_before_retaining_audit_and_removing_worker_projection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            lane, state = self.fixture_lane(directory)
+            lane.audit_file = state / "audit.log"
+            lane.audit_file.write_bytes(b"actual audit entry\n")
+            lane.audit_file.chmod(0o600)
+            def stopped(instance):
+                self.assertIsNone(instance.worker_root)
+                self.assertTrue(lane.audit_file.exists())
+                instance.receipt["cleanup"].update(master_exit_code=0, process_group_gone=True)
+            with mock.patch.object(apache_native.Lane, "cleanup", stopped):
+                lane.cleanup()
+            self.assertEqual((lane.directory / "audit.log").read_bytes(), b"actual audit entry\n")
+            self.assertTrue(lane.receipt["cleanup"]["worker_projection_removed"])
+            self.assertFalse(lane.worker_root.exists())
+
+    def test_failed_host_cleanup_preserves_worker_projection_for_diagnosis(self):
+        with tempfile.TemporaryDirectory() as directory:
+            lane, _ = self.fixture_lane(directory)
+            root = lane.worker_root
+            with mock.patch.object(apache_native.Lane, "cleanup", side_effect=OSError("stop failed")):
+                with self.assertRaises(OSError):
+                    lane.cleanup()
+            self.assertEqual(lane.worker_root, root)
+            self.assertTrue(root.exists())
+
+    def prepared_result(self, directory):
+        lane, _ = self.fixture_lane(directory)
+        lane.receipt.update(artifacts={}, compiler_tools={},
+                            workers=[{"pid": 123}, {"pid": 456}])
+        lane.receipt["cleanup"].update(master_exit_code=0, echo_backend_stopped=True,
+                                       process_group_gone=True, worker_projection_removed=True)
+        tool = lane.directory / "unit-artifact"
+        tool.write_bytes(b"bounded unit artifact; never executed")
+        lane.receipt["artifacts"]["module"] = _artifact(tool)
+        lane.receipt["compiler_tools"]["rustc"] = _artifact(tool)
+        audit = lane.directory / "audit.log"
+        audit.write_text("\n".join(f"{case.expect['rule_id']} {case.expect['audit_log']['message']}"
+                                  for case in self.selected))
+        audit.chmod(0o600)
+        lane.receipt["audit_output"] = {"retained": _artifact(audit)}
+        rows = event_rows(self.selected, run_id=lane.directory.name)
+        (lane.directory / "events.jsonl").write_text("\n".join(json.dumps(row) for row in rows))
+        (lane.directory / "events.jsonl").chmod(0o600)
+        lane.receipt["readiness"] = {"status": 200}
+        for index, case in enumerate(self.selected):
+            path = lane.directory / f"body-{index}"
+            path.write_bytes(b"actual observed unit bytes")
+            lane.receipt["checks"].append({"name": case.case_id, "catalogue": case.binding(),
+                "body_path": str(path), "observed": {"status": case.expect["status"],
+                "body": path.read_bytes(), "truncated": False}, "status": "NOT_VERIFIED"})
+        return lane
+
+    def test_finalizer_consumes_original_outputs_and_reports_only_executing_workers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            lane = self.prepared_result(directory)
+            with mock.patch.object(NativeLane, "bindings"):
+                lane.verify_final()
+            self.assertEqual(lane.receipt["status"], "PASS")
+            self.assertEqual(lane.receipt["event_evidence"]["observed_worker_pids"], [123, 456])
+            self.assertEqual(lane.receipt["event_evidence"]["original_case_executing_worker_pids"], [123])
+            self.assertEqual(lane.receipt["event_evidence"]["extra_readiness_transactions"], 1)
+            self.assertTrue(all(check["status"] == "PASS" for check in lane.receipt["checks"]))
+
+    def test_finalizer_cannot_pass_correct_native_events_with_wrong_actual_client_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            lane = self.prepared_result(directory)
+            lane.receipt["checks"][0]["observed"]["status"] = 200
+            with mock.patch.object(NativeLane, "bindings"), self.assertRaises(NativeLaneError):
+                lane.verify_final()
+            self.assertEqual(lane.receipt["checks"][0]["status"], "FAIL")
+
+    def test_cli_on_demand_and_selection_are_checked_before_lane_factory(self):
+        arguments = ["--apache-prefix", "/fixture/apache", "--worker-parent", "/fixture/workers"]
+        arguments += [item for path in CASES for item in ("--case", str(path))]
+        for admission, paths in (("0", arguments), ("1", arguments[:-2])):
+            with self.subTest(admission=admission), mock.patch.dict(os.environ, {"ON_DEMAND_TESTS": admission}), \
+                    mock.patch.object(ConnectorContext, "from_environment", return_value=SimpleNamespace(tests=FRAMEWORK)), \
+                    mock.patch.object(apache_native, "run_lane") as run, redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit) as failure:
+                self.catalog.main(paths)
+            self.assertEqual(failure.exception.code, 2)
+            run.assert_not_called()
+
+    def test_cli_passes_selected_originals_to_existing_cleanup_factory(self):
+        arguments = ["--apache-prefix", "/fixture/apache", "--worker-parent", "/fixture/workers"]
+        arguments += [item for path in CASES for item in ("--case", str(path))]
+        with mock.patch.dict(os.environ, {"ON_DEMAND_TESTS": "1"}), \
+                mock.patch.object(ConnectorContext, "from_environment", return_value=SimpleNamespace(tests=FRAMEWORK)), \
+                mock.patch.object(apache_native, "run_lane", return_value=77) as run:
+            self.assertEqual(self.catalog.main(arguments), 77)
+        self.assertEqual(run.call_args.kwargs, {"lane_factory": self.catalog.Lane})
+        self.assertEqual(run.call_args.args[0].case, list(CASES))
+
+
+if __name__ == "__main__":
+    unittest.main()

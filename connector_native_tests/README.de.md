@@ -281,6 +281,46 @@ Beide privaten Event-Dateien erhalten unabhängige Common-Hash-/Sequenzprüfunge
 Fälle und die .htaccess-Ablehnung vor Fixups starten absichtlich keine Transaktion.
 Standardauswahl und MRTS bleiben unverändert.
 
+### Drei ursprüngliche Apache-Baseline-Fälle
+
+Der getrennte On-Demand-Caller `apache_catalog.py` verwendet die Vorbereitung des
+Prefork-H1-Hosts und den bestehenden Cleanup-Besitzer. Er akzeptiert genau diese
+ursprünglichen YAMLs:
+
+```sh
+ON_DEMAND_TESTS=1 "$PYTHON" -P -m connector_native_tests.apache_catalog \
+  --apache-prefix "$APACHE_SDK_PREFIX" --worker-parent "$WORKER_PARENT" \
+  --case tests/cases/no-crs-baseline/deny_header_marker_403.yaml \
+  --case tests/cases/no-crs-baseline/deny_with_alternative_status.yaml \
+  --case tests/cases/no-crs-baseline/deny_request_body_marker_403.yaml
+```
+
+Es gelten das bestehende Profil und die expliziten Quellen-/Output-/SDK-Werte
+oben. `PATH` muss das installierte physische Rust-Toolverzeichnis auswählen;
+je Compilerkohorte ist ein frischer privater externer `CARGO_TARGET_DIR` nötig.
+Der Caller protokolliert tatsächlichen Compiler und ELF-Produzenten des Moduls;
+Cargo bleibt offline und locked. Der bisherige Caller mit47 Fällen, seinen acht
+Ablehnungskontrollen und der600-Sekunden-Grenze bleibt erhalten.
+
+Originalpfade, Header, Body, Baseline-Preamble und Assertions bleiben unverändert:
+1100001/P1/403,1100002/P1/429 und1100101/P2/403. Ihre identischen Regelblöcke werden
+einmal über `runner_core.write_rules_file` gerendert. Auditpfade nutzen die
+bestehende Worker-State-Projektion; die Rules gelangen bytegleich ins private
+Runnerverzeichnis, bevor die Worker-Ownership gesetzt wird. Rules/Config bleiben
+für Worker gesperrt. Nach Hostende werden die tatsächlichen Auditbytes privat
+gesichert, bevor die Workerprojektion entfernt wird. Audit ist Ausgabe und keine
+statische Quellenbindung.
+
+Originale Clientbytes, Auditassertions und native Regel/Phase/Status werden über
+die bestehenden gemeinsamen Validatoren geprüft. Eine zusätzliche Readiness-
+Transaktion wird getrennt erfasst und nie zum YAML-Fall erklärt. Tatsächliche
+Native-IDs bestimmen, welcher beobachtete Worker welchen Originalfall ausführte.
+Zwei beobachtete Worker belegen nicht, dass beide native Transaktionen ausführten.
+Der Caller hält Quellen-, Host-, Artefakt-, Client-, Audit- und Cleanup-Belege
+getrennt fest. Seine fokussierten Guards sind keine Hostabnahme; Läufe mit aktuellen
+Quellen auf beiden Compilern bleiben vor einer PASS-Aussage für diese Originale
+erforderlich. Die Standard-Inventarauswahl ändert sich nicht.
+
 ## MTP1-Go-/Rust-Komponenten-Interoperabilität
 
 `traefik_mtp1.py` wählt das ausdrückliche On-Demand-Profil

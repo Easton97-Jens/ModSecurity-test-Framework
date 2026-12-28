@@ -88,6 +88,7 @@ jobs:
           tests.connector_adapter.test_nginx_native_lane
           tests.connector_adapter.test_nginx_h2_lane
           tests.connector_adapter.test_apache_native_lane
+          tests.connector_adapter.test_apache_catalog_lane
           tests.connector_adapter.test_traefik_mtp1_lane
           tests.connector_adapter.test_envoy_native_lane
           tests.connector_adapter.test_envoy_catalog_lane

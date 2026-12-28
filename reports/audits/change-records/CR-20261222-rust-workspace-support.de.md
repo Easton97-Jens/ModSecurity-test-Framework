@@ -2,6 +2,36 @@
 
 **Sprache:** [English](CR-20261222-rust-workspace-support.md) | Deutsch
 
+**Vorbereitung ursprünglicher Apache-Fälle, 2026-12-28**
+
+Der getrennte On-Demand-Apache-Katalogcaller wählt die unveränderten Baseline-YAMLs
+Header403, alternativer429 und Body403. Regeln1100001/1100002/1100101, originale
+HTTP-Eingaben, kanonisches Preamble und tatsächliche Auditassertions bleiben
+erhalten. Der bisherige Prefork-Caller behält seine47 Fälle, Kontrollen und die
+600-Sekunden-Grenze; seine Vorbereitungs-, Rules-/Docroot- und Finalizer-/CLI-Hooks
+werden zur Wiederverwendung ausgegliedert.
+
+Der Katalog nutzt ursprünglichen gemeinsamen Loader, Materialisierer, nativen
+Ereignisvalidator und Assertionhelper. Identische Originalregelblöcke teilen ein
+gerendertes Ruleset. Das Rendern geschieht unter einem Root-kontrollierten
+Outputroot; unveränderte Rulesbytes gelangen danach ins private Runnerverzeichnis.
+Nur bestehende Worker-State-/Auditpfade erhalten Worker-Ownership. Nach Hostende
+werden tatsächliche Auditbytes privat gesichert, bevor die Workerprojektion
+entfernt wird. Audit ist Laufzeitausgabe. Statische Quellenbindungen umfassen
+Originale, Preamble, Assertioncode und erzeugte Rules/Config. Eine zusätzliche
+Readiness-Transaktion bleibt von den drei Originalen getrennt; protokollierte
+Native-IDs unterscheiden beobachtete Worker von tatsächlich ausführenden Workern.
+
+Fokussierte Guards prüfen reale Materialisierung und erhaltene Audit-/HTTP-/Native-
+Assertions ohne nativen Hoststart. Die neue native Pythonquelle gehört zum breiten
+Common-Digest und wird im vorhandenen Rust-Quellenpool deklariert; der offizielle
+Bindingautor aktualisiert legitim geänderte Slots. Core-/Standardauswahl, gemeinsame
+Validatoren, Parentquellen und Pins sowie MRTS bleiben unverändert. Diese Vorbereitung
+ist keine Hostabnahme aktueller Quellen. Frische getrennte Builds mit tatsächlichem
+Rust1.100.1/1.90.0, Originalfallläufe und47-Fall-Regressionen bleiben bis zum
+geprüften Quellenkandidaten offen. Im installierten Framework-Python fehlt das
+Coverage-Paket; es wird kein gemessener Coverageprozentsatz behauptet.
+
 ## Identität
 
 | Feld | Wert |

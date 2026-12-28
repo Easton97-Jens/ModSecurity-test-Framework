@@ -109,7 +109,14 @@ class Lane(NativeLane):
             raise NativeLaneError("Apache rejection lacks the expected diagnostic")
         self.receipt.setdefault("configuration_rejections", []).append({"name": name, "status": "PASS", "expected_exit_code": 1})
 
-    def execute(self):
+    def write_primary_rules(self, path, *, state, worker, group):
+        _private_file(path, RULES)
+
+    def populate_document_root(self, docroot):
+        """Allow explicit callers to add files before the unchanged host preflight."""
+        return None
+
+    def prepare_runtime(self):
         prefix = self.args.apache_prefix.resolve(strict=True)
         if prefix.is_relative_to(self.context.connector):
             raise NativeLaneError("Apache SDK must be external")
@@ -144,13 +151,14 @@ class Lane(NativeLane):
         docroot, state = self.worker_root / "www", self.worker_root / "state"
         docroot.mkdir(mode=0o755)
         state.mkdir(mode=0o700)
-        os.chown(state, worker.pw_uid, group.gr_gid)
         for name, payload in {"allow": b"ordinary-response\n", "p3": b"ordinary-response\n", "p4": b"rust-phase-4\n"}.items():
             path = docroot / name
             path.write_bytes(payload)
             path.chmod(0o444)
         rules, events = self.directory / "rules.conf", self.directory / "events.jsonl"
-        _private_file(rules, RULES)
+        self.populate_document_root(docroot)
+        self.write_primary_rules(rules, state=state, worker=worker, group=group)
+        os.chown(state, worker.pw_uid, group.gr_gid)
         directory_rules = self.directory / "directory-rules.conf"
         _private_file(directory_rules, """SecRule REQUEST_HEADERS:X-Directory "@streq block" "id:992101,phase:1,deny,status:406"
 SecRule ARGS:marker "@streq directory-block" "id:992102,phase:2,deny,status:406"
@@ -315,6 +323,13 @@ modsecurity_event_run_id {self.directory.name}
             raise NativeLaneError("actual Apache workers differ from preflight")
         self.receipt["workers"] = observed
         self.receipt["loaded_artifacts"] = [_loaded_artifacts(self.process.pid, self.receipt["artifacts"])]
+        return port, result, observed, worker, group
+
+    def execute(self):
+        prepared = self.prepare_runtime()
+        if isinstance(prepared, int):
+            return prepared
+        port, result, observed, worker, group = prepared
         self.check("allow", result, body=b"ordinary-response\n")
         keepalive = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
         try:
@@ -387,7 +402,7 @@ modsecurity_event_run_id {self.directory.name}
                 self.backend_thread.join(timeout=3)
                 self.receipt["cleanup"]["echo_backend_stopped"] = not self.backend_thread.is_alive()
 
-    def verify_final(self):
+    def verify_runtime_artifacts(self):
         self.bindings()
         if self.receipt["cleanup"].get("master_exit_code") != 0 or not self.receipt["cleanup"].get("echo_backend_stopped"):
             raise NativeLaneError("Apache or echo backend did not stop successfully")
@@ -397,6 +412,9 @@ modsecurity_event_run_id {self.directory.name}
         for path, digest in self.inputs.items():
             if rust_invoke._source_digest(path) != digest:
                 raise NativeLaneError("Apache rules/config/SDK changed during invocation")
+
+    def verify_final(self):
+        self.verify_runtime_artifacts()
         workers = self.receipt["workers"] + self.receipt["reload_workers"]
         rows, groups, event_artifacts = [], {}, []
         for name in ("events.jsonl", "scoped-events.jsonl"):
@@ -451,11 +469,14 @@ modsecurity_event_run_id {self.directory.name}
         self.receipt["status"] = "PASS"
 
 
-def main(argv=None):
+def argument_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apache-prefix", type=Path, required=True)
     parser.add_argument("--worker-parent", type=Path, required=True)
-    args = parser.parse_args(argv)
+    return parser
+
+
+def run_lane(args, *, lane_factory=None):
     previous_term = signal.signal(signal.SIGTERM, active._termination_requested)
     def expired(_signal, _frame):
         raise subprocess.TimeoutExpired("native Apache invocation", 600)
@@ -465,7 +486,7 @@ def main(argv=None):
     lane = None
     code = 1
     try:
-        lane = Lane(args)
+        lane = (lane_factory or Lane)(args)
         code = lane.execute()
     except (KeyboardInterrupt, SystemExit) as interruption:
         code = interruption.code if isinstance(interruption, SystemExit) and isinstance(interruption.code, int) else 130
@@ -496,6 +517,10 @@ def main(argv=None):
         if previous_timer[0]:
             signal.setitimer(signal.ITIMER_REAL, max(0.001, previous_timer[0] - (time.monotonic() - started)), previous_timer[1])
     return code
+
+
+def main(argv=None):
+    return run_lane(argument_parser().parse_args(argv))
 
 
 if __name__ == "__main__":

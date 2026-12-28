@@ -264,6 +264,42 @@ transactions in the scoped run. Two disabled cases and the pre-fixups .htaccess
 rejection intentionally start no transaction.
 Default selection and MRTS remain unchanged.
 
+### Three original Apache baseline cases
+
+The separate on-demand `apache_catalog.py` caller reuses the Prefork H1 host
+preparation and existing cleanup owner. It accepts exactly these original YAMLs:
+
+```sh
+ON_DEMAND_TESTS=1 "$PYTHON" -P -m connector_native_tests.apache_catalog \
+  --apache-prefix "$APACHE_SDK_PREFIX" --worker-parent "$WORKER_PARENT" \
+  --case tests/cases/no-crs-baseline/deny_header_marker_403.yaml \
+  --case tests/cases/no-crs-baseline/deny_with_alternative_status.yaml \
+  --case tests/cases/no-crs-baseline/deny_request_body_marker_403.yaml
+```
+
+Use the existing profile and explicit source/output/SDK environment above, an
+installed physical Rust tool directory on `PATH`, and a fresh private external
+`CARGO_TARGET_DIR` for each compiler cohort. The caller records the actual
+compiler and module ELF producer; Cargo remains offline and locked. The existing
+47-case caller, its eight rejection controls and 600-second limit remain intact.
+
+The original paths, headers, body, baseline preamble and assertions stay unchanged:
+1100001/P1/403, 1100002/P1/429 and 1100101/P2/403. Their identical rule blocks are
+rendered once through `runner_core.write_rules_file`. Audit paths use the existing
+worker state projection; the rules move byte-for-byte into the private runner
+directory before worker ownership is assigned. Rules/config remain worker-denied.
+After host shutdown the actual audit bytes are retained privately before removing
+the worker projection. Audit is output, not a static source binding.
+
+Original client bytes, audit assertions and native rule/phase/status are checked
+through the existing shared validators. One additional readiness transaction is
+accounted separately; it never becomes a YAML case. Actual native IDs identify
+which observed worker executed each original. Merely observing two workers does
+not establish that both executed native transactions. The caller records separate
+source, host, artifact, client, audit and cleanup evidence. Its focused guards are
+not host acceptance; current-source runs on both compilers remain required before
+claiming these originals passed. No default inventory selection changes.
+
 ## MTP1 Go/Rust component interoperability
 
 `traefik_mtp1.py` selects the explicit on-demand profile

@@ -2,6 +2,35 @@
 
 **Language:** English | [Deutsch](CR-20261222-rust-workspace-support.de.md)
 
+**Apache original-case preparation, 2026-12-28**
+
+The separate on-demand Apache catalogue caller selects the unchanged baseline
+header403, alternative429 and body403 YAMLs, preserving rules1100001/1100002/
+1100101, original HTTP inputs, the canonical preamble and actual audit assertions.
+The existing47-case Prefork caller keeps its cases, controls and600-second limit;
+its preparation, rules/docroot and finalizer/CLI hooks are extracted for reuse.
+
+The catalogue uses the original shared loader, materializer, native event
+validator and assertion helper. Identical original rule blocks share one rendered
+ruleset. Rendering occurs under a root-controlled output root; unchanged rules
+bytes then move into the private runner directory. Only the existing worker
+state/audit paths receive worker ownership. After host shutdown actual audit
+bytes are retained privately before removing the worker projection. Audit is a
+runtime output. Static source bindings cover originals, preamble, assertion code
+and generated rules/config. One additional readiness transaction stays separate
+from the three originals; recorded native IDs distinguish observed workers from
+workers that actually execute the selected cases.
+
+Focused guards exercise real materialization and preserved audit/HTTP/native
+assertions without starting a native host. The new native Python source belongs
+to the broad Common digest and is declared in the existing Rust source pool;
+the official binding author refreshes legitimate changed slots. Core/default
+selection, shared validators, Parent source and pins, and MRTS stay unchanged.
+This preparation is not current-source host acceptance. Fresh separate actual
+Rust1.100.1/1.90.0 builds, original-case runs and47-case regressions remain pending
+until the reviewed source candidate exists. Installed Framework Python has no
+coverage package; no measured coverage percentage is claimed.
+
 ## Identity
 
 | Field | Value |
