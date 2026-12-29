@@ -9,12 +9,15 @@ import importlib
 import io
 import json
 import os
+import re
+import shlex
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
 import threading
 import unittest
 from unittest import mock
+from urllib.parse import urlsplit
 
 from connector_native_tests import apache_native, catalog_cases
 from connector_native_tests.native_common import NativeLane, NativeLaneError, _artifact
@@ -92,6 +95,29 @@ class ApacheCatalogueTests(unittest.TestCase):
         lane.mpm = "prefork"
         return lane, state
 
+    def test_original_phase3_proxy_expands_original_uri_exactly_once(self):
+        path = Path("tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml")
+        selected = self.catalog.selection([path], FRAMEWORK)
+        original_uri = selected[0].document["request"]["path"]
+        with tempfile.TemporaryDirectory() as directory:
+            lane, _ = self.fixture_lane(directory, selected)
+            lane.backend = SimpleNamespace(server_port=8123)
+            directive, pattern, backend = shlex.split(lane.additional_proxy_configuration())
+            self.assertEqual(directive, "ProxyPassMatch")
+            match = re.fullmatch(pattern, original_uri)
+            self.assertIsNotNone(match)
+            # Apache appends the original URI when the target has no regex
+            # substitution; the retained native404 exposed a duplicated path.
+            references = re.findall(r"\$([1-9][0-9]*)", backend)
+            if references:
+                origin = re.sub(r"\$([1-9][0-9]*)",
+                                lambda item: match.group(int(item.group(1))), backend)
+            else:
+                origin = backend + original_uri
+            self.assertEqual(urlsplit(origin).path, original_uri)
+            self.assertEqual(urlsplit(origin).netloc, "127.0.0.1:8123")
+            selected[0].verify_unchanged()
+
     def test_original_phase3_preamble_metadata_binds_actual_rule_materialization(self):
         path = Path("tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml")
         selected = self.catalog.selection([path], FRAMEWORK)
@@ -134,8 +160,8 @@ class ApacheCatalogueTests(unittest.TestCase):
             self.assertIsNone(lane.audit_file)
             lane.backend = SimpleNamespace(server_port=8123)
             self.assertEqual(lane.additional_proxy_configuration(),
-                'ProxyPassMatch "^/no-crs/response-header$" '
-                'http://127.0.0.1:8123/no-crs/response-header\n')
+                'ProxyPassMatch "^(/no-crs/response-header)$" '
+                'http://127.0.0.1:8123$1\n')
             backend = apache_native.ThreadingHTTPServer(("127.0.0.1", 0), lane.backend_handler())
             backend.timeout = 2
             thread = threading.Thread(target=backend.handle_request)

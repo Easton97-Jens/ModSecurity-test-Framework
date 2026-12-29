@@ -3474,3 +3474,58 @@ The four Frame documentation targets for this phase are `check-doc-links`,
 `check-bilingual-docs`, `check-repository-path-references` and
 `check-change-records`; actual exits and log hashes are retained in the
 private metadata follow-up receipt. No source-unit selection is rerun.
+
+### Apache original P3 proxy target V3 caller correction (2026-12-29)
+
+The first real original-P3 run on Parent `028f6149` / Framework `3342d1bb`
+returned HTTP 404 instead of the unchanged expected 403. The retained summary
+records one origin GET to
+`/no-crs/response-header/no-crs/response-header`. The caller generated a
+`ProxyPassMatch` target already containing the full path without a capture
+substitution; Apache appended the original URI. This identifies a caller
+fixture URL defect. Rust build, SDK/module loading, the six invalid and two
+syntax controls, configuration and producer checks passed; the run ended
+without forced cleanup or remaining owned processes. The observation does
+not establish a Rust, SDK or Apache product defect. The original FAIL, raw
+files, target, GO and source manifest remain unchanged. Earlier NOT_RUN
+statements above describe their earlier cutoffs.
+
+V3 corrects only the non-root P3 proxy target to an explicit URI capture and
+backend `$1` substitution. Both existing root-singleton directive bytes and
+the baseline-trio path stay unchanged. Original YAML, rule 1100201, phase 3,
+`X-Modsec-Upstream: block`, expected 403, bindings and owner/FNV/P5 checks
+remain unchanged. The new semantic regression genuinely failed against the
+old caller with the duplicated URI; the same regression method then passed
+with all 28 Apache unit methods. One incorrect literal expectation in the
+new V1 P3 test was corrected to the actual capture directive. All 40 original
+Apache/Shared method bodies are retained. The Shared files and their 22
+methods are unchanged and were not rerun. Ruff and AST checks passed on the
+two changed files. The unit RED and the prior real native 404 are separate
+evidence; coverage was not measured.
+
+The official Rust inventory author refreshed only the existing Apache caller
+digest at binding slot 122. The official archive generator now records
+10272 available definitions / 769 sources, exactly one added Apache unit
+definition and its changed test-source hash. Availability is not execution.
+All prior definitions, source indices and selectors remain. The registry
+stays 320 Parent paths / 128 Framework bindings, 14 Rust rows x 448 source
+indices (13 core + one offline). All 523 Default bindings resolve with zero
+intersection to the four Apache/Shared source paths; Default bytes and
+75 selectors / 98 cases remain unchanged. Generated JSON was not manually
+edited. Both complete prior Change Records and their modes are preserved.
+
+The V3 source-ready SHA256 is
+`76fef7895e819614a122aedac2b2dfd3ac4821dcebfebc8865cde8f77e81c0bc`;
+the complete Apache 28-PASS log SHA256 is
+`e0464ece0e7da42ef38630892da933738058299f5d12a074327d3ec32f4819c8`.
+The original failed native result SHA256 remains
+`07bbf59ae25a1face741adfaff35a5ed80e89fa886b408412daa66d5c92dcdf8`.
+
+This four-file metadata/Change Record follow-up runs only the official
+Rust/Default binding and archive checks plus the four existing documentation
+goals. It does not rerun source units, native hosts, Cargo or Canonical.
+Corrected native P3 is **NOT_RUN**; this source candidate grants no new
+runtime GO or PASS. Root review, a new immutable checkpoint, genuine current
+Canonical and a separately funded fresh-target native GO remain required.
+Parent/Main readers, protected pins/updater helpers, gitlink and MRTS stay
+unchanged. Full-profile acceptance remains 0/10.

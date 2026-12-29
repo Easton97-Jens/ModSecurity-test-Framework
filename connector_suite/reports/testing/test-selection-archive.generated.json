@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10271,
+  "on_demand_definition_count": 10272,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14428,6 +14428,7 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_apache_catalog_lane.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_phase3_proxy_expands_original_uri_exactly_once",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_phase3_preamble_metadata_binds_actual_rule_materialization",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_phase3_singleton_materializes_unchanged_rule_path_and_headers",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_phase3_selection_and_cli_keep_body_and_mixed_cases_closed",
@@ -14457,7 +14458,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_cli_passes_selected_originals_to_existing_cleanup_factory"
       ],
       "source": "framework/tests/connector_adapter/test_apache_catalog_lane.py",
-      "source_sha256": "cb901ce4f6dac0440f88b7beca62845eb6a7dcd66bdd8fa28b6e7c3497f1b0fb"
+      "source_sha256": "5488b2055953d4900d02043c2389944089576d6baf96a79194522b44fa2bc6fb"
     },
     {
       "contains_selected_definitions": [],

@@ -3779,3 +3779,62 @@ getrennt ausführen. Die vier Frame-Dokumentationsziele dieser Phase sind
 `check-doc-links`, `check-bilingual-docs`, `check-repository-path-references`
 und `check-change-records`; tatsächliche Exits und Loghashes bleiben im privaten
 Metadaten-Folgereceipt erhalten. Keine Quellunit-Auswahl wird wiederholt.
+
+### Apache Original-P3: Caller-Korrektur des Proxy-Ziels V3 (2026-12-29)
+
+Der erste echte Original-P3-Lauf auf Parent `028f6149` / Framework `3342d1bb`
+lieferte HTTP 404 statt der unverändert erwarteten 403. Das erhaltene Summary
+enthält genau einen Origin-GET auf
+`/no-crs/response-header/no-crs/response-header`. Der Caller erzeugte ein
+`ProxyPassMatch`-Ziel mit bereits vollständigem Pfad ohne Capture-Ersetzung;
+Apache hängte die ursprüngliche URI an. Damit ist ein URL-Fehler der
+Caller-Fixture belegt. Rust-Build, SDK-/Modulladen, die sechs Invalid- und
+zwei Syntaxkontrollen, Konfiguration und Producer-Prüfungen bestanden; der
+Lauf endete ohne erzwungenes Cleanup oder verbleibende eigene Prozesse.
+Die Beobachtung belegt keinen Rust-, SDK- oder Apache-Produktdefekt.
+Ursprüngliches FAIL, Rohdateien, Target, GO und Quellmanifest bleiben
+unverändert. Frühere NOT_RUN-Aussagen oben gehören zu ihren früheren Cutoffs.
+
+V3 korrigiert nur das Nichtroot-P3-Proxy-Ziel auf eine explizite URI-Capture
+und die Backend-Ersetzung `$1`. Die Direktivenbytes beider bisherigen
+Root-Singletons und der Baseline-Trio-Pfad bleiben unverändert. Original-YAML,
+Regel 1100201, Phase 3, `X-Modsec-Upstream: block`, erwartete 403, Bindings
+und Owner-/FNV-/P5-Prüfungen bleiben unverändert. Die neue semantische
+Regression scheiterte tatsächlich am alten Caller mit doppelter URI;
+dieselbe Regressionsmethode bestand danach mit allen 28 Apache-Unitmethoden.
+Eine falsche Literal-Erwartung im neuen V1-P3-Test wurde gezielt auf die
+tatsächliche Capture-Direktive korrigiert. Alle 40 ursprünglichen Apache-/
+Shared-Methodenrümpfe bleiben erhalten. Die Shared-Dateien und ihre 22
+Methoden sind unverändert und wurden nicht erneut ausgeführt. Ruff und AST
+der zwei geänderten Dateien bestanden. Unit-RED und der frühere echte native
+404 sind getrennte Belege; Coverage wurde nicht gemessen.
+
+Der offizielle Rust-Inventarautor aktualisierte nur den bestehenden
+Apache-Caller-Digest im Bindungsslot 122. Der offizielle Archivgenerator
+verzeichnet jetzt 10272 verfügbare Definitionen / 769 Quellen, genau eine
+zusätzliche Apache-Unitdefinition und ihren geänderten Testquellhash.
+Verfügbarkeit ist keine Ausführung. Alle bisherigen Definitionen,
+Quellindizes und Selektoren bleiben erhalten. Die Registry bleibt bei
+320 Parent-Pfaden / 128 Framework-Bindings, 14 Rust-Zeilen x 448 Quellindizes
+(13 core + eine offline). Alle 523 Default-Bindings lösen sich ohne
+Schnittmenge zu den vier Apache-/Shared-Quellpfaden auf; Default-Bytes und
+75 Selektoren / 98 Fälle bleiben unverändert. Generiertes JSON wurde nicht
+manuell bearbeitet. Beide vollständigen bisherigen Change Records und ihre
+Dateimodi bleiben erhalten.
+
+Der V3-Source-ready-SHA256 lautet
+`76fef7895e819614a122aedac2b2dfd3ac4821dcebfebc8865cde8f77e81c0bc`;
+der SHA256 des vollständigen Apache-28-PASS-Logs lautet
+`e0464ece0e7da42ef38630892da933738058299f5d12a074327d3ec32f4819c8`.
+Der SHA256 des ursprünglichen fehlgeschlagenen nativen Ergebnisses bleibt
+`07bbf59ae25a1face741adfaff35a5ed80e89fa886b408412daa66d5c92dcdf8`.
+
+Diese Vier-Dateien-Folgephase für Metadaten/Change Records führt nur die
+offiziellen Rust-/Default-Bindungs- und Archivprüfungen sowie die vier
+bestehenden Dokumentationsziele aus. Quellunits, native Hosts, Cargo und
+Canonical werden nicht erneut ausgeführt. Korrigiertes natives P3 ist
+**NOT_RUN**; dieser Quellkandidat erteilt kein neues Laufzeit-GO oder PASS.
+Root-Review, ein neuer unveränderlicher Checkpoint, echter aktueller
+Canonical und ein separat finanziertes natives GO mit frischem Target
+bleiben erforderlich. Parent-/Main-Reader, geschützte Pins/Updater-Helfer,
+Gitlink und MRTS bleiben unverändert. Vollprofilabnahme bleibt 0/10.

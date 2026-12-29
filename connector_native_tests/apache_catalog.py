@@ -217,8 +217,10 @@ class Lane(apache_native.Lane):
         if len(self.selected) == 3:
             return super().additional_proxy_configuration()
         target = self.selected[0].document["request"]["path"]
+        if target == "/":
+            return f'ProxyPassMatch "^/$" http://127.0.0.1:{self.backend.server_port}/\n'
         pattern = re.escape(target).replace(r"\-", "-")
-        return f'ProxyPassMatch "^{pattern}$" http://127.0.0.1:{self.backend.server_port}{target}\n'
+        return f'ProxyPassMatch "^({pattern})$" http://127.0.0.1:{self.backend.server_port}$1\n'
 
     def prepare_compiler(self):
         tools = {}
