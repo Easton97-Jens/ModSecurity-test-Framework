@@ -111,10 +111,20 @@ int haproxy_modsecurity_transaction_request_body_event(
 #ifdef HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY
 /* This is a controlled Binding seam, not proof of Engine observation. */
 static int snapshot_control;
+static msconnector_error *concurrent_sink_error;
 int haproxy_modsecurity_transaction_response_body_snapshot(
  const haproxy_modsecurity_transaction *tx, haproxy_modsecurity_phase4_snapshot *snapshot,
  msconnector_error *error) {
  memset(snapshot, 0, sizeof(*snapshot));
+ if (snapshot_control >= 5) {
+   assert(concurrent_sink_error);
+   msconnector_error_set(concurrent_sink_error, MSCONNECTOR_ERROR_IO,
+       "another writer failed during preparation", "fixture");
+ }
+ if (snapshot_control == 6) {
+   msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE, "invalid test P4", "fixture");
+   return 0;
+ }
  if (snapshot_control == 1) {
    msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE, "invalid test P4", "fixture");
    return 0;
@@ -134,7 +144,7 @@ int haproxy_modsecurity_transaction_response_body_snapshot(
  snapshot->event.http.transport_result = "not_observable";
  snapshot->event.flags.eos_seen = 1; snapshot->event.flags.response_committed = 1;
  snapshot->event.body.bytes_seen = 8; snapshot->event.body.bytes_inspected = 8;
- if (snapshot_control != 3) {
+ if (snapshot_control < 3) {
    snapshot->rule_count = 2;
    snapshot->rule_ids[0] = 1250951;
    snapshot->rule_ids[1] = INT64_C(123456789012345);
@@ -193,6 +203,9 @@ int main(void) {
  struct haproxy_modsecurity_htx_filter_config cfg = {0};
  struct haproxy_modsecurity_htx_filter_context ctx = {0};
  /* SETUP */
+#ifdef HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY
+ concurrent_sink_error = &cfg.events_error;
+#endif
  strcpy(ctx.lifecycle.transaction_id, "native-independent-physical");
  _Static_assert(sizeof(ctx.response.payload_bytes_seen) == sizeof(uint64_t),
      "response observation width must not depend on size_t");
@@ -276,26 +289,40 @@ int main(void) {
  assert(strstr(line, "\"rule_id\":\"\"") != NULL);
  assert(fclose(sink) == 0);
 #ifdef HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY
- for (snapshot_control = 1; snapshot_control <= 3; ++snapshot_control) {
+ for (snapshot_control = 1; snapshot_control <= 6; ++snapshot_control) {
    cfg.events_file = tmpfile(); assert(cfg.events_file);
    msconnector_error_init(&cfg.events_error);
    struct haproxy_modsecurity_htx_filter_context checked = {0}; checked.config = &cfg;
    strcpy(checked.lifecycle.transaction_id, "native-independent-physical");
    haproxy_modsecurity_decision healthy = {0}; healthy.phase = 4;
    int ok = haproxy_modsecurity_htx_write_event(&checked, &healthy);
-   if (snapshot_control < 3) {
+   if (snapshot_control < 3 || snapshot_control >= 5) {
      assert(!ok && checked.lifecycle.fail_closed && ftell(cfg.events_file) == 0);
      assert(checked.lifecycle.error.phase == 4);
+     if (snapshot_control >= 5) { assert(cfg.events_error.code == MSCONNECTOR_ERROR_IO); }
    } else {
      assert(ok && !checked.lifecycle.fail_closed);
      rewind(cfg.events_file); assert(fgets(line, sizeof(line), cfg.events_file));
-     assert(strstr(line, "observation_incomplete"));
-     assert(!strstr(line, "matches_complete") && !strstr(line, "rule_match"));
+     if (snapshot_control == 3) {
+       assert(strstr(line, "observation_incomplete"));
+       assert(!strstr(line, "matches_complete"));
+     } else {
+       assert(strstr(line, "\"event\":\"phase_complete\""));
+       assert(strstr(line, "native_phase4_matches_complete"));
+       assert(strstr(line, "\"visible_http_status\":0,"));
+       assert(strstr(line, "\"connection_aborted\":false"));
+       assert(strstr(line, "\"body_bytes_seen\":8,"));
+       assert(strstr(line, "\"body_bytes_inspected\":8,"));
+       assert(strstr(line, "\"eos_seen\":true"));
+       assert(strstr(line, "\"response_committed\":true"));
+     }
+     assert(!strstr(line, "rule_match"));
      assert(!fgets(line, sizeof(line), cfg.events_file));
    }
    assert(fclose(cfg.events_file) == 0);
  }
  snapshot_control = 0;
+ concurrent_sink_error = NULL;
  msconnector_error_init(&cfg.events_error);
 #endif
  cookie_io_functions_t ops = {.write = native_sink_fault};
@@ -544,14 +571,16 @@ int main(void) {
 
     def test_omitted_phase4_snapshot_or_record_is_detected(self):
         source = FILTER.read_text()
-        call = "ok = haproxy_modsecurity_htx_write_response_body_snapshot(ctx, line, sizeof(line));"
+        call = "ok = haproxy_modsecurity_htx_write_response_body_snapshot(ctx, &snapshot, line, sizeof(line));"
         self.assertIn(call, source)
         mutations = (
             source.replace(call, "(void)haproxy_modsecurity_htx_write_response_body_snapshot; ok = 1;", 1),
-            source.replace("for (size_t index = 0U; index < snapshot.rule_count; ++index)",
-                           "for (size_t index = 1U; index < snapshot.rule_count; ++index)", 1),
-            source.replace("return msconnector_event_write_jsonl_stream(&snapshot.event, config->events_file,\n        line, line_size, &config->events_error);",
+            source.replace("for (size_t index = 0U; index < snapshot->rule_count; ++index)",
+                           "for (size_t index = 1U; index < snapshot->rule_count; ++index)", 1),
+            source.replace("return msconnector_event_write_jsonl_stream(&snapshot->event, config->events_file,\n        line, line_size, &config->events_error);",
                            "return 1;", 1),
+            source.replace("ok = msconnector_event_file_write(config->events_file, line, &config->events_error);",
+                           "ok = 1;", 1),
         )
         for mutated in mutations:
             with self.subTest(mutation=mutations.index(mutated)):
@@ -564,10 +593,13 @@ int main(void) {
         sticky = "if (haproxy_modsecurity_htx_event_sink_failed(ctx, decision ? decision->phase : 0)) { return 0; }"
         self.assertEqual(source.count(sticky), 1)
         replacements = (
-            ("event = snapshot.event;", "event = snapshot.event; event.http.visible_http_status = 200;"),
-            ("event = snapshot.event;", "event = snapshot.event; event.flags.connection_aborted = 1;"),
-            ("event = snapshot.event;", "event = snapshot.event; event.body.bytes_inspected = 7;"),
+            ("event = snapshot->event;", "event = snapshot->event; event.http.visible_http_status = 200;"),
+            ("event = snapshot->event;", "event = snapshot->event; event.flags.connection_aborted = 1;"),
+            ("event = snapshot->event;", "event = snapshot->event; event.body.bytes_inspected = 7;"),
             (sticky, "if (decision && !decision->disruptive && decision->phase == 4) { msconnector_error_init(&config->events_error); clearerr(config->events_file); } else " + sticky),
+            ("if (config->events_error.code == MSCONNECTOR_ERROR_NONE && config->events_file != NULL)", "if (1)"),
+            ("msconnector_event_write_jsonl_line(&snapshot.event, line, sizeof(line), &truncated)",
+             "(snapshot.event.http.visible_http_status = 200, msconnector_event_write_jsonl_line(&snapshot.event, line, sizeof(line), &truncated))"),
         )
         for index, (old, new) in enumerate(replacements):
             with self.subTest(mutation=index):

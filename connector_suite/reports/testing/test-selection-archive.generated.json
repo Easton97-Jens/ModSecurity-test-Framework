@@ -3243,7 +3243,7 @@
         "modsecurity_connector_tests.test_haproxy_native_physical_events.NativePhysicalEvents.test_phase4_writer_cannot_invent_host_outcome_or_retry_sticky_sink"
       ],
       "source": "tests/test_haproxy_native_physical_events.py",
-      "source_sha256": "fc79bf33bcc06ce414ab1507b2353350bd79230718a1717115ea16e11c815092"
+      "source_sha256": "d532ab1d7e7f8fb07345d917286b1496cc4e8dd50df097f55b53aa11381b9966"
     },
     {
       "contains_selected_definitions": [],
