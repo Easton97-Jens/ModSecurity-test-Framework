@@ -2517,115 +2517,9 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
             self.assertFalse(components.cache_entry_marker_path(staging_paths[0], cache_root).exists())
             self.assertEqual(list(source.parent.glob(".modsecurity-v3.tmp-*")), [])
 
-    def prepare_haproxy_with(self, returncode: int, output: str) -> dict[str, object]:
-        with tempfile.TemporaryDirectory(prefix="haproxy-prepare-") as temporary:
-            base = Path(temporary)
-            cache = base / "cache"
-            components.ensure_managed_cache_root(cache)
-            build = base / "build"
-            sources = cache / "sources"
-            archives = cache / "archives"
-            connector_build = cache / "builds/connectors/haproxy/test-build"
-            cache_identity_payload = {
-                "cache_schema_version": components.CACHE_SCHEMA_VERSION,
-                "component": "haproxy",
-                "extra_inputs": {"connector_source_hash": "source-hash"},
-            }
-            cache_key = components.stable_hash(cache_identity_payload)
-            cache_identity = {**cache_identity_payload, "cache_key": cache_key}
-            plan = {
-                "connector": "haproxy",
-                "connector_build_id": cache_key,
-                "cache_key": cache_key,
-                "cache_identity": cache_identity,
-                "cache_root": str(cache),
-                "root": str(connector_build),
-                "modsecurity_build_id": "modsecurity-build",
-                "source_hash": "source-hash",
-                "build_flags": "{}",
-                "build_root": str(connector_build),
-                "manifest": str(connector_build / "manifest.json"),
-                "output_paths": {},
-            }
-            completed = subprocess.CompletedProcess(
-                args=["prepare-haproxy-runtime.sh"],
-                returncode=returncode,
-                stdout=output,
-                stderr="",
-            )
-            with mock.patch.object(components, "run_build", return_value=completed):
-                record = components.prepare_haproxy_runtime(
-                    {},
-                    ROOT,
-                    source_path('modules/ModSecurity-test-Framework', root=ROOT),
-                    cache,
-                    build,
-                    sources,
-                    archives,
-                    {"status": "built", "build_id": "modsecurity-build"},
-                    plan,
-                )
-            self.assertFalse(connector_build.exists())
-            self.assertFalse(any(path.name.startswith(f".{cache_key}.tmp-") for path in connector_build.parent.iterdir()))
-            return record
 
-    def prepare_haproxy_binding_failure_with(
-        self,
-        returncode: int,
-        output: str,
-    ) -> tuple[dict[str, object], str, tuple[tuple[Path, bool], ...]]:
-        with tempfile.TemporaryDirectory(prefix="haproxy-binding-failure-") as temporary:
-            root = Path(temporary)
-            cache = root / "cache"
-            components.ensure_managed_cache_root(cache)
-            plan = self.haproxy_runtime_plan(cache)
-            prep = subprocess.CompletedProcess(
-                args=["prepare-haproxy-runtime.sh"],
-                returncode=0,
-                stdout="haproxy_prepare: ready\n",
-                stderr="",
-            )
-            binding = subprocess.CompletedProcess(
-                args=["make"],
-                returncode=returncode,
-                stdout="",
-                stderr=output,
-            )
 
-            def prepare_with_runtime_binary(
-                _script: Path,
-                environment: dict[str, str],
-                _cwd: Path,
-                _log_path: Path,
-            ) -> subprocess.CompletedProcess[str]:
-                binary = Path(environment["HAPROXY_BIN"])
-                binary.parent.mkdir(parents=True, exist_ok=True)
-                binary.write_text("#!/bin/sh\n", encoding="utf-8")
-                binary.chmod(0o700)
-                return prep
 
-            with mock.patch.object(components, "run_build", side_effect=prepare_with_runtime_binary), mock.patch.object(
-                components, "run_haproxy_binding_build", return_value=binding
-            ), mock.patch.object(components, "safe_remove_dir", wraps=components.safe_remove_dir) as cleanup, mock.patch(
-                "sys.stderr", new_callable=io.StringIO
-            ) as stderr:
-                record = components.prepare_haproxy_runtime(
-                    {},
-                    ROOT,
-                    source_path('modules/ModSecurity-test-Framework', root=ROOT),
-                    cache,
-                    root / "build",
-                    cache / "sources",
-                    cache / "archives",
-                    {"status": "built", "build_id": "modsecurity-build"},
-                    plan,
-                )
-                diagnostic = stderr.getvalue()
-                cleanup_observations = tuple(
-                    (Path(call.args[0]), Path(call.args[0]).exists())
-                    for call in cleanup.call_args_list
-                )
-        return record, diagnostic, cleanup_observations
 
     def haproxy_runtime_plan(
         self,
@@ -2698,8 +2592,6 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
                 context["haproxy_runtime_dir"],
                 context["haproxy_bin"],
                 context["binding_dir"],
-                context["spoa_dir"],
-                context["spoa_bin"],
                 context["paths_env"],
                 context["log_path"],
                 context["framework_log_dir"],
@@ -2780,15 +2672,14 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
             root = Path(temporary)
             plan = self.haproxy_runtime_plan(root / "cache")
             context = components.haproxy_runtime_context(plan, root / "build")
-            for executable_path in (context["haproxy_bin"], context["spoa_bin"]):
+            for executable_path in (context["haproxy_bin"],):
                 executable_path.parent.mkdir(parents=True, exist_ok=True)
                 executable_path.write_text("#!/bin/sh\n", encoding="utf-8")
                 executable_path.chmod(0o700)
             context["paths_env"].parent.mkdir(parents=True, exist_ok=True)
             context["paths_env"].write_text("HAPROXY_BIN=unused\n", encoding="utf-8")
 
-            with mock.patch.object(components, "connector_manifest_ready", return_value=True):
-                self.assertFalse(components.haproxy_cached_entry_reusable(plan, context))
+            self.assertFalse(components.haproxy_cached_entry_reusable(plan, context))
 
     def test_haproxy_runtime_context_rejects_build_key_path_escape(self) -> None:
         with tempfile.TemporaryDirectory(prefix="haproxy-build-key-escape-") as temporary:
@@ -2817,14 +2708,26 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
                     ):
                         components.haproxy_runtime_context(plan, root / "build")
 
-    def test_haproxy_build_failure_returning_77_is_execution_failure(self) -> None:
-        record = self.prepare_haproxy_with(
-            77,
-            "haproxy_prepare: running haproxy-build\n"
-            "haproxy_prepare: blocked command failed: make\n",
-        )
-        self.assertEqual(record["status"], "failed")
-        self.assertEqual(record["build_exit_code"], 77)
+    def test_haproxy_legacy_provisioner_blocks_before_build_or_cache_claim(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="haproxy-legacy-unavailable-") as temporary:
+            root = Path(temporary)
+            plan = self.haproxy_runtime_plan(root / "cache")
+            with mock.patch.object(components, "run_build") as build, mock.patch.object(
+                components, "run_haproxy_binding_build"
+            ) as binding:
+                record = components.prepare_haproxy_runtime(
+                    {}, ROOT, test_root(), root / "cache", root / "build",
+                    root / "sources", root / "archives",
+                    {"status": "built", "build_id": "selected-sdk"}, plan,
+                )
+            self.assertEqual(record["status"], "blocked")
+            self.assertEqual(record["blocker_reason"], components.HAPROXY_LEGACY_RUNTIME_UNAVAILABLE)
+            self.assertEqual(record["required_runtime_profile"], "haproxy-rust-htx-direct-native")
+            self.assertEqual(record["native_caller"], "connector_native_tests.haproxy_direct_native")
+            self.assertEqual(record["output_paths"], {})
+            self.assertEqual(list(root.iterdir()), [])
+            build.assert_not_called()
+            binding.assert_not_called()
 
     def test_haproxy_preflight_blocks_non_ready_modsecurity_statuses(self) -> None:
         with tempfile.TemporaryDirectory(prefix="haproxy-non-ready-modsecurity-") as temporary:
@@ -2901,7 +2804,7 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
                 )
 
             self.assertEqual(record["status"], "blocked")
-            self.assertEqual(record["blocker_reason"], "modsecurity_build_failed")
+            self.assertEqual(record["blocker_reason"], components.HAPROXY_LEGACY_RUNTIME_UNAVAILABLE)
             prepare.assert_not_called()
             binding.assert_not_called()
 
@@ -2934,45 +2837,11 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
         self.assertNotIn("\x00", rendered)
         self.assertLessEqual(len(diagnostics), components.HAPROXY_FAILURE_DIAGNOSTIC_MAX_LINES)
 
-    def test_haproxy_binding_failure_preserves_status_and_emits_safe_summary(self) -> None:
-        record, diagnostic, _ = self.prepare_haproxy_binding_failure_with(
-            23,
-            "FAIL: HAProxy ModSecurity binding self-test source did not compile\n"
-            "Authorization: Bearer hidden \x1b[31mhttps://example.invalid/private"
-            "\N{RIGHT-TO-LEFT OVERRIDE}\n",
-        )
-        self.assertEqual(record["status"], "failed")
-        self.assertEqual(record["blocker_reason"], "haproxy_connector_build_failed")
-        self.assertEqual(record["build_exit_code"], 23)
-        self.assertIn("target=build-modsecurity-binding build-spoa-runtime", diagnostic)
-        self.assertIn("build_log=private_task_owned_haproxy-build.log", diagnostic)
-        self.assertIn("build_step=modsecurity_binding_self_test_source_compile", diagnostic)
-        self.assertNotIn("hidden", diagnostic)
-        self.assertNotIn("https://example.invalid/private", diagnostic)
-        self.assertNotIn("\x1b", diagnostic)
-        self.assertNotIn("\N{RIGHT-TO-LEFT OVERRIDE}", diagnostic)
 
-    def test_haproxy_binding_missing_artifacts_remain_failure(self) -> None:
-        record, diagnostic, _ = self.prepare_haproxy_binding_failure_with(0, "unclassified output\n")
 
-        self.assertEqual(record["status"], "failed")
-        self.assertEqual(record["blocker_reason"], "haproxy_connector_build_failed")
-        self.assertEqual(record["build_exit_code"], 0)
-        self.assertIn("missing_artifact=spoa_runtime_binary", diagnostic)
-        self.assertIn("missing_artifact=modsecurity_binding_paths", diagnostic)
-        self.assertNotIn("unclassified output", diagnostic)
 
-    def test_haproxy_binding_failure_cleans_transactional_staging(self) -> None:
-        record, _, cleanup_observations = self.prepare_haproxy_binding_failure_with(
-            2,
-            "fatal error: required-header.h: No such file or directory\n",
-        )
 
-        self.assertEqual(record["status"], "failed")
-        self.assertEqual(len(cleanup_observations), 1)
-        cleanup_path, exists_after_cleanup = cleanup_observations[0]
-        self.assertIn(".tmp-", cleanup_path.name)
-        self.assertFalse(exists_after_cleanup)
+
 
     def test_haproxy_binding_failure_diagnostic_limits_classifications_and_handles_empty_output(self) -> None:
         proc = subprocess.CompletedProcess(
@@ -3316,16 +3185,13 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
     def test_haproxy_binding_failure_footer_accepts_exact_make_grammar(self) -> None:
         expected_target_paths = {
             "build-modsecurity-binding": "/task/haproxy-modsecurity-binding-self-test",
-            "build-spoa-runtime": "/task/haproxy-modsecurity-spoa",
         }
         cases = (
             ("make: *** [build-modsecurity-binding] Error 2", "build-modsecurity-binding"),
-            ("make[001]: *** [Makefile:7:\tbuild-spoa-runtime] Error 12", "build-spoa-runtime"),
             (
                 "make[0]: *** [Makefile:224:/task/haproxy-modsecurity-binding-self-test] Error 2",
                 "build-modsecurity-binding",
             ),
-            ("make: *** [Makefile:198:/task/haproxy-modsecurity-spoa] Error 2", "build-spoa-runtime"),
         )
 
         for footer, expected_target in cases:
@@ -3361,7 +3227,6 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
         expected_target_paths = {
             "build-modsecurity-binding": "/task/build/haproxy-modsecurity-binding/"
             "haproxy-modsecurity-binding-self-test",
-            "build-spoa-runtime": "/task/build/haproxy-spoa-runtime/haproxy-modsecurity-spoa",
         }
         proc = subprocess.CompletedProcess(
             args=["make"],
@@ -3412,9 +3277,8 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
             "target_failure=",
             components.haproxy_failure_diagnostic_lines(rejected, expected_target_paths),
         )
-        self.assertEqual(
-            components.haproxy_failure_target_from_footers(spoa, expected_target_paths),
-            "build-spoa-runtime",
+        self.assertIsNone(
+            components.haproxy_failure_target_from_footers(spoa, expected_target_paths)
         )
         self.assertEqual(
             components.haproxy_failure_target_from_footers(ordered, expected_target_paths),
@@ -3452,26 +3316,9 @@ class PrepareRuntimeComponentsTest(unittest.TestCase):
             components.haproxy_failure_diagnostic_lines(proc),
         )
 
-    def test_haproxy_binding_failure_footer_keeps_failed_status_exit_and_safe_summary(self) -> None:
-        record, diagnostic, _ = self.prepare_haproxy_binding_failure_with(
-            17,
-            "make: *** [Makefile:24: build-modsecurity-binding] Error 2\n"
-            "Authorization: Bearer hidden\n",
-        )
 
-        self.assertEqual(record["status"], "failed")
-        self.assertEqual(record["build_exit_code"], 17)
-        self.assertIn("target_failure=build-modsecurity-binding", diagnostic)
-        self.assertNotIn("Makefile:24", diagnostic)
-        self.assertNotIn("hidden", diagnostic)
 
-    def test_haproxy_missing_prerequisite_remains_blocked(self) -> None:
-        record = self.prepare_haproxy_with(
-            77,
-            "haproxy_prepare: blocked missing required command for build HAProxy: make\n",
-        )
-        self.assertEqual(record["status"], "blocked")
-        self.assertNotIn("build_exit_code", record)
+
 
     def haproxy_prepare_framework_root(self) -> Path:
         configured_root = os.environ.get("MODSECURITY_FRAMEWORK_TEST_ROOT")

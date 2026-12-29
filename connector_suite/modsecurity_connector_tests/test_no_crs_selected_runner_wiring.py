@@ -143,7 +143,16 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
             )
             environment.pop("NO_CRS_SELECTED_CASES", None)
 
-            for connector in ("haproxy", "apache", "nginx", "envoy", "traefik", "lighttpd"):
+            unavailable_haproxy = subprocess.run(
+                ["sh", str(stage_runner), "haproxy", "no_crs_baseline"],
+                cwd=ROOT, env=environment, check=False,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            self.assertEqual(unavailable_haproxy.returncode, 77)
+            self.assertEqual(unavailable_haproxy.stdout, "")
+            self.assertIn("BLOCKED: legacy HAProxy stage is unavailable", unavailable_haproxy.stderr)
+
+            for connector in ("apache", "nginx", "envoy", "traefik", "lighttpd"):
                 with self.subTest(connector=connector):
                     result = subprocess.run(
                         ["sh", str(stage_runner), connector, "no_crs_baseline"],
@@ -394,9 +403,11 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
                 self.assertIn(f"{connector}:no_crs_baseline)", stage)
                 self.assertIn(f"run_remaining_connector {native_target}", stage)
                 self.assertIn(f"run_remaining_connector {compatibility_target}", stage)
-        self.assertIn("run_full_lifecycle_haproxy_htx", stage)
-        self.assertIn("runtime-smoke-haproxy-htx", stage)
-        self.assertNotIn("compatibility SPOE/SPOP runner is forbidden", stage)
+        self.assertIn('if [ "$connector" = haproxy ]; then', stage)
+        self.assertIn("BLOCKED: legacy HAProxy stage is unavailable", stage)
+        self.assertIn("connector_native_tests.haproxy_direct_native", stage)
+        self.assertNotIn("run-haproxy-smoke.sh", stage)
+        self.assertNotIn("build-spoa-runtime", stage)
         self.assertIn("capability-selected No-CRS runner cases are missing", stage)
 
         target_runner = (source_path('ci/runtime/lifecycle/run-remaining-connector-target.sh', root=ROOT)).read_text(
@@ -816,7 +827,7 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
                     ).is_file()
                 )
 
-    def test_lighttpd_runner_uses_the_checkout_root_and_haproxy_preserves_status(self) -> None:
+    def test_lighttpd_runner_uses_the_checkout_root_and_haproxy_legacy_stage_is_unavailable(self) -> None:
         lighttpd_harness = (
             source_path('connectors/lighttpd/harness/runtime_lighttpd_smoke.sh', root=ROOT)
         ).read_text(encoding="utf-8")
@@ -832,17 +843,17 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
         self.assertIn("CONNECTOR_ROOT is required explicitly", missing_root.stderr)
         self.assertEqual(missing_root.stdout, "")
 
-        haproxy_harness = (
-            source_path('connectors/haproxy/harness/run_haproxy_smoke.sh', root=ROOT)
-        ).read_text(encoding="utf-8")
-        for scope in ("http-request", "http-response"):
-            status_429 = haproxy_harness.index(
-                f"{scope} deny status 429 if {{ var(txn.modsec.status) -m int 429 }}"
-            )
-            fallback_403 = haproxy_harness.index(
-                f"{scope} deny status 403 if {{ var(txn.modsec.blocked) -m bool }}"
-            )
-            self.assertLess(status_429, fallback_403)
+        haproxy_stage = subprocess.run(
+            ["sh", str(source_path('ci/runtime/lifecycle/run-connector-stage.sh', root=ROOT)), "haproxy", "build"],
+            cwd=ROOT,
+            env={**os.environ, "CONNECTOR_ROOT": str(ROOT), "TEST_ROOT": str(test_root()),
+                 "FIVE_CONNECTOR_PROFILE": "", "NO_CRS_ARTIFACT_PROFILE": "generic",
+                 "NO_CRS_SELECTION_PROFILE": "full_catalog"},
+            check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(haproxy_stage.returncode, 77)
+        self.assertEqual(haproxy_stage.stdout, "")
+        self.assertIn("BLOCKED: legacy HAProxy stage is unavailable", haproxy_stage.stderr)
 
 
 

@@ -8,7 +8,6 @@ endpoint or localhost must never silently replace a missing request Host.
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path
 from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_span, read_runtime_source
 
 import unittest
 
@@ -23,7 +22,6 @@ HAPROXY_MAPPER = (
 HAPROXY_BINDING = (
     source_path('connectors/haproxy/src/haproxy_modsecurity_binding.c', root=ROOT)
 ).read_text(encoding="utf-8")
-HAPROXY_SPOP = read_runtime_source(ROOT)
 COMMON_RUNTIME = read_common_runtime(root=ROOT)
 MAPPER_CONTRACT = (source_path('common/src/request_mapper_contract.c', root=ROOT)).read_text(
     encoding="utf-8"
@@ -102,23 +100,6 @@ class NativeHostFallbackContractTests(unittest.TestCase):
         self.assertIn("headers[0].value = host;", crs)
         self.assertNotIn('"localhost"', crs)
 
-    def test_spop_rejects_missing_host_before_any_request_processing(self) -> None:
-        handler = source_between(
-            HAPROXY_SPOP,
-            "static int handle_notify_frame(",
-            "static int handle_connection(",
-        )
-        self.assertIn(
-            "if (!request.is_response && (!request.has_host ||\n"
-            "            request.host[0] == '\\0'))",
-            handler,
-        )
-        self.assertIn('send_agent_disconnect(fd, 4, "missing request host",', handler)
-        self.assertLess(
-            handler.index("missing request host"),
-            handler.index("process_production_notify"),
-        )
-        self.assertNotIn('return request->has_host ? request->host : "localhost";', HAPROXY_SPOP)
 
     def test_endpoint_metadata_never_silently_becomes_a_loopback_connection(self) -> None:
         validator = source_between(
@@ -135,11 +116,6 @@ class NativeHostFallbackContractTests(unittest.TestCase):
             HAPROXY_BINDING,
             "static int process_request_connection(",
             "static int process_request_headers(",
-        )
-        spop_builder = definition_span(
-            HAPROXY_SPOP,
-            "void build_modsecurity_request_from_notify(",
-            "void finish_or_store_request_transaction(",
         )
 
         self.assertIn(
@@ -164,13 +140,6 @@ class NativeHostFallbackContractTests(unittest.TestCase):
         self.assertIn('"missing client or server endpoint"', binding_connection)
         self.assertNotIn('"127.0.0.1"', binding_connection)
         self.assertNotIn("49152", binding_connection)
-        self.assertIn(
-            "request->has_client_ip ? request->client_ip : NULL", spop_builder
-        )
-        self.assertIn(
-            "request->has_server_ip ? request->server_ip : NULL", spop_builder
-        )
-        self.assertNotIn('"127.0.0.1"', spop_builder)
 
 
 

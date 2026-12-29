@@ -90,7 +90,6 @@ def parse_job(value: str, case_counts: dict[str, int]) -> MatrixJob:
 def listener_offsets(
     job: MatrixJob,
     *,
-    haproxy_spoa_offset: int,
     haproxy_backend_offset: int,
 ) -> tuple[tuple[str, int], ...]:
     offsets: list[tuple[str, int]] = [("frontend", 0)]
@@ -99,7 +98,6 @@ def listener_offsets(
     else:
         offsets.extend(
             (
-                ("spoa", haproxy_spoa_offset),
                 ("backend", haproxy_backend_offset),
             )
         )
@@ -121,7 +119,6 @@ def intervals_for(
     base_port: int,
     *,
     span: int,
-    haproxy_spoa_offset: int,
     haproxy_backend_offset: int,
 ) -> tuple[PortInterval, ...]:
     # Every case advances the primary base by its zero-based case index.  A
@@ -132,7 +129,6 @@ def intervals_for(
     width = job.case_count + (2 * span) - 2
     offsets = listener_offsets(
         job,
-        haproxy_spoa_offset=haproxy_spoa_offset,
         haproxy_backend_offset=haproxy_backend_offset,
     )
     validate_same_case_offsets(offsets, span, job=job)
@@ -158,19 +154,17 @@ def ensure_unique_jobs(jobs: Iterable[MatrixJob]) -> None:
 def ordered_jobs(
     jobs: Iterable[MatrixJob],
     *,
-    haproxy_spoa_offset: int,
     haproxy_backend_offset: int,
 ) -> list[MatrixJob]:
-    # Place the least flexible jobs first. HAProxy has three listener banks,
-    # whereas Apache and NGINX have two.
+    # Keep deterministic allocation across the remaining frontend/backend
+    # listener pairs; no retired service receives a listener bank.
     return sorted(
         jobs,
         key=lambda job: (
             -len(
                 listener_offsets(
                     job,
-                    haproxy_spoa_offset=haproxy_spoa_offset,
-                    haproxy_backend_offset=haproxy_backend_offset,
+                                haproxy_backend_offset=haproxy_backend_offset,
                 )
             ),
             job.identifier,
@@ -183,7 +177,6 @@ def allocate_job_port(
     allocated: list[PortInterval],
     *,
     span: int,
-    haproxy_spoa_offset: int,
     haproxy_backend_offset: int,
 ) -> int:
     for base_port in range(MIN_PORT, MAX_PORT + 1):
@@ -191,8 +184,7 @@ def allocate_job_port(
             job,
             base_port,
             span=span,
-            haproxy_spoa_offset=haproxy_spoa_offset,
-            haproxy_backend_offset=haproxy_backend_offset,
+                haproxy_backend_offset=haproxy_backend_offset,
         )
         if any(interval.start < MIN_PORT or interval.end > MAX_PORT for interval in intervals):
             # Offsets are non-negative, so later candidates cannot fit.
@@ -208,13 +200,11 @@ def plan_ports(
     jobs: tuple[MatrixJob, ...],
     *,
     span: int,
-    haproxy_spoa_offset: int,
     haproxy_backend_offset: int,
 ) -> dict[str, int]:
     ensure_unique_jobs(jobs)
     ordered = ordered_jobs(
         jobs,
-        haproxy_spoa_offset=haproxy_spoa_offset,
         haproxy_backend_offset=haproxy_backend_offset,
     )
     allocated: list[PortInterval] = []
@@ -224,8 +214,7 @@ def plan_ports(
             job,
             allocated,
             span=span,
-            haproxy_spoa_offset=haproxy_spoa_offset,
-            haproxy_backend_offset=haproxy_backend_offset,
+                haproxy_backend_offset=haproxy_backend_offset,
         )
     return result
 
@@ -233,7 +222,6 @@ def plan_ports(
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(description=__doc__)
     result.add_argument("--port-span", required=True)
-    result.add_argument("--haproxy-spoa-offset", required=True)
     result.add_argument("--haproxy-backend-offset", required=True)
     result.add_argument("--case-count", action="append", default=[])
     result.add_argument("--job", action="append", default=[])
@@ -244,10 +232,6 @@ def main() -> int:
     args = parser().parse_args()
     try:
         span = positive_decimal(args.port_span, label="port span")
-        haproxy_spoa_offset = nonnegative_decimal(
-            args.haproxy_spoa_offset,
-            label="HAProxy SPOA offset",
-        )
         haproxy_backend_offset = nonnegative_decimal(
             args.haproxy_backend_offset,
             label="HAProxy backend offset",
@@ -259,8 +243,7 @@ def main() -> int:
         planned = plan_ports(
             jobs,
             span=span,
-            haproxy_spoa_offset=haproxy_spoa_offset,
-            haproxy_backend_offset=haproxy_backend_offset,
+                haproxy_backend_offset=haproxy_backend_offset,
         )
     except PortPlanError as exc:
         print(f"ERROR: full-matrix port plan: {exc}", file=sys.stderr)

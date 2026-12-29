@@ -216,8 +216,8 @@ run_check envoy self-test "make -C connectors/envoy self-test" make self-test "$
 
 run_check haproxy clean "make -C connectors/haproxy clean" make clean "$clean_notes"
 run_check haproxy build-metadata "make -C connectors/haproxy build-metadata" make build-metadata "$starter_notes"
-run_check haproxy build-spoa-starter "make -C connectors/haproxy build-spoa-starter" make build-spoa-starter "$starter_notes"
-run_check haproxy self-test-spoa "make -C connectors/haproxy self-test-spoa" make self-test-spoa "$starter_notes"
+run_check haproxy build-starter "make -C connectors/haproxy build-starter" make build-starter "$starter_notes"
+run_check haproxy self-test "make -C connectors/haproxy self-test" make self-test "$starter_notes"
 
 run_check lighttpd build-script "sh connectors/lighttpd/build/build_starter.sh" file connectors/lighttpd/build/build_starter.sh "$starter_notes"
 run_check lighttpd build-starter "make -C connectors/lighttpd build-starter" make build-starter "$starter_notes"

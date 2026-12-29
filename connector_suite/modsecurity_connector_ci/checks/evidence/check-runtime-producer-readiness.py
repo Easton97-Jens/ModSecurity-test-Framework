@@ -635,7 +635,6 @@ def runtime_component_paths(effective_env: dict[str, str]) -> dict[str, Path | N
         else None,
         "apxs": executable_or_path(effective_env.get("APXS_BIN") or effective_env.get("APXS", "")),
         "haproxy": executable_or_path(effective_env.get("HAPROXY_BIN", "")),
-        "spoa": executable_or_path(effective_env.get("SPOA_RUNTIME_BIN", "")),
         "haproxy_binding": Path(effective_env["MODSECURITY_BINDING_DIR"]) / "paths.env"
         if effective_env.get("MODSECURITY_BINDING_DIR")
         else None,
@@ -677,7 +676,13 @@ def readiness_component_items(
         component("Apache/APXS", file_status(component_paths["apxs"], executable_required=True), component_paths["apxs"], RUNTIME_COMPONENT_PREPARATION_FIX),
         component("Apache ModSecurity module", file_status(component_paths["apache_module"]), component_paths["apache_module"], RUNTIME_COMPONENT_PREPARATION_FIX),
         component("HAProxy binary", file_status(component_paths["haproxy"], executable_required=True), component_paths["haproxy"], RUNTIME_COMPONENT_PREPARATION_FIX),
-        component("HAProxy SPOA runtime", file_status(component_paths["spoa"], executable_required=True), component_paths["spoa"], RUNTIME_COMPONENT_PREPARATION_FIX),
+        component(
+            "HAProxy Rust native-HTX runtime",
+            "missing",
+            None,
+            "use connector_native_tests.haproxy_direct_native with a reviewed native HTX build",
+            details="the legacy aggregate cannot qualify the separate Rust native-HTX artifact contract",
+        ),
         component("HAProxy binding metadata", file_status(component_paths["haproxy_binding"]), component_paths["haproxy_binding"], RUNTIME_COMPONENT_PREPARATION_FIX),
     ]
     optional_items = [
