@@ -535,10 +535,19 @@ env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=envoy-rust-native \
   --envoy-version "$ENVOY_VERSION" --modsecurity-version "$MODSECURITY_VERSION"
 ```
 
-For direct ext_proc only, explicitly add `--engine-workers 2` (or `auto`,
-`1` through `8`) to qualify the process pool. The native and original-catalogue
+For entry `engvoyext_proc` with `--authz-transport grpc`, direct `ext_proc` and
+composite `ext_authz` accept explicit `--engine-workers 2` (or `auto`, `1` through
+`8`). The native and original-catalogue
 runners share the [worker evidence contract](../docs/connector-test-suite.md#native-envoy-process-workers).
-Omission retains the original owner. Composite/HTTP worker selection is refused.
+Omission (`None` in the selector) retains the original owner. HTTP authorization
+and the separate `envoy-ext-authz` entry reject explicit worker selection before
+the build. Selecting a pool is not a host result. The fixture keeps eight active
+streams and 4 MiB messages; product funding checks remain unchanged.
+
+At this caller checkpoint, actual composite N2 proxy-host runs on both compilers
+are **NOT_RUN**. Resolved `auto` above one, runtime coverage of all accepted counts
+and HTTP pools remain unqualified; HTTP pool selection is still refused. Full
+profile and worker/multicore/load acceptance remain open.
 
 Select `CONNECTOR_TEST_PROFILE=envoy-rust-ext-authz-native` and add
 `--adapter ext_authz` for the composite gRPC authorization/response path.

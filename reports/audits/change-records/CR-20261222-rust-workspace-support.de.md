@@ -3612,3 +3612,71 @@ Ausführungsprüfungen bleiben ebenso erhalten wie 320 Parent-/128 Framework-Bin
 und die Standardauswahl mit75 Selektoren/98 Fällen. Produktionspins, Updater-Helfer
 und MRTS sind unverändert. Die vollständige Rust-Aufnahme am finalen Checkpoint
 folgt; eine Proxy-Host- oder vollständige Profilabnahme wird damit nicht behauptet.
+
+
+### Composite-gRPC-Workerzulassung im Caller, 2026-12-29
+
+Die bestehenden nativen und ursprünglichen Envoy-Katalog-Caller lassen jetzt
+explizite Pools für direktes `ext_proc` oder Composite `ext_authz` mit Einstieg
+`engvoyext_proc` und `--authz-transport grpc` zu. `--engine-workers 2`, `auto`
+und die bestehende Syntax `1` bis `8` werden akzeptiert. Ohne Option (`None`)
+bleibt der Legacy-Besitzer erhalten. HTTP-Autorisierung, der separate Einstieg
+`envoy-ext-authz`, unbekannte Adapter und ungültige Zahlenformen bleiben
+abgewiesen. Die bestehenden Fixturedefaults mit acht aktiven Streams und
+4-MiB-Nachrichten sowie die Fundingprüfungen des Produkts bleiben unverändert.
+
+Im Callercode ändern sich nur Worker-Selektor/Modulbeschreibung und native
+CLI-Hilfe. Cargo-Build, SDK, Compiler-/Quellbindungen, Readiness, native
+Besitzer, ursprüngliche FNV-/Transaktionsjournale sowie normale/erzwungene
+Cleanup-Pfade bleiben unverändert. Es wird keine Prebuilt-Auswahl-API
+eingeführt; spätere echte Hostbuilds behalten den bisherigen Cargo-Pfad.
+Bestehende Readerabschnitte beschreiben jetzt beide zugelassenen Adapter und
+das gesonderte Profil für Composite-Ausführung.
+
+#### Tatsächliche fokussierte Validierung und Metadaten
+
+Eine neue positive Selektormethode läuft zuerst gegen unveränderten
+Direct-only-Code und erzeugt bei Composite-Anzahl2 einen tatsächlichen RED-
+Fehler. Die exakt gleiche positive Methode besteht danach im vollständigen
+Worker-Unitmodul: 23 PASS, 20 erhaltene Fälle plus drei gezielte Ergänzungen.
+Die eine überholte negative ext_authz-Eingabe wird durch einen unbekannten
+Adapter ersetzt; die anderen 19 ursprünglichen Testmethoden und jede übrige
+alte Assertion behalten ihre Bytes. Die Ergänzungen prüfen Composite-
+Zahlenzulassung, ungültige Zahlen-/Einstiegs-/HTTP-Kombinationen und synthetische
+Compositejournale mit den bisherigen Besitzer-/Integritätsprüfungen.
+Ruff und Syntaxprüfungen der drei Quelldateien bestehen. Diese Units sind
+keine neuen nativen Ausführungen; kein Coverage-Prozentwert wird gemessen.
+
+Der unveränderte offizielle Rust-Inventarautor erneuert exakt zwei Framework-
+Bindungsdigests für nativen Caller und Workerhelfer. Die Registry bleibt bei
+320 Parentpfaden plus128 Frameworkbindungen; alle14 Zeilen behalten448 Indizes
+und die Partition aus13 Core-/einer Offline-Zeile. Die Bytes des Default-
+Inventars bleiben bei75 Selektoren/98 Fällen unverändert; keiner der drei
+geänderten Quellpfade ist eine Defaultbindung. Der unveränderte offizielle
+Archivgenerator verzeichnet10262 verfügbare Definitionen/769 Quellen: exakt
+drei neue Unitdefinitionen und ihren Testquellenfingerprint, ohne alte
+Definitionen zu löschen oder Ausführung zu verzeichnen.
+
+| Privater Nachweis | SHA256 |
+| --- | --- |
+| Caller-TDD Source-ready | `d180012e744341b1dcfe602b0c275b8bb6139481537e609695b9e2ce65685f1b` |
+| Drei-Dateien-Quellsnapshot | `e8fe6579c568f5cf536c1d254e364d4194214c6a9b41f2ddbe17f1f4be4c2b2b` |
+| Tatsächliches RED-Log | `6464d58d3a7edc11b7ed5fa357d03468e5aaef73200ce0b86779202661d5d885` |
+| Tatsächliches 23-PASS-Log | `4e6f0278cc7975cb30082dfc6935f7a65530eced0ac57c6ce8bb79767b2ec15b` |
+
+#### Hostumfang weiterhin ausstehend
+
+Die Optionszulassung ist kein Proxyhostergebnis. Echte Composite-N2-Hostläufe
+mit beiden Compilern sind für diesen Callerstand **NOT_RUN**. Aufgelöstes
+`auto` über eins, Runtimeabdeckung aller akzeptierten Anzahlen und HTTP-Pools
+bleiben unqualifiziert; HTTP-Poolauswahl wird weiter abgewiesen. Vollprofil-,
+Last- und Worker-/Mehrkernabnahme bleiben offen. Historische Envoy-1.40.2-
+Hostbelege und Source-v3-SDK-/Compilerbelege behalten ihre jeweiligen
+Quell-/Artefaktidentitäten.
+
+Ein Katalogszenario startet für eine ursprüngliche YAML einen frischen Pool;
+dieser einzelne Fall kann allein keine nativen Transaktionen beider Kinder
+belegen. Ein späteres Hostszenario mit mehreren Requests muss beide echten
+Besitzer nachweisen und jede Autorisierungs-/Beobachtertransaktion in ihrem
+ursprünglichen Journal halten. YAML, Regeln, Body-/Audit-Assertionen,
+Timeouts, Pins, Gitlinks und MRTS-Zustand werden nicht verändert.

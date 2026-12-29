@@ -261,14 +261,23 @@ Der erste echte Framework-Lauf bestand 585 Tests und prüfte alle neun Doctest-P
 
 Die expliziten nativen Envoy-Runner `connector_native_tests.envoy_native` und
 `connector_native_tests.envoy_catalog` akzeptieren `--engine-workers 2` (oder
-`auto`, `1` bis `8`) für direktes `ext_proc`, Diensteinstieg `engvoyext_proc`,
-gRPC. Ohne die Option bleibt der bisherige einzelne native Besitzer erhalten.
-Composite `ext_authz`, dessen separater Diensteinstieg und HTTP-Autorisierung
-weisen die Worker-Auswahl vor dem Build ab. Die Testumgebung behält ihre
-Gesamtgrenze von acht aktiven Streams; die separate Worker-Grenze des Produkts
-ändert sich dadurch nicht. Die bisherigen expliziten Argumente für Quellen,
-Envoy-Artefakt, SDK und externe Ausgaben sowie
-`CONNECTOR_TEST_PROFILE=envoy-rust-native` und `ON_DEMAND_TESTS=1` bleiben nötig.
+`auto`, `1` bis `8`) für direktes `ext_proc` oder Composite `ext_authz`,
+Diensteinstieg `engvoyext_proc`, mit `--authz-transport grpc`. Ohne die Option
+(`None` im Selektor) bleibt der bisherige einzelne native Besitzer erhalten.
+Der separate Einstieg `envoy-ext-authz` und HTTP-Autorisierung weisen die
+ausdrückliche Worker-Auswahl vor dem Build ab. Die Testumgebung behält ihre
+Gesamtgrenze von acht aktiven Streams und 4-MiB-Nachrichten; Worker-Grenzen
+und Funding gehören weiterhin dem Produkt. Die bisherigen expliziten Argumente
+für Quellen, Envoy-Artefakt, SDK und externe Ausgaben, `ON_DEMAND_TESTS=1` und das
+gewählte Profil bleiben nötig: `CONNECTOR_TEST_PROFILE=envoy-rust-native` für
+direktes `ext_proc` oder `CONNECTOR_TEST_PROFILE=envoy-rust-ext-authz-native` für
+Composite `ext_authz`.
+
+Optionszulassung und gezielte Unitprüfungen sind keine Proxyhostabnahme.
+Echte Composite-N2-Hostläufe mit beiden Compilern sind an diesem Callerstand
+**NOT_RUN**. Aufgelöstes `auto` über eins, Runtimeabdeckung aller akzeptierten
+Anzahlen und HTTP-Pools bleiben unqualifiziert; HTTP-Pools werden weiter
+abgewiesen. Vollprofil-, Worker-/Mehrkern- und Lastabnahme bleiben offen.
 
 Ein frischer Preflight des Ausführungskontexts umfasst die private
 Unix-Socket-Wurzel. Jeder konfigurierte Slot erfasst die Kernel-Peer-PID/UID/GID,

@@ -3321,3 +3321,65 @@ Fetch, revision, cleanliness, source-mode and execution checks are preserved,
 as are the 320 Parent/128 Framework bindings and default 75 selectors/98 cases.
 Production pins, the updater helper and MRTS are unchanged. Full Rust admission
 at the final checkpoint follows; no proxy-host or full-profile acceptance is claimed.
+
+
+### Composite gRPC worker-caller admission, 2026-12-29
+
+The existing native and original-catalogue Envoy callers now admit an explicit
+pool for direct `ext_proc` or composite `ext_authz` with entry `engvoyext_proc`
+and `--authz-transport grpc`. `--engine-workers 2`, `auto` and the existing
+`1` through `8` syntax are accepted. Omission (`None`) keeps the legacy owner.
+HTTP authorization, the separate `envoy-ext-authz` entry, unknown adapters and
+invalid count forms remain refused. The existing eight-active-stream/4-MiB-
+message fixture defaults and product funding checks are unchanged.
+
+Only the worker selector/module description and native CLI help change in
+caller code. Cargo build, SDK, compiler/source bindings, readiness, native
+owners, original FNV/transaction journals and normal/forced cleanup paths stay
+unchanged. No prebuilt selection API is introduced; genuine future host builds
+retain the existing Cargo path. Existing reader sections now describe both
+admitted adapters and the separate profile required for composite execution.
+
+#### Actual focused validation and metadata
+
+A new positive selector method first runs against the unchanged direct-only
+code and produces one actual RED error on composite count2. The exact same
+positive method then passes in the complete Worker unit module: 23 PASS,
+20 retained cases plus three focused additions. The one obsolete ext_authz
+negative input is changed to an unknown adapter; the other 19 original test
+methods and every remaining old assertion retain their bytes. The additions
+cover composite count admission, invalid count/entry/HTTP combinations and
+synthetic composite journals using the existing owner/integrity checks.
+Ruff and syntax checks for the three source files pass. These units are not
+new native executions, and no coverage percentage is measured.
+
+The unchanged official Rust inventory author refreshes exactly two Framework
+binding digests for the native caller and worker helper. The registry remains
+320 Parent paths plus128 Framework bindings; all14 rows retain448 indices and
+the13-core/one-offline split. Default inventory bytes remain unchanged with
+75 selectors/98 cases; none of the three changed source paths is a Default
+binding. The unchanged official archive generator records10262 available
+definitions/769 sources: exactly three new unit definitions and their test
+source fingerprint, without deleting old definitions or recording execution.
+
+| Private proof | SHA256 |
+| --- | --- |
+| Caller-TDD Source-ready | `d180012e744341b1dcfe602b0c275b8bb6139481537e609695b9e2ce65685f1b` |
+| Three-file source snapshot | `e8fe6579c568f5cf536c1d254e364d4194214c6a9b41f2ddbe17f1f4be4c2b2b` |
+| Actual RED log | `6464d58d3a7edc11b7ed5fa357d03468e5aaef73200ce0b86779202661d5d885` |
+| Actual 23-PASS log | `4e6f0278cc7975cb30082dfc6935f7a65530eced0ac57c6ce8bb79767b2ec15b` |
+
+#### Host scope still pending
+
+Admitting an option is not a proxy-host result. Actual composite N2 host runs
+on both compilers are **NOT_RUN** for this caller checkpoint. Resolved `auto`
+above one, runtime coverage of all accepted counts and HTTP pools remain
+unqualified; HTTP pool selection is still refused. Full profile, load and
+worker/multicore acceptance stay open. Historical Envoy1.40.2 host evidence and
+source-v3 SDK/compiler evidence retain their own source/artifact identities.
+
+A catalogue scenario starts a fresh pool for one original YAML; that isolated
+case alone cannot prove both children execute native transactions. A later
+multi-request host scenario must establish both real owners while keeping
+each authorization/observer transaction in its original journal. No YAML,
+rule, body/audit assertion, timeout, pin, gitlink or MRTS state is changed.

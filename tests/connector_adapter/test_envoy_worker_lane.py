@@ -18,6 +18,12 @@ from modsecurity_test_framework.event_integrity import event_integrity_hash
 
 
 class WorkerSelectionTests(unittest.TestCase):
+    def test_composite_grpc_pool_counts_are_explicitly_selected(self):
+        composite = dict(adapter="ext_authz", entry="engvoyext_proc", transport="grpc")
+        self.assertIsNone(workers.selection(None, **composite))
+        for value in ("2", "1", "8", "auto"):
+            self.assertEqual(workers.selection(value, **composite), value)
+
     def test_explicit_workers_preserve_legacy_default_and_close_other_profiles(self):
         direct = dict(adapter="ext_proc", entry="engvoyext_proc", transport="grpc")
         self.assertIsNone(workers.selection(None, **direct))
@@ -26,9 +32,22 @@ class WorkerSelectionTests(unittest.TestCase):
         for value in ("", "0", "9", "01", " 2", "+2", "2\n", "２", "1" * 5000, 2, True):
             with self.subTest(value=str(value)[:20]), self.assertRaises(native.NativeLaneError):
                 workers.selection(value, **direct)
-        for arguments in (dict(direct, adapter="ext_authz"),
+        for arguments in (dict(direct, adapter="unknown"),
                           dict(direct, entry="ext_authz_composite"),
                           dict(direct, transport="http")):
+            with self.subTest(arguments=arguments), self.assertRaises(native.NativeLaneError):
+                workers.selection("2", **arguments)
+
+    def test_composite_workers_reject_other_entries_transports_and_invalid_counts(self):
+        composite = dict(adapter="ext_authz", entry="engvoyext_proc", transport="grpc")
+        for value in ("", "0", "9", "01", " 2", "+2", "2\n", "２", "1" * 5000, 2, True):
+            with self.subTest(value=str(value)[:20]), self.assertRaises(native.NativeLaneError):
+                workers.selection(value, **composite)
+        for arguments in (dict(composite, entry="envoy-ext-authz"),
+                          dict(composite, entry="ext_authz_composite"),
+                          dict(composite, transport="http"),
+                          dict(composite, transport="unknown"),
+                          dict(composite, adapter="unknown")):
             with self.subTest(arguments=arguments), self.assertRaises(native.NativeLaneError):
                 workers.selection("2", **arguments)
 
@@ -105,6 +124,23 @@ class WorkerJournalTests(unittest.TestCase):
         self.assertFalse(self.base.exists())
         self.assertEqual(before, [self.path(index).read_bytes() for index in range(2)])
         self.assertEqual(len(workers.read_rows(self.scenario)), 10)
+
+    def test_composite_journals_use_the_same_owner_and_integrity_checks(self):
+        for slot in range(2):
+            rows = self.rows(slot + 1)
+            for row in rows:
+                row["integration_mode"] = "ext_authz"
+            self.write(self.path(slot), self.rehash(rows))
+        before = [self.path(slot).read_bytes() for slot in range(2)]
+        result = workers.verify_events(self.scenario, "worker-fixture", adapter="ext_authz",
+                                       verifier=native.verify_events)
+        self.assertEqual(result["transactions"], 2)
+        self.assertEqual(result["events"], 10)
+        self.assertEqual(result["cleanup_reasons"], {"normal": 2})
+        self.assertEqual(result["transaction_workers"], {"envoy-123-1": 1001, "envoy-123-2": 1002})
+        self.assertEqual(before, [self.path(slot).read_bytes() for slot in range(2)])
+        with self.assertRaisesRegex(native.NativeLaneError, "source/case/owner"):
+            self.verify()
 
     def test_idle_slot_does_not_invent_a_transaction_or_native_execution(self):
         self.write(self.path(1), [])

@@ -247,13 +247,22 @@ The first real Framework run passed 585 tests and checked all nine doctest packa
 
 The explicit native Envoy runners `connector_native_tests.envoy_native` and
 `connector_native_tests.envoy_catalog` accept `--engine-workers 2` (or `auto`,
-`1` through `8`) for direct `ext_proc`, service entry `engvoyext_proc`, gRPC.
-Omitting the option keeps the existing single native owner. Composite
-`ext_authz`, its separate service entry and HTTP authorization reject worker
-selection before the build. The fixture retains its aggregate limit of eight
-active streams; this does not change the product's separate worker limit.
+`1` through `8`) for direct `ext_proc` or composite `ext_authz`, service entry
+`engvoyext_proc`, with `--authz-transport grpc`. Omitting the option (`None` in
+the selector) keeps the existing single native owner. The separate
+`envoy-ext-authz` entry and HTTP authorization reject explicit worker selection
+before the build. The fixture retains its aggregate limit of eight active
+streams and 4 MiB messages; worker limits and funding remain product-owned.
 The existing explicit source, Envoy artifact, SDK and external-output arguments,
-`CONNECTOR_TEST_PROFILE=envoy-rust-native` and `ON_DEMAND_TESTS=1` remain required.
+`ON_DEMAND_TESTS=1` and the selected profile remain required:
+`CONNECTOR_TEST_PROFILE=envoy-rust-native` for direct `ext_proc`, or
+`CONNECTOR_TEST_PROFILE=envoy-rust-ext-authz-native` for composite `ext_authz`.
+
+Option admission and the focused unit checks are not proxy-host acceptance.
+Actual composite N2 host runs on both compilers are **NOT_RUN** at this caller
+checkpoint. Resolved `auto` above one, runtime coverage of all accepted counts
+and HTTP pools remain unqualified; HTTP pools are still refused. Full profile,
+worker/multicore and load acceptance remain open.
 
 A fresh execution-context preflight includes the private Unix socket root.
 Each configured slot records the kernel peer PID/UID/GID, direct parent,
