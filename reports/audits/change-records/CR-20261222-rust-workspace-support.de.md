@@ -2712,3 +2712,125 @@ Canonical-Ausführung durch.
   Migration bleibt bei0/10. Daraus folgen keine Produktions-, Heap- oder
   Coverage-Qualifikation; Coverage bleibt wegen des fehlenden eigenen Werkzeugs
   `NOT_RUN`.
+
+
+### Bestätigte originale P1-HTTP/1-Fälle: vier NGINX-/Compiler-Kohorten (2026-12-29)
+
+Alle vier begrenzten H1-Kohorten bestehen unabhängig: NGINX 1.31.11 und 1.30.9,
+jeweils mit physischem Rust 1.100.1 und 1.90.0. Zwei unveränderte originale
+YAML-Definitionen ergeben acht originale Fallausführungen:8 HTTP-Anfragen,
+8 native Transaktionen,24 Common-Ereignisse und8 normale P5-Bereinigungen. Jeder
+Lauf speichert ausdrücklich `backend_requests=0`, `origin_observations=[]` und
+`origin_errors=[]`. Über alle vier Läufe nutzt Readiness 4 TCP-Verbindungen und
+0 HTTP-Anfragen/0 native Transaktionen. Damit ist die hier beschriebene begrenzte
+originale P1-H1-Matrix abgeschlossen.
+
+Das tatsächliche H1-Runtime-Produzentenpaar lautet Parent
+`8d948212dbf70b5ef9314fb3c86cbba02948747f` / Framework
+`32bca75a6332eced7afbf480b2e6c8e04f557b93`, mit Rust-Quellfingerprint
+`13d404008b8c63cacbb929d60170abf32d2518a7d64dd8ec68bd0983a3074098` und
+Caller-Fingerprint
+`47349ebeec6ec2b484448dadbca06e959acc008a5f6f31166394598d1a20e4c4`. Die vier
+originalen H3-Builds bleiben bei Parent
+`be9a4b144c297ddb9baaf6a9e0305df4d6934b61` / Framework
+`693762adbee28d6df357afccbd3c3d0a6917fcad`; deren Framework-Fingerprint lautet
+`fdfa3cabc43f392ff7fa183c9b0fd04a2109a8c761787f4e42d5b780dc4d8160`. Die
+unveränderten originalen Buildbelege und unveränderlichen ELFs werden getrennt
+von der aktuellen H1-Caller-Quellbindung zugelassen. Sie behalten das Profil
+`nginx-rust-native-h3`; die H1-Hostqualifikation folgt aus den tatsächlichen
+neuen Läufen. Originalreceipts erhalten Cargo `fresh=false`; diese H1-Läufe
+führen weder einen Modulneubau noch Cargo aus.
+
+Tatsächliche physische Identitäten und H1-Summaries aus dem Vierzeilenaggregat:
+
+| NGINX / physisches Rust | Compiler-SHA256 | Host-SHA256 | Modul-SHA256 | H1-Summary-SHA256 | Originaler H3-Buildreview-SHA256 | Originaler Buildreceipt-SHA256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `1.31.11 / 1.100.1` | `4b5fa0c9e8728ad557ac46724cfeee63b8e5849dd3c3e93f9f21ff32967730df` | `24873f5a82f630fa8bd29319aca2fc6926846e84b306a9bfab74d7827097c044` | `f294fd5ee00f347ce4dd99bedcefedd4bba404620ec02aa7a469b7e8749bf997` | `5fef9ee1d72c2004ad584781b79996eff91be8922a5652524bf19376646d5843` | `d785665a791caff7efa9c14f3083302e875c1655f63b7c6a335d2e5a24cdc282` | `dbc34d0624901a1d2f7a307a9649fd97c885b8cf0ef3641fc9bb83eaf6fc2f91` |
+| `1.31.11 / 1.90.0` | `e6abf55ab1859e7c990be77fd593f51661ea99fb2fde626ae9f4108aaa34e7fa` | `24873f5a82f630fa8bd29319aca2fc6926846e84b306a9bfab74d7827097c044` | `76ea2917b1b7a3c5ad132c8cff4509ec25112578145509be0eb1db054090fca1` | `58a404be085c72d76b788e2e9ae6ff726f5d33eaa8592b599cfc3db6a282fa4a` | `9848c9bea93ed773618460fb97ec8d7b5f74eadf1490169285b654637bf7c2c0` | `8cc0634e534575b1b7f2ad029b67dab154d8d292ac10fab7bf2a23e8599a624d` |
+| `1.30.9 / 1.100.1` | `4b5fa0c9e8728ad557ac46724cfeee63b8e5849dd3c3e93f9f21ff32967730df` | `cd5e3032d61514f193a19ce873f0ca5443817757e1ac07013f5572ae040fe57c` | `55a2eda2249758f6c884deca4dbc4eb34944d085aaf4003f317d083e24e18783` | `fe6c5098c658534bc848b76274a7a357e245780f354d2b04362d39bdc63b2d79` | `d9bea36e2d2cd6d085232b06996e26f06645812f93e3ae62f67d1252ada8cc7e` | `dc88f68a8b7211e05fb3a8a0bf2a5c0a3616a90e99632a2034bb9093e382ed1c` |
+| `1.30.9 / 1.90.0` | `e6abf55ab1859e7c990be77fd593f51661ea99fb2fde626ae9f4108aaa34e7fa` | `cd5e3032d61514f193a19ce873f0ca5443817757e1ac07013f5572ae040fe57c` | `5b14c35b81cf168e161677446b6dfef994aa0bf490a6d5702f68980783b581f7` | `74453262ab681e35e73e2edb988e15ef4994205d8a92c079e122ebd3baef2558` | `62d13ff841cd80e0049ae67aad8cd7b6507b092d1a2136a78aa61ad1489a5132` | `53ddbc0dba119e8fb57d31e5e1f0ea8fd26fb6b902e98b816727a5aefb0d0588` |
+
+Alle vier Tupel nutzen libModSecurity3.0.19, SHA256
+`57ac2eae5b21603213cd853d141287410847b4e114e6fda3004bbba8671da298`. Der erste
+d785-Buildreview enthält `root_review.build_receipt` und dessen authentischen
+Receipthash. Die anderen drei Originalreviews enthalten ausschließlich
+`root_review.build_receipt_sha256`. Ihre Zulassung verlangt den expliziten Pfad
+`--original-build-receipt` und prüft ihn gegen diesen Originalhash; ein
+eingebetteter Pfad muss mit dem expliziten Pfad übereinstimmen. Historische
+Reviews und Receipts werden weder umgeschrieben noch umetikettiert oder um
+erfundene fehlende Eigenschaften ergänzt.
+
+Sowohl `deny_header_marker_403` als auch `deny_with_alternative_status` behalten
+originale Methode, URI, Header, Regeln, Präambel, Erwartungen und Normalisierer.
+Es wird kein Korrelations-Anfrageheader ergänzt. Die Audit-Regel-IDs bleiben
+1100001/2, die tatsächlichen Status 403/429. Beide originalen Body-/Auditprüfungen
+und der unveränderte Common-FNV-/Originalereignisprüfer bestehen in jedem
+Tupel, einschließlich `requested_action=deny`, `actual_action=deny`, echter
+PID-/Native-Owner-Zuordnung und einer normalen P5 je Originaltransaktion.
+Vollständige Clientbodys werden erhalten und getrennt nach Hostversion
+aufgeführt; beide Compiler stimmen innerhalb jeder Version überein:
+
+| NGINX | 403-Bodybytes | Vollständiger 403-Body-SHA256 | 429-Bodybytes | Vollständiger 429-Body-SHA256 |
+| --- | --- | --- | --- | --- |
+| `1.31.11` | `154` | `a2ca9c630b7725f33a632bf563da396cddbb1f8648721b238113eba2e4504769` | `170` | `b9c46004d604647f8b496fe6cd93c83e3e1d55fae9d62e7b601f98a2c8e558d2` |
+| `1.30.9` | `153` | `206c2f0b4ecdda6c36ff9efabe0f84440f887763a7d8d52ad9554551a28a890a` | `169` | `5c82cd249b6095493c8dbdf5b8dcbf79c09f392f76ea086f62ca691129bf11e6` |
+
+Jedes Tupel besteht 14 unveränderte Vorprüfungen im tatsächlichen Laufkontext.
+Vier tatsächliche Root-Master und acht beobachtete, ausführende Worker mit
+UID/GID65534 sind an die Läufe gebunden. Load-Maps wurden ausschließlich auf
+Masterseite erhalten, zweimal je Tupel, passend zu ausgewähltem Modul und SDK;
+separate Worker-Speichermaps wurden nicht erhoben. Alle vier Master enden
+normal mit Code0 ohne erzwungenen Abbau. Die 12 nativen PIDs, eigenen
+CLI-Prozessgruppen, Origin-Threads und Worker-Projektionen sind beendet bzw.
+entfernt; alle 8 beobachteten Listenerports haben zum unabhängigen
+Review-Stichtag keinen LISTEN-Eintrag.
+
+SHA256 des unabhängigen Reviews des ersten Laufs:
+`6e15bebf733b7b62ee0abb3e186265dc7d66ffeca00cddb239ecaf9badc70175`.
+SHA256 des unabhängigen Reviews der verbleibenden drei Läufe:
+`b55ae7bd61776cd3b65425a9d577e872500c2bd98edb659204f910de7477cd40`.
+Das tatsächliche `aggregate-four.json` hat SHA256
+`cb30d601d722069590f601aa6b3e7ce4a855d5417b3d97fbe74277bcbbef80ff`.
+Das erste Paket erhält 40 Rohdateien; das getrennte Drei-Lauf-Paket erhält 94.
+
+Der Quellcheckpoint erhält 52 bestandene gezielte Quellmethoden und echte
+RED/GREEN-Belege. Der unabhängige Quellreview mit SHA256
+`d589716bccc79fd2c0350bbd058b98926752501f504691a478163dec7c42b1c7` bestätigt
+die Zweifeldkorrektur der Caller-Erwartung und erhaltene Prüfungen; Rust-,
+Core- und SDK-Verhalten bleiben unverändert. Der tatsächliche Canonical für die
+aktuellen Köpfe bestand, Log-SHA256
+`e4634ceb4c0fcd5d2e98ccebece206a4e1ed94661c5086fb4ed4b6e9118b4a94`.
+Die normale Fast-Forward-Quellpublikation beider exakter 8d/32b-Checkpoints ist
+mit SHA256
+`bb460a2074f9f660544b9052b5db1d29e8167d00d05b70ee852457c95ad6def7` erhalten.
+Dies sind erhaltene Quell-/Canonical-/Publikationsergebnisse, keine für diesen
+reinen Reader-Nachtrag wiederholten Tests.
+
+Frühere Ergebnisse behalten ihren ursprünglichen Status: Die Vorprüfung
+`BLOCKED77` mit37Dateien startete0Master/0originaleHTTP/0 nativeTX; die
+angeforderte-Aktion-Lane mit 43 Dateien und `FAIL` erhält ihre partiellen
+HTTP-/Body-/Audit-/FNV-/Normal-P5-Belege, enthält aber keinen Origin-Zähler und
+wird weder zu einem `Origin0` noch einem Lane-`PASS`. Der frühere
+Canonical-Clone-Fixturefehler unter 0077 bleibt `FAIL`, neben dem anschließenden
+echten 0022-PASS. Historische 13/12/12-Quellsnapshots, 128 H3-Rohdateien,28 H3-
+Fehlerdateien,6034 versiegelte Targetdateien und 519/504 Stock-Quellmitglieder
+bleiben mit ihren ursprünglichen Produzentengrenzen erhalten. Alle bisherigen
+Readerbytes und offenen Anforderungen bleiben als Historie erhalten; dieser
+Abschnitt aktualisiert den aktuellen Stand ausschließlich für die beiden
+originalen H1-P1-Fälle.
+
+- [x] Vier Versions-/Compiler-Tupel unabhängig PASS für die beiden unveränderten
+  originalen H1-P1-Definitionen und acht Ausführungen.
+- [x] Originalprüfungen, Quell-/Artefakt-/Receiptidentitäten, native Ownership,
+  FNV-Ketten, normale P5, Origin0, Readiness0HTTP und Bereinigung sind erhalten.
+- [x] 52 Quellmethoden, tatsächlicher Canonical, unabhängiger Quellreview und normale
+  Quellpublikation sind erhalten.
+- [ ] Vollständige H1-/Profilabnahme, P2, vollständige effektive Konfigurations-/
+  Abhängigkeitsclosure, Last/Reload und Heapanalyse bleiben offen. Dieser
+  Meilenstein führt keine H2-/H3-Wiederholung aus. Die vollständige Profilabnahme bleibt bei 0/10; Coverage bleibt
+  wegen des fehlenden eigenen Werkzeugs `NOT_RUN`. Dieser Meilenstein
+  qualifiziert Combined Main nicht. Spätere Reader-/Integrationsköpfe brauchen
+  ihre eigene zulässige Quellbindung und belegen keinen neuen Hostlauf. Dieser
+  Dokumentationsschritt ändert ausschließlich acht Reader, führt keine
+  Native-/Cargo-/Quelltests aus und lässt Prüfungen, Standardinventar/-archiv
+  und Versionspins unverändert.
