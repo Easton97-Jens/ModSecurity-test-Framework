@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "1f6a60f84af143f551190b509c0e4209fba07bba8ebc209ba0a443a309b68db1",
+  "inventory_sha256": "d23b336ed9c32f27865b15031a36fea1d566c711698328e75c42a81c17ee0502",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -498,7 +498,7 @@
       "source_sha256": "dee760f59fc260d6e5b2f357c0891ed7e7a47229c6e460724dade56a85d853ce"
     }
   ],
-  "on_demand_definition_count": 6536,
+  "on_demand_definition_count": 6545,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -4198,7 +4198,7 @@
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_chain_error_dispatch_result_cannot_be_discarded"
       ],
       "source": "tests/test_nginx_common_adoption.py",
-      "source_sha256": "40b8981a1b5ceb95087eb3261cf44490204e46e0dde5af47c11acb95b406bcaa"
+      "source_sha256": "262d23942b1733d69c0bf092def0bd9af76808f666b5824ae55c86e1e05f4d8d"
     },
     {
       "contains_selected_definitions": [],
@@ -4944,6 +4944,9 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_nginx_native_intervention_chain.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_nginx_native_intervention_chain.NativeInterventionChainTests.test_late_valid_rule_reaches_safe_policy_through_real_collector",
+        "modsecurity_connector_tests.test_nginx_native_intervention_chain.NativeInterventionChainTests.test_complete_held_safe_rule_preserves_pending_headers_and_engine_status",
+        "modsecurity_connector_tests.test_nginx_native_intervention_chain.NativeInterventionChainTests.test_complete_held_strict_rule_aborts_before_native_header_replacement",
+        "modsecurity_connector_tests.test_nginx_native_intervention_chain.NativeInterventionChainTests.test_complete_held_off_keeps_native_deny_and_redirect_dispatch",
         "modsecurity_connector_tests.test_nginx_native_intervention_chain.NativeInterventionChainTests.test_late_valid_rule_reaches_strict_abort_not_technical_error",
         "modsecurity_connector_tests.test_nginx_native_intervention_chain.NativeInterventionChainTests.test_invalid_native_results_never_reach_rule_or_host_dispatch",
         "modsecurity_connector_tests.test_nginx_native_intervention_chain.NativeInterventionChainTests.test_no_intervention_and_nondisruptive_collection_remain_noop",
@@ -4959,7 +4962,7 @@
         "modsecurity_connector_tests.test_nginx_native_intervention_chain.NativeInterventionChainTests.test_safe_sink_failure_continues_through_actual_optional_event_logger"
       ],
       "source": "tests/test_nginx_native_intervention_chain.py",
-      "source_sha256": "8315e16e6c5c6c8e683f7f3d205d76e4da64ea1dedb559cd85e5c71f593b6d55"
+      "source_sha256": "688c8c6b7e9f7b59dbf93da0f2853214901f85b0a0805a6a2fd3b47a0f5a2dba"
     },
     {
       "contains_selected_definitions": [],
@@ -4987,7 +4990,7 @@
         "modsecurity_connector_tests.test_nginx_native_logging.IncompleteResponseAuditTests.test_exceeded_budget_is_a_timeout_and_a_failed_clock_is_not"
       ],
       "source": "tests/test_nginx_native_logging.py",
-      "source_sha256": "9b829ca5964ccb55f153587ededb3b9c49336db06c8ed3fe2bd32e8ce462e8a4"
+      "source_sha256": "c45973cdd7e84398b8fc55e32c54242aa2331a69ddf9eee755a940834135d2a9"
     },
     {
       "contains_selected_definitions": [],
@@ -5439,6 +5442,18 @@
       ],
       "source": "tests/test_nginx_response_body_limit.py",
       "source_sha256": "72e52340f64f5fd144fdf7a5d6f31172d9188150f54d8ba79a2043f39a45386f"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_nginx_response_transport_cancel.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_nginx_response_transport_cancel.NativeResponseTransportCancellationTests.test_closed_transport_is_cancelled_without_inventing_response_phases",
+        "modsecurity_connector_tests.test_nginx_response_transport_cancel.NativeResponseTransportCancellationTests.test_missing_host_witnesses_keep_the_strict_phase_failure",
+        "modsecurity_connector_tests.test_nginx_response_transport_cancel.NativeResponseTransportCancellationTests.test_existing_native_failure_is_not_relabelled_as_cancellation",
+        "modsecurity_connector_tests.test_nginx_response_transport_cancel.NativeResponseTransportCancellationTests.test_completed_response_and_once_only_audit_remain_healthy"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_nginx_response_transport_cancel.py",
+      "source_sha256": "500554b6d1e0a316c5b632e8619dd0469dfdb40cf9817f54a4c789c2d5873234"
     },
     {
       "contains_selected_definitions": [],
@@ -7118,7 +7133,7 @@
         "modsecurity_connector_tests.test_runtime_event_sink_failures.RuntimeEventSinkFailureTests.test_compiled_old_classification_control_reproduces_original_defect"
       ],
       "source": "tests/test_runtime_event_sink_failures.py",
-      "source_sha256": "ac219eaf268f1689d6a875825d4cf1e8a34b5d6f649d469a00c6e5e73045106a"
+      "source_sha256": "3ae129074dfa1bf1549f44d886f2a7b04e9aa4b3707b493b36dda4c50faa81d0"
     },
     {
       "contains_selected_definitions": [],
@@ -7297,6 +7312,8 @@
         "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeLateSafeEventTests.test_real_write_short_flush_serialization_and_allocation_failures_do_not_abort_safe",
         "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeLateSafeEventTests.test_same_shared_policy_uses_the_contract_of_every_profile",
         "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeLateSafeEventTests.test_header_only_and_body_commit_are_already_late",
+        "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeLateSafeEventTests.test_complete_small_held_safe_response_also_survives_optional_sink_failure",
+        "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeLateSafeEventTests.test_real_jsonl_preserves_explicit_transport_zero_and_positive_host_status",
         "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeLateSafeEventTests.test_host_and_cleanup_sink_failure_do_not_cancel_prior_native_audit",
         "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeLateSafeEventTests.test_strict_limits_errors_nonlate_or_uncorrelated_rules_remain_mandatory",
         "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeLateSafeEventTests.test_host_abort_cannot_inherit_safe_optional_writer_permission",
@@ -7312,7 +7329,7 @@
         "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeNativeResponseLimitContextTests.test_genuine_eos_failure_cannot_replay_pending_reject_as_success"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_runtime_response_observation_policy.py",
-      "source_sha256": "78f92022e4cc4d9efd7d52cc3f45e436364160e8dc89c544305b69e80cd86e88"
+      "source_sha256": "dfa39bba98fddbaca2a295b09f3eba0a838612bb7076d593449273298b02d3e2"
     },
     {
       "contains_selected_definitions": [],
@@ -10154,6 +10171,30 @@
       ],
       "source": "framework/tests/runners/test_live_matrix.py",
       "source_sha256": "5ad05456f3406cf13ded431fdb1a40eec453ebe95e12834791b1fdbb1a1439c9"
+    },
+    {
+      "contains_selected_definitions": [
+        "modsecurity_test_framework.selftests.runners.test_native_held_response.PhysicalConnectionWitnessTests.test_reset_or_goaway_without_physical_close_is_rejected",
+        "modsecurity_test_framework.selftests.runners.test_native_held_response.PhysicalConnectionWitnessTests.test_strict_headers_or_data_before_close_are_rejected",
+        "modsecurity_test_framework.selftests.runners.test_native_held_response.PhysicalConnectionWitnessTests.test_truncated_frame_eof_or_reset_cannot_certify_strict",
+        "modsecurity_test_framework.selftests.runners.test_native_held_response.PhysicalConnectionWitnessTests.test_safe_requires_end_stream_for_neighbour_and_followup",
+        "modsecurity_test_framework.selftests.runners.test_native_held_response.PhysicalConnectionWitnessTests.test_safe_cannot_compare_absent_or_retired_sockets_as_same",
+        "modsecurity_test_framework.selftests.runners.test_native_held_response.PhysicalConnectionWitnessTests.test_strict_physical_close_is_accepted",
+        "modsecurity_test_framework.selftests.runners.test_native_held_response.PhysicalConnectionWitnessTests.test_safe_cannot_reconnect_after_rule",
+        "modsecurity_test_framework.selftests.runners.test_native_held_response.PhysicalConnectionWitnessTests.test_safe_requires_held_neighbour_and_same_connection_followup",
+        "modsecurity_test_framework.selftests.runners.test_native_held_response.PhysicalConnectionWitnessTests.test_safe_wrong_body_or_already_completed_neighbour_is_rejected",
+        "modsecurity_test_framework.selftests.runners.test_native_held_response.HeldEventWitnessTests.test_client_close_with_wrong_or_missing_host_event_is_rejected",
+        "modsecurity_test_framework.selftests.runners.test_native_held_response.HeldEventWitnessTests.test_committed_or_incomplete_events_cannot_certify_held_policy",
+        "modsecurity_test_framework.selftests.runners.test_native_held_response.HeldEventWitnessTests.test_safe_and_strict_require_two_matching_real_rule_actions",
+        "modsecurity_test_framework.selftests.runners.test_native_held_response.HeldEventWitnessTests.test_duplicate_or_unmapped_transactions_cannot_replace_h2_witness",
+        "modsecurity_test_framework.selftests.runners.test_native_held_response.HeldEventWitnessTests.test_interim_continue_eof_is_terminal",
+        "modsecurity_test_framework.selftests.runners.test_native_held_response.HeldEventWitnessTests.test_backend_fence_waits_for_own_accepted_connection",
+        "modsecurity_test_framework.selftests.runners.test_native_held_response.HeldEventWitnessTests.test_phase2_engine_event_cannot_be_used_as_host_action"
+      ],
+      "framework_path": "tests/runners/test_native_held_response.py",
+      "on_demand_definitions": [],
+      "source": "framework/tests/runners/test_native_held_response.py",
+      "source_sha256": "ea4d3fe644ad9e58b0cda0f61563921f55304718060a5a930087065616a39a2b"
     },
     {
       "contains_selected_definitions": [],

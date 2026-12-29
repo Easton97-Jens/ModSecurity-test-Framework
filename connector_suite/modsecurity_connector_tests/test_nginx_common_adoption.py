@@ -2523,10 +2523,17 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
         )
 
     def test_new_standard_header_local_shadows_and_symlinks_are_rejected(self) -> None:
-        for header in ("inttypes.h", "stdbool.h", "time.h"):
+        for header in ("inttypes.h", "stdbool.h", "time.h",
+                       "ngx_http_v2.h", "ngx_http_v3.h", "ngx_event_quic.h"):
             for symlink in (False, True):
                 with self.subTest(header=header, symlink=symlink):
                     def mutate(repository: Path) -> None:
+                        if header.startswith("ngx_"):
+                            insert_before_signature(
+                                repository / "connectors/nginx/src/ngx_http_modsecurity_access.c",
+                                "static ngx_int_t\nngx_http_modsecurity_validate_common_request_mapper",
+                                f"#include <{header}>",
+                            )
                         shadow = repository / header
                         if symlink:
                             target = repository / "checker-shadow.inc"
@@ -4161,8 +4168,6 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
                     mutate_mapper,
                     "NGINX response mapper helper excludes caller lifecycle, body, enforcement, filter-chain, and allocation control",
                 )
-
-        nested_indirect_call = mapper_cases[0][2]
 
         macro_cases = (
             (

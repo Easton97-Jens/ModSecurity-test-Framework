@@ -576,3 +576,23 @@ Diese Aufrufervariablen der Beispiele ändern keine Runtimeprofilvorgaben.
 | `<TAG>` | vorhandenes Upstream-Tag | geprüftes Upstream-Tag verwenden, zum Beispiel `v1.27.0`. |
 | `<local-paths>`, `<system-paths>`, `<local-build-root>` und `<Location>` | Dokumentationsplatzhalter für Listen oder Konfigurationsabschnitt | mit lokal verwendeten Pfaden oder Abschnitt ersetzen; zum Beispiel `<temporary-work-root>/build` oder `<Location /protected>`. |
 | `<secret-from-secure-store>` | nicht ausführbarer Secret-Platzhalter | über den freigegebenen Secret Store abrufen; niemals als commitbares Literal verwenden. |
+
+## Beispielwerte für native Laufzeitrouten
+
+Die Held-Response-/Request-Spool-Befehle im Connector-Testguide verwenden
+folgende vom Aufrufer gewählte Shell-Aliase für ausdrückliche CLI-Argumente.
+Die Runner suchen keine Proxys automatisch und lesen diese sieben Aliase nicht
+selbst. Binärdateien und Module müssen aus demselben kompatiblen Einzelbuild
+stammen; kein Standardpfad wird behauptet. `VERIFIED_RUN_ROOT` ist dagegen eine
+tatsächlich erforderliche Runtime-Umgebungsvariable.
+
+| Variable | Pflicht | Standard | Format und Auswirkung |
+| --- | --- | --- | --- |
+| `VERIFIED_RUN_ROOT` | Native Laufzeitrouten | keiner | Vorhandener absoluter externer Root aus dem geprüften Ausführungsvertrag; jede Ausgabe muss ein neues Unterverzeichnis ohne Symlink-Vorfahren sein. |
+| `NGINX_BINARY` | NGINX-Beispiel | keiner | Absolutes NGINX-Programm als `--host-binary`. |
+| `NGINX_MODULE` | NGINX-Beispiel | keiner | Kompatible Moduldatei als `--module`. |
+| `HTTPD_BINARY` | Apache-Beispiel | keiner | Absolutes httpd-Programm als `--host-binary`. |
+| `APACHE_MODULE` | Apache-Beispiel | keiner | Kompatibles `mod_security3.so` als `--module`. |
+| `HTTPD_MODULES_DIR` | Apache-Beispiel | keiner | Host-Modulverzeichnis als `--modules-dir`, einschließlich passender Event-MPM- und H2-Module. |
+| `HAPROXY_BINARY` | Native HTX-Beispiele | keiner | HAProxy mit eingebautem nativem HTX-Filter als `--host-binary`. |
+| `HTTP2_CURL` | Request-Spool-Beispiel | keiner | Vorhandenes curl-Programm mit HTTP/2-Unterstützung als `--curl`; kein Download. |

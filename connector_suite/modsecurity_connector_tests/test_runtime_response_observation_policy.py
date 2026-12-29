@@ -82,21 +82,30 @@ int __wrap_msconnector_alloc_checked(msconnector_allocator *allocator, size_t si
 }
 """
 POLICY_MAIN = r"""
-typedef struct { int failure, calls; } sink_state;
+typedef struct {
+    int failure, calls;
+    size_t used;
+    char data[32768];
+} sink_state;
 static ssize_t sink_write(void *opaque, const char *data, size_t size) {
     sink_state *sink = opaque;
-    (void)data; ++sink->calls;
+    ++sink->calls;
     if (sink->failure == 1) { errno = ENOSPC; return -1; }
     if (sink->failure == 2) return (ssize_t)(size / 2U);
+    if (size > sizeof(sink->data) - sink->used) { errno = EFBIG; return -1; }
+    memcpy(sink->data + sink->used, data, size);
+    sink->used += size;
     return (ssize_t)size;
 }
 static int prepare(msconnector_runtime *runtime, msconnector_runtime_transaction *tx,
                    msconnector_decision *decision, const char *scenario, const char *profile_name) {
     const msconnector_transaction_profile *profile = msconnector_profile_registry_find(profile_name);
-    int committed = strcmp(scenario, "precommit") != 0;
+    int committed = strcmp(scenario, "precommit") != 0 &&
+        strncmp(scenario, "held-", 5U) != 0;
     if (profile == NULL) return 0;
     runtime->profile = profile;
-    runtime->config.phase4_mode = strcmp(scenario, "strict") == 0
+    runtime->config.phase4_mode = (strcmp(scenario, "strict") == 0 ||
+        strcmp(scenario, "held-host-abort") == 0)
         ? MSCONNECTOR_PHASE4_MODE_STRICT : strcmp(scenario, "off") == 0
             ? MSCONNECTOR_PHASE4_MODE_OFF : MSCONNECTOR_PHASE4_MODE_SAFE;
     runtime->config.default_error_status = 500;
@@ -131,6 +140,10 @@ static int prepare(msconnector_runtime *runtime, msconnector_runtime_transaction
     tx->response_headers_processed = 1;
     tx->response_headers_sent = committed;
     tx->response_original_status = 200;
+    if (strcmp(scenario, "held-large") == 0)
+        tx->response_body.bytes_seen = 65537U;
+    if (strcmp(scenario, "held-exempt") == 0)
+        strcpy(tx->metadata.response_content_type, "text/event-stream");
     if (strcmp(scenario, "contract-strict") == 0)
         tx->contract.mode = MSCONNECTOR_TRANSACTION_MODE_STRICT;
     if (strcmp(scenario, "uncommitted-contract") == 0) tx->contract.response_committed = 0;
@@ -190,14 +203,20 @@ int main(int argc, char **argv) {
     after_first_calls = sink.calls;
     hash_after_first = runtime.previous_event_hash;
     if (handled && msconnector_decision_is_disruptive(&decision)) {
+        int aborting = strcmp(argv[1], "host-abort") == 0 ||
+            strcmp(argv[1], "held-host-abort") == 0;
+        int resetting = strcmp(argv[1], "host-stream-reset") == 0;
+        int denying = strcmp(argv[1], "host-status-deny") == 0;
         if (strcmp(argv[2], "host") == 0) sink.failure = 1;
         host = msconnector_runtime_transaction_record_host_action(tx, &decision,
-            strcmp(argv[1], "host-abort") == 0 ? MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION
-                                               : MSCONNECTOR_DECISION_ACTION_LOG_ONLY,
-            strcmp(argv[1], "host-abort") == 0 ? 0 : 200,
-            strcmp(argv[1], "host-abort") == 0 ? "connection_aborted" :
-                strcmp(argv[1], "host-technical") == 0 ? "engine_error" : "log_only",
-            strcmp(argv[1], "host-abort") == 0, &error);
+            aborting ? MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION :
+                resetting ? MSCONNECTOR_DECISION_ACTION_STREAM_RESET :
+                denying ? MSCONNECTOR_DECISION_ACTION_DENY : MSCONNECTOR_DECISION_ACTION_LOG_ONLY,
+            aborting || resetting ? 0 : denying ? 403 : 200,
+            aborting ? "connection_aborted" : resetting ? "stream_reset" :
+                denying ? "http_status" : strcmp(argv[1], "host-technical") == 0
+                    ? "engine_error" : "log_only",
+            aborting, &error);
     }
     after_host_calls = sink.calls;
     if (strcmp(argv[1], "audit-error") == 0) fail_audit = 1;
@@ -223,6 +242,7 @@ int main(int argc, char **argv) {
         handled, host, finish, finalized, sticky, optional, code, cause,
         after_first_calls, after_host_calls, sink.calls, hash_kept, audit_calls, cleanup_calls,
         tx == NULL, MSCONNECTOR_ERROR_IO, MSCONNECTOR_ERROR_EVENT_TOO_LARGE);
+    (void)fwrite(sink.data, 1U, sink.used, stdout);
     msconnector_runtime_transaction_destroy(&tx);
     sink.failure = 0; clearerr(runtime.event_file); (void)fclose(runtime.event_file);
     fixture_runtime_lock_destroy(&runtime);
@@ -249,8 +269,10 @@ class RuntimeLateSafeEventTests(unittest.TestCase):
         result = subprocess.run([str(self.binaries[variant]), scenario, failure, profile],
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr[-3000:])
-        observed = json.loads(result.stdout)
-        observed["warnings"] = result.stderr.count("optional late Safe event log failed")
+        lines = result.stdout.splitlines()
+        observed = json.loads(lines[0])
+        observed["events"] = [json.loads(line) for line in lines[1:]]
+        observed["warnings"] = result.stderr.count("optional Safe rule event log failed")
         return observed
 
     def assert_safe_finished(self, value):
@@ -278,6 +300,35 @@ class RuntimeLateSafeEventTests(unittest.TestCase):
         self.assert_safe_finished(self.case())
         self.assert_safe_finished(self.case(scenario="body-commit"))
 
+    def test_complete_small_held_safe_response_also_survives_optional_sink_failure(self):
+        for profile in PROFILES:
+            with self.subTest(profile=profile):
+                value = self.case(scenario="precommit", profile=profile)
+                self.assert_safe_finished(value)
+                self.assertEqual(value["optional"], value["io"])
+                self.assertEqual(value["warnings"], 1)
+
+    def test_real_jsonl_preserves_explicit_transport_zero_and_positive_host_status(self):
+        for profile in PROFILES:
+            for scenario, action, visible in (
+                    ("host-abort", "abort_connection", 0),
+                    ("held-host-abort", "abort_connection", 0),
+                    ("host-stream-reset", "stream_reset", 0),
+                    ("host-status-deny", "deny", 403),
+                    ("precommit", "log_only", 200)):
+                with self.subTest(profile=profile, scenario=scenario):
+                    value = self.case(scenario=scenario, failure="success", profile=profile)
+                    self.assertEqual(value["host"], 1)
+                    hosts = [event for event in value["events"]
+                             if event["actual_action"] == action]
+                    self.assertEqual(len(hosts), 1)
+                    self.assertEqual(hosts[0]["original_http_status"], 200)
+                    self.assertEqual(hosts[0]["visible_http_status"], visible)
+                    self.assertEqual(hosts[0]["connection_aborted"],
+                                     action == "abort_connection")
+                    self.assertEqual(hosts[0]["stream_reset"],
+                                     action == "stream_reset")
+
     def test_host_and_cleanup_sink_failure_do_not_cancel_prior_native_audit(self):
         for failure in ("host", "cleanup"):
             with self.subTest(failure=failure):
@@ -290,7 +341,7 @@ class RuntimeLateSafeEventTests(unittest.TestCase):
 
     def test_strict_limits_errors_nonlate_or_uncorrelated_rules_remain_mandatory(self):
         for scenario in ("strict", "off", "contract-strict", "uncommitted-contract",
-                         "native-limit", "technical", "allow", "precommit", "no-eos",
+                         "native-limit", "technical", "allow", "held-large", "held-exempt", "no-eos",
                          "wrong-phase", "wrong-rule", "sticky"):
             with self.subTest(scenario=scenario):
                 value = self.case(scenario=scenario)
@@ -420,7 +471,8 @@ int main(void) {
 
 def old_cumulative_limit(text):
     anchor = "transaction->response_body.bytes_seen = msconnector_transaction_counter_add("
-    if text.count(anchor) != 1: raise AssertionError("counter negative-control anchor drifted")
+    if text.count(anchor) != 1:
+        raise AssertionError("counter negative-control anchor drifted")
     legacy = r"""if (size > SIZE_MAX - transaction->response_body.bytes_seen ||
             size > SIZE_MAX - transaction->response_body.bytes_inspected) {
         (void)msconnector_transaction_contract_fail(&transaction->contract,

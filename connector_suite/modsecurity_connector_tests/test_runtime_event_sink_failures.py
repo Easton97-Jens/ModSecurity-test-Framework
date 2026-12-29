@@ -60,6 +60,7 @@ INCLUDES = r'''
 #include "msconnector/integrity_event.h"
 #include "msconnector/memory.h"
 #include "msconnector/rule_id.h"
+#include "msconnector/response_hold.h"
 #include "msconnector/modsecurity_engine.h"
 #include "connectors/profile_registry.h"
 typedef void Transaction;
@@ -222,7 +223,12 @@ def runtime_fixture_definitions(source: str, names) -> list[str]:
     selected = list(names)
     if legacy:
         selected = [name.replace("runtime_event_", "runtime_operation_") for name in selected]
+    # New held-response policy uses this actual product helper. Older Parent
+    # revisions keep their existing extraction set and behavior.
     definitions = [function_definition(source, name) for name in selected]
+    if ("static int complete_held_response(" in source and "complete_held_response" not in selected
+            and any("complete_held_response(" in value for value in definitions)):
+        definitions.append(function_definition(source, "complete_held_response"))
     if legacy and any("runtime_operation_lock(" in value for value in definitions):
         for name in ("runtime_operation_lock", "runtime_operation_unlock"):
             if name not in selected:

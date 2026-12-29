@@ -549,3 +549,22 @@ These caller-supplied example variables do not change runtime profile defaults.
 | `<TAG>` | Existing upstream tag | use a reviewed upstream tag, for example `v1.27.0`. |
 | `<local-paths>`, `<system-paths>`, `<local-build-root>`, and `<Location>` | Documentation placeholders for lists or a configuration section | replace with the local paths or section actually used; for example `<temporary-work-root>/build` or `<Location /protected>`. |
 | `<secret-from-secure-store>` | Non-executable secret placeholder | retrieve it through the approved secret store; it must never become a committed literal. |
+
+## Native runtime-route example inputs
+
+The held-response/request-spool command examples in the connector test guide
+use the following caller-chosen shell aliases for explicit CLI arguments.
+The runners do not auto-discover proxies or read these seven aliases themselves.
+Use binaries/modules from the same compatible standalone build; no default path
+is implied. `VERIFIED_RUN_ROOT` is an actual required runtime environment input.
+
+| Variable | Required | Default | Format and effect |
+| --- | --- | --- | --- |
+| `VERIFIED_RUN_ROOT` | Native runtime routes | none | Existing absolute external root from the verified execution contract; each output must be a new directory below it, without symlink ancestors. |
+| `NGINX_BINARY` | NGINX example | none | Absolute NGINX executable supplied as `--host-binary`. |
+| `NGINX_MODULE` | NGINX example | none | Compatible module file supplied as `--module`. |
+| `HTTPD_BINARY` | Apache example | none | Absolute httpd executable supplied as `--host-binary`. |
+| `APACHE_MODULE` | Apache example | none | Compatible `mod_security3.so` supplied as `--module`. |
+| `HTTPD_MODULES_DIR` | Apache example | none | Host module directory supplied as `--modules-dir`; includes matching event MPM and H2 modules. |
+| `HAPROXY_BINARY` | Native HTX examples | none | HAProxy executable built with the native HTX filter, supplied as `--host-binary`. |
+| `HTTP2_CURL` | Request-spool example | none | Existing curl executable with HTTP/2 support, supplied as `--curl`; no download occurs. |

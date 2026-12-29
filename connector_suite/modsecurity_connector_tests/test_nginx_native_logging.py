@@ -87,6 +87,14 @@ static void ngx_http_modsecurity_log_request_body_transport(ngx_http_modsecurity
     ++transport_calls;
 }
 '''
+RESPONSE_TRANSPORT_SEAM = r'''
+static int response_transport_calls;
+static void ngx_http_modsecurity_log_response_transport(ngx_http_modsecurity_ctx_t *ctx) {
+    if (ctx == NULL || ctx->modsec_transaction == NULL || !ctx->logged ||
+        !ctx->native_logging_failed || response_transport_calls) abort();
+    ++response_transport_calls;
+}
+'''
 # The audit of an incomplete response has its own compiled regression below.
 INCOMPLETE_SEAM = r'''
 static ngx_int_t ngx_http_modsecurity_audit_incomplete_response(ngx_http_modsecurity_ctx_t *ctx) {
@@ -143,6 +151,8 @@ class NativeLoggingTests(unittest.TestCase):
         cls.has_transport = "ngx_http_modsecurity_log_request_body_transport(ctx)" in function_definition(
             source, "ngx_http_modsecurity_log_context")
         transport = TRANSPORT_SEAM if cls.has_transport else ""
+        if "ngx_http_modsecurity_log_response_transport(ctx)" in source:
+            transport += RESPONSE_TRANSPORT_SEAM
         functions = ("ngx_http_modsecurity_logging_failure", "ngx_http_modsecurity_log_context",
                      "ngx_http_modsecurity_log_handler")
         fixture = directory / "audit.c"
@@ -354,6 +364,8 @@ class NativeSupersededScopeTests(unittest.TestCase):
         transport = ("\nstatic int transport_calls;\n" + TRANSPORT_SEAM
                      if "ngx_http_modsecurity_log_request_body_transport(ctx)" in function_definition(
                          source, "ngx_http_modsecurity_log_context") else "")
+        if "ngx_http_modsecurity_log_response_transport(ctx)" in source:
+            transport += RESPONSE_TRANSPORT_SEAM
         fixture.write_text(RETIREMENT_PREAMBLE + transport + RETIREMENT_INCOMPLETE_SEAM + "\n" + "\n".join(
             "static ngx_int_t\n" + function_definition(source, name)
             for name in ("ngx_http_modsecurity_logging_failure", "ngx_http_modsecurity_log_context")

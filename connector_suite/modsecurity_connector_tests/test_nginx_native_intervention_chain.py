@@ -59,6 +59,7 @@ PREAMBLE = r'''
 #include "msconnector/late_intervention.h"
 #include "msconnector/native_result.h"
 #include "msconnector/rule_id.h"
+#include "msconnector/response_hold.h"
 #include "msconnector/transaction_state.h"
 #include "ngx_http_modsecurity_response_body_limit.h"
 #include "connectors/profile_registry.h"
@@ -101,7 +102,7 @@ typedef struct {
     char last_intervention_rule_id[MSCONNECTOR_MAX_RULE_ID_LENGTH + 1U];
     int phase4_processed, phase4_headers_checked, phase4_intervention, phase4_strict_abort;
     int phase4_terminal_error_started, phase4_terminal_error_emitting, phase4_precommit_active;
-    int response_committed, response_body_seen;
+    int response_committed, response_body_seen, response_headers_pending;
     int request_intervention_pending;
     ModSecurityIntervention pending_request_intervention;
 } ngx_http_modsecurity_ctx_t;
@@ -116,6 +117,10 @@ enum { NGX_OK = 0, NGX_ERROR = -1, NGX_DECLINED = -5, NGX_LOG_ERR = 4, NGX_LOG_W
        NGX_HTTP_REQUEST_ENTITY_TOO_LARGE = 413, NGX_HTTP_INTERNAL_SERVER_ERROR = 500,
        NGX_HTTP_GATEWAY_TIME_OUT = 504 };
 static int ngx_http_modsecurity_module;
+static ngx_int_t ngx_http_modsecurity_abort_held_connection(ngx_http_request_t *r) {
+    r->connection->error = 1;
+    return NGX_OK;
+}
 static ngx_http_modsecurity_ctx_t context;
 static ngx_http_modsecurity_conf_t config;
 static int raw_result, phase_result = 1, append_result = 1, disruptive = 1, use_redirect;
@@ -304,6 +309,11 @@ int main(int argc, char **argv) {
     if (strcmp(argv[5], "sink-error") == 0) { sink_result = NGX_ERROR; }
     if (strcmp(argv[5], "native-error") == 0) { phase_result = 0; }
     if (!prepare_context(request.header_sent)) { return 3; }
+    if (strcmp(argv[2], "held") == 0) {
+        context.phase4_precommit_active = 1;
+        context.response_headers_pending = 1;
+        context.response_body_bytes_seen = 1024U;
+    }
     context.modsec_transaction = strcmp(argv[5], "missing-transaction") == 0 ? NULL : &transaction;
     context.phase4_processed = 1;
     context.r = &request;
@@ -375,6 +385,33 @@ class NativeInterventionChainTests(unittest.TestCase):
                 self.assertEqual(result["cleanup"], 1)
                 self.assertEqual(result["status_updates"], 0)
                 self.assertEqual(result["redirects"], 0)
+
+    def test_complete_held_safe_rule_preserves_pending_headers_and_engine_status(self):
+        for scenario in ("normal", "redirect"):
+            with self.subTest(scenario=scenario):
+                result = self.case(commitment="held", scenario=scenario)
+                self.assertEqual(result["result"], 0)
+                self.assertEqual(result["actual"], "log_only")
+                self.assertEqual(result["cause"], "none")
+                self.assertEqual((result["status_updates"], result["redirects"]), (0, 0))
+                self.assertEqual((result["cleanup"], result["forwards"]), (1, 0))
+
+    def test_complete_held_strict_rule_aborts_before_native_header_replacement(self):
+        for scenario in ("normal", "redirect"):
+            with self.subTest(scenario=scenario):
+                result = self.case(mode="strict", commitment="held", scenario=scenario)
+                self.assertEqual(result["result"], -1)
+                self.assertEqual((result["actual"], result["abort"]), ("abort_connection", 1))
+                self.assertEqual((result["status_updates"], result["redirects"]), (0, 0))
+                self.assertEqual((result["cleanup"], result["forwards"]), (1, 0))
+
+    def test_complete_held_off_keeps_native_deny_and_redirect_dispatch(self):
+        for scenario in ("normal", "redirect"):
+            with self.subTest(scenario=scenario):
+                result = self.case(mode="off", commitment="held", scenario=scenario)
+                self.assertEqual(result["result"], 302 if scenario == "redirect" else 403)
+                self.assertEqual(result["redirects"], scenario == "redirect")
+                self.assertEqual(result["cleanup"], 1)
 
     def test_late_valid_rule_reaches_strict_abort_not_technical_error(self):
         for scenario in ("normal", "redirect"):
