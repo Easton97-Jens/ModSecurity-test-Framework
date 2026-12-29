@@ -109,7 +109,7 @@ production release follows from these changes.
 Independent review identified writer/extractor dependencies and additional
 negative controls, which are verified before delivery. No merge is implied.
 
-## Publication decision
+**Publication decision:**
 
 The maintainer explicitly approved the reviewed additional Native/Framework
 packets for separate PR publication on 2026-12-29. The advisory remains private;

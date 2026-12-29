@@ -110,7 +110,7 @@ keine Capability-Hochstufung oder Produktionsfreigabe aller vier Hosts.
 Die unabhängige Prüfung identifizierte Writer-/Extraktorabhängigkeiten und weitere
 Negativkontrollen, die vor Lieferung geprüft werden. Kein Merge ist eingeschlossen.
 
-## Veröffentlichungsentscheidung
+**Veröffentlichungsentscheidung:**
 
 Der Maintainer gab die geprüften zusätzlichen Native-/Framework-Pakete am
 2026-12-29 zur getrennten PR-Veröffentlichung ausdrücklich frei. Die Advisory
