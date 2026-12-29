@@ -118,7 +118,9 @@ class HAProxyI10HostCallers(unittest.TestCase):
             "backend-abort-reported-as-500": ("ctx->lifecycle.error.error_class =\n            MSCONNECTOR_TRANSACTION_ERROR_UPSTREAM_DISCONNECT;", "(void)ctx;"),
             "held-append-failure-ignored": ("filter, msg, body, htx->data - body) != 0) {", "filter, msg, body, htx->data - body) == 123) {"),
             "headers-inspected-as-body": ("co_data(msg->chn) +\n        http_get_hdrs_size(htx)", "co_data(msg->chn)"),
-            "held-decision-only-reported": ("} else if (decision->disruptive) {\n        (void)haproxy_modsecurity_htx_apply_precommit_decision_or_fail_closed(", "} else if (0) {\n        (void)haproxy_modsecurity_htx_apply_precommit_decision_or_fail_closed("),
+            "held-decision-only-reported": ("} else if (decision->disruptive &&\n            !(held_rule && action == MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY)) {", "} else if (0) {"),
+            "healthy-held-rule-misclassified": ("decision->rule_id > 0", "decision->rule_id < 0"),
+            "held-strict-socket-shutdown-omitted": ("(shutdown(fd, SHUT_RDWR) != 0 && errno != ENOTCONN)", "0"),
         })
 
     def test_transport_abort_negative_controls(self):
@@ -148,7 +150,7 @@ class HAProxyI10HostCallers(unittest.TestCase):
             "ignored-commit": ("ctx->transaction, 1, 0) != 0", "ctx->transaction, 1, 0) == 123"),
             "duplicate-response-reply": ("if (ctx->response.headers_committed) {", "if (0) {"),
             "ignored-terminal-finish": ("if (haproxy_modsecurity_htx_finish_context(ctx) != 0)", "if (haproxy_modsecurity_htx_finish_context(ctx) == 123)"),
-            "truncated-request-admitted": ("event.body.bytes_inspected != ctx->request.payload_bytes_seen ||\n            event.body.bytes_seen != ctx->request.payload_bytes_seen", "event.body.bytes_seen == 123U"),
+            "inconsistent-request-input-admitted": ("event.body.bytes_seen != ctx->request.payload_bytes_seen", "event.body.bytes_seen == 123U"),
         })
 
 

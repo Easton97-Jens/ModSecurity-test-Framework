@@ -8,11 +8,14 @@
 #include "connectors/lighttpd/src/lighttpd_modsecurity_mapper.h"
 #include "connectors/profile_registry.h"
 #include "msconnector/late_intervention.h"
+#include "msconnector/response_hold.h"
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
+#include <sys/socket.h>
 /* The Parent that holds up to 64 KiB for Phase 4 also stops a committed
  * response in mode Off and answers a backend abort with 502. The older one
  * reports both as a connector failure. */
@@ -57,6 +60,8 @@
 #define HTTP_VERSION_1_1 1
 #define HTTP_VERSION_2 2
 #define HTTP_HEADER_LOCATION 1
+#define HTTP_HEADER_CONTENT_TYPE 2
+#define HTTP_METHOD_CONNECT 9
 #define CONST_STR_LEN(text) (text), (uint32_t)(sizeof(text) - 1U)
 #define FDEVENT_STREAM_REQUEST 1
 #define FDEVENT_STREAM_REQUEST_BUFMIN 2
@@ -74,6 +79,9 @@ struct chunkqueue {
   off_t bytes_in;
   off_t bytes_out;
 };
+typedef struct { const char *ptr; size_t length; } buffer;
+#define buffer_clen(value) ((value)->length)
+typedef struct { int fd; } connection;
 struct request_st {
   void *plugin_ctx[1];
   struct {
@@ -84,6 +92,9 @@ struct request_st {
   size_t resp_header_len;
   int http_status;
   int http_version;
+  int http_method;
+  int keep_alive;
+  connection *con;
   int resp_body_finished;
   const void *handler_module;
 };
@@ -264,6 +275,24 @@ msconnector_runtime_phase4_mode(const msconnector_runtime *r) {
   return r->mode;
 }
 static int abort_calls;
+int fixture_shutdown(int fd, int how) {
+  assert(fd == 456 && how == SHUT_RDWR);
+  ++abort_calls;
+  if (fault == 15) {
+    errno = EIO;
+    return -1;
+  }
+  return 0;
+}
+#define shutdown fixture_shutdown
+const buffer *http_header_response_get(const request_st *r, int id,
+                                      const char *name, uint32_t length) {
+  static const buffer type = {"text/plain", 10};
+  (void)r;
+  assert(id == HTTP_HEADER_CONTENT_TYPE && length == 12);
+  assert(memcmp(name, "Content-Type", length) == 0);
+  return &type;
+}
 static int http_chunk_msconnector_abort_response(const request_st *r) {
   assert(r->write_queue.bytes_out > 0);
   ++abort_calls;
@@ -557,6 +586,14 @@ static void fixture_verify_native_response(
     assert(r->http_status == (snapshot->commit ? 200 : 500));
     return;
   }
+  if (FIXTURE_HELD_RULE_POLICY && !snapshot->commit && snapshot->operation == 13 &&
+      p->runtime->mode != MSCONNECTOR_PHASE4_MODE_OFF) {
+    const int stopped = p->runtime->mode == MSCONNECTOR_PHASE4_MODE_STRICT;
+    assert(snapshot->result == (stopped ? PLUGIN_BODY_HOOK_ABORT : PLUGIN_BODY_HOOK_CONTINUE));
+    assert(!ctx->technical_failed && native_calls == 1 && ack_calls == 1);
+    assert(status_calls == 0 && abort_calls == stopped && r->http_status == 200);
+    return;
+  }
   if (snapshot->commit && snapshot->operation == 12) {
     assert(snapshot->result == PLUGIN_BODY_HOOK_ABORT && !ctx->technical_failed);
     assert(status_calls == 0 && ack_calls == 1 && abort_calls == 1 && r->http_status == 200);
@@ -650,7 +687,9 @@ int main(int argc, char **argv) {
              MSCONNECTOR_TRANSACTION_MODE_SAFE, 100U) == 0);
   active_tx = &tx;
   handler_ctx ctx = {.transaction = &tx, .response_processed = 1};
+  connection transport = {.fd = 456};
   request_st r = {.plugin_ctx = {&ctx},
+                  .con = &transport,
                   .resp_header_len = 20,
                   .http_status = 200,
                   .http_version = 1};

@@ -519,18 +519,35 @@ class ApacheProcessGuardTest(unittest.TestCase):
 
     def test_evidence_record_rejects_zero_progress_and_closes_fd(self) -> None:
         output = self.artifact_root / "zero-write.json"
-        opened: list[int] = []
+        opened: list[tuple[int, int, int]] = []
+        closed: list[tuple[int, int, int]] = []
+        close_errors: list[tuple[int, int | None]] = []
+        real_close = os.close
 
         def zero_write(fd: int, _payload: bytes | memoryview) -> int:
             if not opened:
-                opened.append(fd)
+                info = os.fstat(fd)
+                opened.append((fd, info.st_dev, info.st_ino))
             return 0
 
+        def close_identity(fd: int) -> None:
+            # Cleanup may reuse a descriptor number for a different file.
+            # Keep attempted closes that fail too: guard cleanup may catch
+            # EBADF, so propagating it alone would not fail this test.
+            try:
+                info = os.fstat(fd)
+                closed.append((fd, info.st_dev, info.st_ino))
+                real_close(fd)
+            except OSError as exc:
+                close_errors.append((fd, exc.errno))
+                raise
+
         with mock.patch.object(guard.os, "write", side_effect=zero_write), \
-             mock.patch.object(guard.os, "close", wraps=os.close) as close:
+             mock.patch.object(guard.os, "close", side_effect=close_identity):
             with self.assertRaisesRegex(guard.GuardError, "no progress"):
                 guard.record(123, str(self.executable), 8080, output, self.artifact_root)
-        self.assertEqual([call.args[0] for call in close.call_args_list].count(opened[-1]), 1)
+        self.assertEqual(closed.count(opened[-1]), 1)
+        self.assertEqual(close_errors, [], "failed close attempts must not be hidden by cleanup")
         self.assertFalse(output.exists())
         self.assertFalse(list(self.artifact_root.glob(".apache-process-guard-*.tmp")))
 
@@ -657,7 +674,7 @@ class ApacheProcessGuardTest(unittest.TestCase):
         self.assertFalse(list(self.artifact_root.glob(".apache-process-guard-*.tmp")))
 
     def test_shell_never_blindly_removes_supervisor_pid_output(self) -> None:
-        source = (connector_root() / "connectors/apache/harness/run_apache_smoke.sh").read_text(
+        source = (test_root() / "connector_suite/adapters/apache/harness/run_apache_smoke.sh").read_text(
             encoding="utf-8"
         )
         self.assertNotIn('rm -f "$HTTPD_SUPERVISOR_PID_OUTPUT"', source)
@@ -817,7 +834,7 @@ class ApacheProcessGuardTest(unittest.TestCase):
                 pid_output = run_dir / "supervisor.pid"
                 code = (
                     "from pathlib import Path\n"
-                    "from connectors.apache.harness import apache_process_guard as g\n"
+                    "from connector_suite.adapters.apache.harness import apache_process_guard as g\n"
                     f"raise SystemExit(g.supervise(Path({str(httpd)!r}), Path({str(config)!r}), Path({str(state)!r}), Path({str(pid_output)!r})))\n"
                 )
                 runner = subprocess.Popen(
@@ -860,7 +877,7 @@ class ApacheProcessGuardTest(unittest.TestCase):
         supervisor_code = (
             "import json, os, subprocess, time\n"
             "from pathlib import Path\n"
-            "from connectors.apache.harness import apache_process_guard as g\n"
+            "from connector_suite.adapters.apache.harness import apache_process_guard as g\n"
             "original_popen = g.subprocess.Popen\n"
             "def wrapped_popen(*args, **kwargs):\n"
             "    child = original_popen(*args, **kwargs)\n"
@@ -1226,7 +1243,7 @@ class ApacheProcessGuardTest(unittest.TestCase):
             guard.verify_stopped(evidence)
 
     def test_shell_guard_has_no_broad_process_or_port_cleanup(self) -> None:
-        source = (connector_root() / "connectors/apache/harness/run_apache_smoke.sh").read_text(
+        source = (test_root() / "connector_suite/adapters/apache/harness/run_apache_smoke.sh").read_text(
             encoding="utf-8"
         )
         self.assertIn("apache_process_guard.py", source)
@@ -1251,7 +1268,7 @@ class ApacheProcessGuardTest(unittest.TestCase):
         self.assertNotIn('while kill -0 "$stale_pid"', source)
 
     def test_supervisor_is_launch_bound_and_bounded(self) -> None:
-        source = (connector_root() / "connectors/apache/harness/apache_process_guard.py").read_text(
+        source = (test_root() / "connector_suite/adapters/apache/harness/apache_process_guard.py").read_text(
             encoding="utf-8"
         )
         self.assertIn('start_new_session=True', source)
@@ -1266,8 +1283,8 @@ class ApacheProcessGuardTest(unittest.TestCase):
 
     def test_shell_exit_handler_propagates_cleanup_failure(self) -> None:
         source = (
-            connector_root()
-            / "connectors/apache/harness/run_apache_smoke.sh"
+            test_root()
+            / "connector_suite/adapters/apache/harness/run_apache_smoke.sh"
         ).read_text(encoding="utf-8")
         handler = source.split("on_exit() {", 1)[1].split("\n}\n", 1)[0]
         for initial_status, cleanup_status, expected_status in (
@@ -1300,8 +1317,8 @@ class ApacheProcessGuardTest(unittest.TestCase):
 
     def test_shell_signal_handlers_cleanup_once_and_exit_for_signal(self) -> None:
         source = (
-            connector_root()
-            / "connectors/apache/harness/run_apache_smoke.sh"
+            test_root()
+            / "connector_suite/adapters/apache/harness/run_apache_smoke.sh"
         ).read_text(encoding="utf-8")
         exit_handler = source.split("on_exit() {", 1)[1].split("\n}\n", 1)[0]
         signal_handler = source.split("on_signal() {", 1)[1].split("\n}\n", 1)[0]

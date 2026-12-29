@@ -18,7 +18,7 @@ import time
 
 from modsecurity_test_framework.connector_context import load_source
 from modsecurity_test_framework.storage import storage_root
-from modsecurity_test_framework.haproxy_h2_bundle import CASES, EXTRA_CASES, LIMIT_CASES, phase4_mode, rendered_rules, expected_response_entity, case_evidence_hashes, produce_bundle, validate_run_id, validate_response_wire, validate_runtime_cleanup
+from modsecurity_test_framework.haproxy_h2_bundle import CASES, EXTRA_CASES, LIMIT_CASES, STREAM_CONTENT_TYPE, phase4_mode, rendered_rules, expected_response_entity, case_evidence_hashes, produce_bundle, validate_run_id, validate_response_wire, validate_runtime_cleanup
 from modsecurity_connector_ci.lib.runtime_path_utils import verified_runtime_artifact_root
 from tests.runners.native_h2_probe import WireClient, frame
 from connector_suite.adapters.haproxy.harness.h2_evidence import load_json, read_text
@@ -38,6 +38,7 @@ BENIGN_REQUEST_BODY = b'benign-request-body'
 BLOCKED_REQUEST_BODY = b'no-crs-request-body-marker'
 BENIGN_RESPONSE_RULE = '1100302'
 INTEGRATION_MODE = 'native-htx'
+NATIVE_TRANSACTION_ID = r"haproxy-htx-\d+(?:-\d+)?"
 SCENARIOS = {"allow": "streaming", "phase1": "multiplex", "phase2": "phase2", "phase3": "phase3",
              "phase4_safe": "safe", "phase4_strict": "strict", "client_cancel": "client-cancel",
              "upstream_reset": "upstream-reset", "phase4_off": "phase4-off",
@@ -48,6 +49,13 @@ SCENARIOS = {"allow": "streaming", "phase1": "multiplex", "phase2": "phase2", "p
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def native_transaction_ids(text, marker):
+    values = re.findall(r"modsecurity-htx-test: " + marker + r" transaction_id=(\S+)", text)
+    require(all(re.fullmatch(NATIVE_TRANSACTION_ID, value) for value in values),
+            "malformed native lifecycle identity")
+    return values
 
 
 def digest(path):
@@ -126,7 +134,7 @@ defaults
     timeout server 10s
 frontend h2_acceptance
     bind 127.0.0.1:{port} ssl crt {root}/tls.pem alpn h2 ssl-min-ver TLSv1.3
-    log-format "{{\\"uri\\":\\"%HPO\\",\\"status\\":%ST,\\"transaction_id\\":\\"haproxy-htx-%rt\\",\\"client_port\\":%cp,\\"alpn\\":\\"%[ssl_fc_alpn]\\",\\"http_major\\":%[fc_http_major],\\"bytes\\":%B,\\"termination\\":\\"%tsc\\"}}"
+    log-format "{{\\"uri\\":\\"%HPO\\",\\"status\\":%ST,\\"host_stream_id\\":%rt,\\"client_port\\":%cp,\\"alpn\\":\\"%[ssl_fc_alpn]\\",\\"http_major\\":%[fc_http_major],\\"bytes\\":%B,\\"termination\\":\\"%tsc\\"}}"
     filter modsecurity-htx rules-file {root}/rules.conf phase4-mode {mode} events-file {root}/common.jsonl
     default_backend acceptance_upstream
 backend acceptance_upstream
@@ -138,7 +146,7 @@ def observe_target_cleanup(client, upstream, paths, root):
     deadline = time.monotonic() + 3
     while True:
         native = read(root / NATIVE_LOG)
-        admitted = re.findall(r"modsecurity-htx-test: admitted transaction_id=(haproxy-htx-\d+)\b", native)
+        admitted = native_transaction_ids(native, "admitted")
         require(len(admitted) <= 2, "foreign/duplicated native stream admission")
         if len(admitted) == 2:
             transaction = admitted[1]
@@ -202,15 +210,25 @@ def exercise(client, upstream, paths, scenario, root):
 
 
 def select_native_transactions(case, access, native_text, run_id):
+    admitted = native_transaction_ids(native_text, "admitted")
+    pairs = re.findall(r"modsecurity-htx-test: admitted transaction_id=(\S+) host_stream_id=(\d+)(?=\s|$)", native_text)
+    bindings = {int(stream): transaction for transaction, stream in pairs}
+    require(len(pairs) == len(bindings) == len(admitted) == 3
+            and {transaction for transaction, _ in pairs} == set(admitted),
+            "native admission/host stream binding missing or duplicated")
     selected = {}
     for role in ("target", "peer", "followup"):
         path = f"/acceptance/{run_id}-{case}/{role}"
         found = [row for row in access if row.get("uri") == path]
         require(len(found) == 1, "native access missing or duplicate")
-        row = found[0]
+        row = dict(found[0])
         require(row.get("alpn") == "h2" and row.get("http_major") == 2, "native H2 fallback")
-        transaction = row.get("transaction_id")
-        require(isinstance(transaction, str) and re.fullmatch(r"haproxy-htx-\d+", transaction), "invalid native transaction")
+        host_stream = row.get("host_stream_id")
+        require(type(host_stream) is int and host_stream in bindings, "unbound host stream")
+        transaction = bindings[host_stream]
+        require(row.get("transaction_id", transaction) == transaction, "access/native identity mismatch")
+        row["transaction_id"] = transaction
+        require(isinstance(transaction, str) and re.fullmatch(NATIVE_TRANSACTION_ID, transaction), "invalid native transaction")
         starts = re.findall(r"modsecurity-htx-test: admitted transaction_id=" + re.escape(transaction) + r"\b", native_text)
         ends = re.findall(r"modsecurity-htx-test: cleanup transaction_id=" + re.escape(transaction)
                           + r" native_released=(\d+)\b", native_text)
@@ -220,7 +238,7 @@ def select_native_transactions(case, access, native_text, run_id):
             "foreign/reused native transactions")
     identities = {row["transaction_id"] for row in selected.values()}
     for marker in ("admitted", "cleanup"):
-        observed = re.findall(r"modsecurity-htx-test: " + marker + r" transaction_id=(haproxy-htx-\d+)\b", native_text)
+        observed = native_transaction_ids(native_text, marker)
         require(len(observed) == 3 and set(observed) == identities, "foreign or duplicated native lifecycle")
     require(len({row.get("client_port") for row in selected.values()}) == 1, "physical connection changed")
     return selected
@@ -277,7 +295,7 @@ def validate_target_outcome(case, wire, upstream, selected):
                 "target wire payload missing before EOS")
     if case == "limit_reject":
         require(terminals.get("3", {}).get("type") == 3, "actual Reject target reset missing")
-    elif case in ("phase4_strict", "upstream_reset"):
+    elif case in ("phase4_strict", "phase4_off", "upstream_reset"):
         require(terminals.get("3", {}).get("type") == 3 and terminals["3"].get("reset_code", 0) > 0,
                 "actual target RST_STREAM missing")
     elif case == "client_cancel":
@@ -482,10 +500,13 @@ def validate_extra_upstream(case, wire, upstream):
         return
     target_path = next(row["path"] for row in wire["requests"] if row["stream_id"] == 3)
     metadata = upstream.get("paths", {}).get(target_path, {})
-    expected = expected_response_entity(case)
+    # Off aborts the wire prefix; the independent upstream still generated
+    # the complete marker-bearing entity that caused the native decision.
+    expected = (b"acceptance-prefix-no-crs-response-body-marker" if case == "phase4_off"
+                else expected_response_entity(case))
     require(metadata.get("fixture_body_bytes") == len(expected)
             and metadata.get("fixture_body_sha256") == hashlib.sha256(expected).hexdigest()
-            and metadata.get("fixture_content_type") == "text/plain", "original upstream fixture identity missing")
+            and metadata.get("fixture_content_type") == STREAM_CONTENT_TYPE, "original upstream fixture identity missing")
     observation = upstream.get("first_byte_observation", {})
     data = [row for row in wire["frames"] if row.get("type") == 0 and row.get("stream_id") == 3 and row.get("size", 0) > 0]
     require(data and upstream.get("first_byte_before_eos") is True
@@ -538,8 +559,11 @@ def validate_extra_decisions(case, decisions, transaction, native_text):
                         and not (row.get("event") == "rule_match" and str(row.get("rule_id")) == BENIGN_RESPONSE_RULE)
                         for row in selected), "marker-free limit case had a rule intervention")
     if case == "phase4_off":
-        require("response-body late intervention observed" not in native_text,
-                "Off unexpectedly applied a late host intervention")
+        witness = ("modsecurity-htx: response-body late intervention observed; transaction_id="
+                   + transaction + " phase=4 status=403 rule_id=1100301 requested_action=deny "
+                   "resolved_policy_action=abort_connection host_action=abort_connection")
+        require(len(re.findall(re.escape(witness) + r"(?=\s|$)", native_text)) == 1,
+                "Off lacks the exact native postcommit abort witness")
 
 
 def extra_result(case, wire):
@@ -640,7 +664,7 @@ def run_case(args, case, root):
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))
         port = reservation.getsockname()[1]
-    upstream = STREAM.Upstream(scenario, paths)
+    upstream = STREAM.Upstream(scenario, paths, content_type=STREAM_CONTENT_TYPE)
     thread = threading.Thread(target=upstream.serve_forever, daemon=False)
     thread_started = False
     process, client, roles, handles = None, None, {}, {}

@@ -10,12 +10,14 @@
 #include "msconnector/limits.h"
 #include "msconnector/response_hold.h"
 #include <assert.h>
+#include <errno.h>
 #include <pthread.h>
 #include "msconnector/event_jsonl.h"
 #include "msconnector/event_protocol.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 
 /* Real ABI declarations above; controlled readonly hooks below. */
 #define haproxy_modsecurity_transaction_abort                                  \
@@ -30,6 +32,8 @@
   fixture_haproxy_modsecurity_transaction_finish_response_body
 #define haproxy_modsecurity_transaction_request_body_event                     \
   fixture_haproxy_modsecurity_transaction_request_body_event
+#define haproxy_modsecurity_transaction_response_body_snapshot                 \
+  fixture_haproxy_modsecurity_transaction_response_body_snapshot
 #define CF_ISRESP 1U
 #define SF_ERR_KILLED 9U
 #define SF_ERR_SRVCL 4U
@@ -89,6 +93,7 @@ struct http_txn {
 #define REDIRECT_FLAG_FROM_REQ 4U
 struct redirect_rule { int type; int rdr_len; char *rdr_str; int code; unsigned int flags; };
 #define CO_FL_XPRT_READY 8U
+#define CO_FL_FDLESS 16U
 #define SE_FL_T_MUX 1U
 struct stream;
 struct connection;
@@ -206,8 +211,10 @@ static int fixture_haproxy_modsecurity_error_event_write(
 #include "native-haproxy-product-structs.inc"
 static int native_result;
 static int native_disruptive;
+static int native_rule_id;
 static const char *native_redirect;
 static uint64_t retained_request_bytes;
+static uint64_t observed_request_bytes;
 static int finish_result;
 static int append_result;
 static int commit_result;
@@ -222,6 +229,16 @@ static struct htx response_htx;
 static const char *response_content_type;
 static int response_channel_full;
 static struct stream *observed_stream;
+static unsigned int socket_shutdown_calls;
+/* Socket shutdown is a controlled host boundary here. Client-visible
+ * connection closure belongs to the maintained native wire runner. */
+int fixture_shutdown(int fd, int how) {
+  assert(fd == FIXTURE_CLIENT_FD && how == SHUT_RDWR);
+  assert(observed_stream != NULL);
+  ++socket_shutdown_calls;
+  return 0;
+}
+#define shutdown fixture_shutdown
 static int register_calls;
 static int unregistered;
 static int redirect_api_result;
@@ -357,16 +374,28 @@ static int fixture_haproxy_modsecurity_transaction_request_body_event(
   (void)t;
   (void)error;
   msconnector_event_init(event);
-  event->body.bytes_seen = retained_request_bytes;
+  event->body.bytes_seen = observed_request_bytes;
   event->body.bytes_inspected = retained_request_bytes;
   return 1;
 }
+#ifdef HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY
+static int fixture_haproxy_modsecurity_transaction_response_body_snapshot(
+    const haproxy_modsecurity_transaction *t,
+    haproxy_modsecurity_phase4_snapshot *snapshot, msconnector_error *error) {
+  (void)t;
+  (void)snapshot;
+  msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+      "controlled host fixture has no completed native P4 snapshot", "fixture");
+  return 0;
+}
+#endif
 static int fixture_haproxy_modsecurity_transaction_finish_response_body(
     const haproxy_modsecurity_transaction *t, haproxy_modsecurity_decision *d) {
   (void)t;
   memset(d, 0, sizeof(*d));
   d->phase = 4;
   d->disruptive = native_disruptive;
+  d->rule_id = native_rule_id;
   d->status = 200;
   if (native_redirect != NULL) {
     d->status = 302;
@@ -474,6 +503,15 @@ static int haproxy_modsecurity_htx_handle_request_headers(
   assert(0 && "terminal request was restarted");
   return 1;
 }
+/* The spool replay path is covered by the separate native wire runner. This
+ * older caller fixture must fail if it accidentally enters that path. */
+int haproxy_modsecurity_htx_replay_request(
+    struct stream *s, struct filter *filter, const struct http_msg *msg,
+    unsigned int len) {
+  (void)s; (void)filter; (void)msg; (void)len;
+  assert(!"request spool replay is outside this controlled caller fixture");
+  return -1;
+}
 #include "native-haproxy-product-functions.inc"
 struct fixture_environment {
   struct haproxy_modsecurity_htx_filter_context c;
@@ -520,8 +558,11 @@ static void reset(struct fixture_environment *e) {
   call_sequence = 0;
   native_result = 0;
   native_disruptive = 0;
+  native_rule_id = 0;
+  socket_shutdown_calls = 0;
   native_redirect = NULL;
   retained_request_bytes = 0;
+  observed_request_bytes = 0;
   append_result = 0;
   finish_result = 0;
   commit_result = 0;
@@ -620,17 +661,19 @@ static void check_failures(struct fixture_environment *e) {
   assert(e->s.replies == 1 && e->s.kills == 0 &&
          !e->c.response.headers_committed && register_calls == 0);
 }
-/* Buffered request mode admits a request only if the engine kept all of it. */
+/* Host input must be complete; native ProcessPartial remains an Engine Allow
+ * with fewer inspected bytes, without changing the exact body held for replay. */
 static void check_complete_request(struct fixture_environment *e) {
-  for (int complete = 0; complete < 2; ++complete) {
+  for (int scenario = 0; scenario < 3; ++scenario) {
     reset(e);
     e->config.require_complete_request = 1;
     e->c.request.finished = 0;
     e->c.request.payload_bytes_seen = 9;
-    retained_request_bytes = complete ? 9U : 8U;
+    observed_request_bytes = scenario == 0 ? 8U : 9U;
+    retained_request_bytes = scenario == 2 ? 9U : 8U;
     assert(haproxy_modsecurity_htx_filter_http_end(&e->s, &e->f, &e->req) == 1);
-    assert(e->c.lifecycle.fail_closed == !complete);
-    assert(e->s.replies == (unsigned int)!complete && e->s.kills == 0);
+    assert(e->c.lifecycle.fail_closed == (scenario == 0));
+    assert(e->s.replies == (unsigned int)(scenario == 0) && e->s.kills == 0);
     e->config.require_complete_request = 0;
   }
 }
@@ -725,7 +768,8 @@ static void check_hold_waits(struct fixture_environment *e) {
   assert(commit_calls == 1 && finish_calls == 2 && register_calls == 0);
   assert(e->s.replies == 0 && e->s.kills == 0);
 }
-/* Every mode can still select the status of a response that is held. */
+/* Uncorrelated disruptive metadata (rule_id=0), redirects and technical
+ * failures retain native status handling; healthy rules are checked below. */
 static void check_hold_decides(struct fixture_environment *e) {
   reset(e);
   native_disruptive = 1;
@@ -752,6 +796,27 @@ static void check_hold_decides(struct fixture_environment *e) {
     assert(e->c.lifecycle.fail_closed && !e->c.response.headers_committed);
   }
 }
+#if FIXTURE_HELD_RULE_POLICY
+static void check_held_rule_policy(struct fixture_environment *e,
+    enum msconnector_phase4_mode mode) {
+  reset(e);
+  native_disruptive = 1;
+  native_rule_id = 1250952;
+  assert(haproxy_modsecurity_htx_filter_http_headers(&e->s, &e->f, &e->res) == 1);
+  assert(finish_calls == 2);
+  if (mode == MSCONNECTOR_PHASE4_MODE_SAFE) {
+    assert(e->txn.status == 200 && e->s.replies == 0 && e->s.kills == 0);
+    assert(e->c.response.headers_committed && socket_shutdown_calls == 0);
+  } else if (mode == MSCONNECTOR_PHASE4_MODE_STRICT) {
+    assert(e->txn.status == 200 && e->s.replies == 0 && e->s.kills == 1);
+    assert(!e->c.response.headers_committed && e->c.response.connection_aborted);
+    assert(socket_shutdown_calls == 1);
+  } else {
+    assert(e->txn.status == 403 && e->s.replies == 1 && e->s.kills == 0);
+    assert(!e->c.response.headers_committed && socket_shutdown_calls == 0);
+  }
+}
+#endif
 static void configure_release(struct fixture_environment *e, int reason) {
   set_response(16U, 0U);
   switch (reason) {
@@ -971,6 +1036,9 @@ int main(void) {
       check_redirect_failure(&e, failure);
     check_hold_waits(&e);
     check_hold_decides(&e);
+#if FIXTURE_HELD_RULE_POLICY
+    check_held_rule_policy(&e, modes[mode]);
+#endif
     check_hold_releases(&e);
     check_hold_backend_end(&e);
     check_late_decision(&e, modes[mode]);

@@ -41,12 +41,16 @@ def parent_source_hashes(parent: Path) -> dict[str, str]:
 
 def observe_filter(source: str) -> str:
     admission = '''    snprintf(ctx->lifecycle.transaction_id, sizeof(ctx->lifecycle.transaction_id),
-        "haproxy-htx-%u", s->uniq_id);
+        "haproxy-htx-%llu-%u",
+        (unsigned long long)start_date.tv_sec * 1000000ULL +
+            (unsigned long long)start_date.tv_usec, s->uniq_id);
     return 0;'''
     admission_observer = '''    snprintf(ctx->lifecycle.transaction_id, sizeof(ctx->lifecycle.transaction_id),
-        "haproxy-htx-%u", s->uniq_id);
-    ha_warning("modsecurity-htx-test: admitted transaction_id=%s\\n",
-        ctx->lifecycle.transaction_id);
+        "haproxy-htx-%llu-%u",
+        (unsigned long long)start_date.tv_sec * 1000000ULL +
+            (unsigned long long)start_date.tv_usec, s->uniq_id);
+    ha_warning("modsecurity-htx-test: admitted transaction_id=%s host_stream_id=%u\\n",
+        ctx->lifecycle.transaction_id, s->uniq_id);
     return 0;'''
     detach = '''    haproxy_modsecurity_htx_abort_context(ctx);
     free(ctx);

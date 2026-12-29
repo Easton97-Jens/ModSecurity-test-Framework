@@ -21,6 +21,7 @@ class NativePhysicalEvents(unittest.TestCase):
             "haproxy_modsecurity_htx_observed_error_phase",
             "haproxy_modsecurity_htx_event_reason",
             "haproxy_modsecurity_htx_event_eos",
+            "haproxy_modsecurity_htx_held_rule",
             "haproxy_modsecurity_htx_prepare_event",
             "haproxy_modsecurity_htx_phase4_mode_name",
             "haproxy_modsecurity_htx_prepare_request_body_event",
@@ -28,6 +29,7 @@ class NativePhysicalEvents(unittest.TestCase):
             "haproxy_modsecurity_htx_write_optional_late_event",
             "haproxy_modsecurity_htx_is_optional_late_event",
             "haproxy_modsecurity_htx_record_event_failure",
+            "haproxy_modsecurity_htx_write_response_body_snapshot",
             "haproxy_modsecurity_htx_write_event",
             "haproxy_modsecurity_htx_error_phase",
             "haproxy_modsecurity_htx_append_data",
@@ -66,6 +68,7 @@ class NativePhysicalEvents(unittest.TestCase):
 #define HAPROXY_MODSECURITY_HTX_RESPONSE_HANDLE_LENGTH 64U
 /* An internal failure answers 500; a Parent without the response hold, 503. */
 #if __has_include("msconnector/response_hold.h")
+#include "msconnector/response_hold.h"
 #define INTERNAL_FAILURE_STATUS 500
 #else
 #define INTERNAL_FAILURE_STATUS 503
@@ -105,6 +108,40 @@ int haproxy_modsecurity_transaction_request_body_event(
  event->decision.action = "allow"; event->decision.requested_action = "allow";
  return 1;
 }
+#ifdef HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY
+/* This is a controlled Binding seam, not proof of Engine observation. */
+static int snapshot_control;
+int haproxy_modsecurity_transaction_response_body_snapshot(
+ const haproxy_modsecurity_transaction *tx, haproxy_modsecurity_phase4_snapshot *snapshot,
+ msconnector_error *error) {
+ memset(snapshot, 0, sizeof(*snapshot));
+ if (snapshot_control == 1) {
+   msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE, "invalid test P4", "fixture");
+   return 0;
+ }
+ msconnector_event_init(&snapshot->event);
+ snapshot->event.meta.connector = "haproxy";
+ snapshot->event.meta.integration_mode = "native-htx";
+ snapshot->event.meta.transaction_id = snapshot_control == 2 ? "foreign" :
+     tx ? (const char *)tx : "native-independent-physical";
+ snapshot->event.meta.event = snapshot_control == 3 ? "observation_incomplete" : "phase_complete";
+ snapshot->event.meta.message_id = "MSCONN_EVENT_TRANSACTION_PHASE";
+ snapshot->event.decision.phase = MSCONNECTOR_PHASE_RESPONSE_BODY;
+ snapshot->event.decision.status = MSCONNECTOR_STATUS_OK;
+ snapshot->event.decision.action = "allow";
+ snapshot->event.decision.requested_action = "allow";
+ snapshot->event.decision.reason = snapshot_control == 3 ? "native_phase4_matches_overflow" : "native_phase4_matches_complete";
+ snapshot->event.http.transport_result = "not_observable";
+ snapshot->event.flags.eos_seen = 1; snapshot->event.flags.response_committed = 1;
+ snapshot->event.body.bytes_seen = 8; snapshot->event.body.bytes_inspected = 8;
+ if (snapshot_control != 3) {
+   snapshot->rule_count = 2;
+   snapshot->rule_ids[0] = 1250951;
+   snapshot->rule_ids[1] = INT64_C(123456789012345);
+ }
+ return 1;
+}
+#endif
 /* STRUCTS */
 /* FUNCTIONS */
 static int sink_fault_writes, sink_recovered;
@@ -113,6 +150,18 @@ static ssize_t native_sink_fault(void *opaque, const char *data, size_t size) {
  if (sink_recovered) { return (ssize_t)size; }
  errno = EIO; return -1;
 }
+#ifdef HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY
+static int snapshot_fail_after, snapshot_successful_writes, snapshot_write_attempts;
+static ssize_t snapshot_sink_fault(void *opaque, const char *data, size_t size) {
+ (void)opaque;
+ ++snapshot_write_attempts;
+ if (snapshot_successful_writes >= snapshot_fail_after) { errno = EIO; return -1; }
+ assert(memmem(data, size, "native-independent-physical", 27));
+ assert(!memmem(data, size, "native_phase4_matches_complete", 30));
+ ++snapshot_successful_writes;
+ return (ssize_t)size;
+}
+#endif
 struct writer_arg { struct haproxy_modsecurity_htx_filter_config *config; unsigned int index; };
 static void *write_parallel_event(void *opaque) {
  struct writer_arg *arg = opaque;
@@ -126,6 +175,19 @@ static void *write_parallel_event(void *opaque) {
  assert(!ctx.lifecycle.fail_closed);
  return NULL;
 }
+#ifdef HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY
+static void *write_parallel_snapshot(void *opaque) {
+ struct writer_arg *arg = opaque;
+ struct haproxy_modsecurity_htx_filter_context ctx = {0};
+ haproxy_modsecurity_decision decision = {0}; decision.phase = 4;
+ ctx.config = arg->config;
+ snprintf(ctx.lifecycle.transaction_id, sizeof(ctx.lifecycle.transaction_id), "snapshot-%u", arg->index);
+ ctx.transaction = (haproxy_modsecurity_transaction *)ctx.lifecycle.transaction_id;
+ assert(haproxy_modsecurity_htx_write_event(&ctx, &decision));
+ assert(!ctx.lifecycle.fail_closed);
+ return NULL;
+}
+#endif
 int main(void) {
  FILE *sink = fopen("physical-events.jsonl", "w+"); assert(sink != NULL);
  struct haproxy_modsecurity_htx_filter_config cfg = {0};
@@ -138,17 +200,17 @@ int main(void) {
  ctx.response.payload_bytes_seen = (uint64_t)UINT32_MAX - 1U;
  assert(haproxy_modsecurity_htx_append_data(&ctx, payload,
      haproxy_modsecurity_transaction_append_response_body_chunk,
-     &ctx.response.payload_bytes_seen) == 0);
+     &ctx.response.payload_bytes_seen FIXTURE_APPEND_OBSERVATION) == 0);
  assert(ctx.response.payload_bytes_seen == (uint64_t)UINT32_MAX + 3U);
  ctx.response.payload_bytes_seen = UINT64_MAX - 1U;
  assert(haproxy_modsecurity_htx_append_data(&ctx, payload,
      haproxy_modsecurity_transaction_append_response_body_chunk,
-     &ctx.response.payload_bytes_seen) == 0);
+     &ctx.response.payload_bytes_seen FIXTURE_APPEND_OBSERVATION) == 0);
  assert(ctx.response.payload_bytes_seen == UINT64_MAX && append_calls == 2);
  ctx.request.payload_bytes_seen = (uint64_t)SIZE_MAX - 1U;
  assert(haproxy_modsecurity_htx_append_data(&ctx, payload,
      haproxy_modsecurity_transaction_append_request_body_chunk,
-     &ctx.request.payload_bytes_seen) == -1 && append_calls == 2);
+     &ctx.request.payload_bytes_seen FIXTURE_APPEND_OBSERVATION) == -1 && append_calls == 2);
  ctx.lifecycle.error.error_class = MSCONNECTOR_TRANSACTION_ERROR_NONE;
 
  haproxy_modsecurity_decision d = {0};
@@ -180,7 +242,31 @@ int main(void) {
  assert(fseek(sink, 0, SEEK_END) == 0); long before = ftell(sink);
  d.disruptive = 0; d.rule_id = 0;
  haproxy_modsecurity_htx_report_decision("allow", &ctx, &d);
+#ifdef HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY
+ assert(fflush(sink) == 0 && ftell(sink) > before);
+ assert(fseek(sink, before, SEEK_SET) == 0);
+ for (int item = 0; item < 3; ++item) {
+   assert(fgets(line, sizeof(line), sink));
+   assert(strstr(line, "native-independent-physical"));
+   assert(strstr(line, "\"actual_action\":\"\""));
+   assert(strstr(line, "not_observable"));
+   assert(strstr(line, "\"visible_http_status\":0,"));
+   assert(strstr(line, "\"connection_aborted\":false"));
+   assert(strstr(line, "\"body_bytes_seen\":8,"));
+   assert(strstr(line, "\"body_bytes_inspected\":8,"));
+   assert(strstr(line, "\"eos_seen\":true"));
+   assert(strstr(line, "\"response_committed\":true"));
+   assert(!strstr(line, "SECRET-MATCHED-PAYLOAD"));
+   if (item < 2) {
+     assert(strstr(line, "\"event\":\"rule_match\""));
+     assert(strstr(line, item == 0 ? "1250951" : "123456789012345"));
+   } else { assert(strstr(line, "native_phase4_matches_complete")); }
+ }
+ assert(!fgets(line, sizeof(line), sink));
+ assert(fseek(sink, 0, SEEK_END) == 0); before = ftell(sink);
+#else
  assert(ftell(sink) == before); /* Allow does not invent an intervention. */
+#endif
  d.disruptive = 1; d.rule_id = 1250921;
  d.error_class = MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE;
  haproxy_modsecurity_htx_report_decision("error", &ctx, &d);
@@ -189,6 +275,29 @@ int main(void) {
  assert(strstr(line, "invalid_engine_response") != NULL);
  assert(strstr(line, "\"rule_id\":\"\"") != NULL);
  assert(fclose(sink) == 0);
+#ifdef HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY
+ for (snapshot_control = 1; snapshot_control <= 3; ++snapshot_control) {
+   cfg.events_file = tmpfile(); assert(cfg.events_file);
+   msconnector_error_init(&cfg.events_error);
+   struct haproxy_modsecurity_htx_filter_context checked = {0}; checked.config = &cfg;
+   strcpy(checked.lifecycle.transaction_id, "native-independent-physical");
+   haproxy_modsecurity_decision healthy = {0}; healthy.phase = 4;
+   int ok = haproxy_modsecurity_htx_write_event(&checked, &healthy);
+   if (snapshot_control < 3) {
+     assert(!ok && checked.lifecycle.fail_closed && ftell(cfg.events_file) == 0);
+     assert(checked.lifecycle.error.phase == 4);
+   } else {
+     assert(ok && !checked.lifecycle.fail_closed);
+     rewind(cfg.events_file); assert(fgets(line, sizeof(line), cfg.events_file));
+     assert(strstr(line, "observation_incomplete"));
+     assert(!strstr(line, "matches_complete") && !strstr(line, "rule_match"));
+     assert(!fgets(line, sizeof(line), cfg.events_file));
+   }
+   assert(fclose(cfg.events_file) == 0);
+ }
+ snapshot_control = 0;
+ msconnector_error_init(&cfg.events_error);
+#endif
  cookie_io_functions_t ops = {.write = native_sink_fault};
  cfg.events_file = fopencookie(NULL, "w", ops); assert(cfg.events_file != NULL);
  assert(setvbuf(cfg.events_file, NULL, _IONBF, 0) == 0);
@@ -325,10 +434,65 @@ int main(void) {
  }
  assert(count == 32 && seen == 0xffffffffU);
  assert(msconnector_event_file_close(&cfg.events_file, &cfg.events_error));
+#ifdef HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY
+ for (int buffered = 0; buffered <= 1; ++buffered) {
+   for (snapshot_fail_after = 0; snapshot_fail_after <= 2; ++snapshot_fail_after) {
+     snapshot_successful_writes = 0; snapshot_write_attempts = 0;
+     msconnector_error_init(&cfg.events_error);
+     cookie_io_functions_t snapshot_ops = {.write = snapshot_sink_fault};
+     cfg.events_file = fopencookie(NULL, "w", snapshot_ops); assert(cfg.events_file);
+     char buffer[8192];
+     assert(setvbuf(cfg.events_file, buffered ? buffer : NULL, buffered ? _IOFBF : _IONBF,
+         buffered ? sizeof(buffer) : 0U) == 0);
+     struct haproxy_modsecurity_htx_filter_context failed = {0}; failed.config = &cfg;
+     strcpy(failed.lifecycle.transaction_id, "native-independent-physical");
+     /* Retain an earlier independently typed first cause. */
+     failed.lifecycle.error.error_class = MSCONNECTOR_TRANSACTION_ERROR_ENGINE_TIMEOUT;
+     failed.lifecycle.error.phase = 2; failed.lifecycle.error.status = 504;
+     haproxy_modsecurity_decision healthy = {0}; healthy.phase = 4;
+     assert(!haproxy_modsecurity_htx_write_event(&failed, &healthy));
+     assert(failed.lifecycle.fail_closed && cfg.events_error.code == MSCONNECTOR_ERROR_IO);
+     assert(snapshot_successful_writes == snapshot_fail_after);
+     assert(failed.lifecycle.error.error_class == MSCONNECTOR_TRANSACTION_ERROR_ENGINE_TIMEOUT);
+     assert(failed.lifecycle.error.phase == 2 && failed.lifecycle.error.status == 504);
+     int attempts_after_failure = snapshot_write_attempts;
+     assert(!haproxy_modsecurity_htx_write_event(&failed, &healthy));
+     assert(snapshot_successful_writes == snapshot_fail_after);
+     assert(snapshot_write_attempts == attempts_after_failure);
+     msconnector_error closing; msconnector_error_init(&closing);
+     (void)msconnector_event_file_close(&cfg.events_file, &closing);
+   }
+ }
+ msconnector_error_init(&cfg.events_error);
+ cfg.events_file = tmpfile(); assert(cfg.events_file);
+ for (unsigned int i = 0; i < 32; ++i) {
+   args[i] = (struct writer_arg){&cfg, i};
+   assert(pthread_create(&threads[i], NULL, write_parallel_snapshot, &args[i]) == 0);
+ }
+ for (int i = 0; i < 32; ++i) assert(pthread_join(threads[i], NULL) == 0);
+ rewind(cfg.events_file); count = 0; seen = 0;
+ while (fgets(line, sizeof(line), cfg.events_file)) {
+   char *id = strstr(line, "snapshot-"); unsigned int index = 99;
+   assert(id && sscanf(id, "snapshot-%u", &index) == 1 && index < 32);
+   assert((seen & (1U << index)) == 0); seen |= 1U << index;
+   assert(strstr(line, "1250951") && strstr(line, "\"event\":\"rule_match\""));
+   for (int item = 1; item <= 2; ++item) {
+     assert(fgets(line, sizeof(line), cfg.events_file));
+     id = strstr(line, "snapshot-"); unsigned int next = 99;
+     assert(id && sscanf(id, "snapshot-%u", &next) == 1 && next == index);
+     assert(strstr(line, item == 1 ? "123456789012345" : "native_phase4_matches_complete"));
+   }
+   ++count;
+ }
+ assert(count == 32 && seen == 0xffffffffU);
+ assert(msconnector_event_file_close(&cfg.events_file, &cfg.events_error));
+#endif
  assert(pthread_mutex_destroy(&cfg.events_lock) == 0);
  return 0;
 }
 '''
+        append_observation = ", NULL" if "haproxy_modsecurity_decision *observed_decision" in source else ""
+        program = "#define FIXTURE_APPEND_OBSERVATION " + append_observation + "\n" + program
         program = program.replace("/* STRUCTS */", structs).replace("/* FUNCTIONS */", "\n".join(bodies)).replace("/* SETUP */", setup)
         temp_root = Path(os.environ.get("TMPDIR", str(storage_root("tmp"))))
         temp_root.mkdir(parents=True, exist_ok=True)
@@ -377,6 +541,39 @@ int main(void) {
         replacement = "(void)event; (void)line; ok = 1;"
         result = self.compile_probe(source.replace(old, replacement, 1))
         self.assertNotEqual(result.returncode, 0, "physical writer omission survived")
+
+    def test_omitted_phase4_snapshot_or_record_is_detected(self):
+        source = FILTER.read_text()
+        call = "ok = haproxy_modsecurity_htx_write_response_body_snapshot(ctx, line, sizeof(line));"
+        self.assertIn(call, source)
+        mutations = (
+            source.replace(call, "(void)haproxy_modsecurity_htx_write_response_body_snapshot; ok = 1;", 1),
+            source.replace("for (size_t index = 0U; index < snapshot.rule_count; ++index)",
+                           "for (size_t index = 1U; index < snapshot.rule_count; ++index)", 1),
+            source.replace("return msconnector_event_write_jsonl_stream(&snapshot.event, config->events_file,\n        line, line_size, &config->events_error);",
+                           "return 1;", 1),
+        )
+        for mutated in mutations:
+            with self.subTest(mutation=mutations.index(mutated)):
+                self.assertNotEqual(mutated, source)
+                result = self.compile_probe(mutated)
+                self.assertNotEqual(result.returncode, 0, "P4 snapshot omission survived")
+
+    def test_phase4_writer_cannot_invent_host_outcome_or_retry_sticky_sink(self):
+        source = FILTER.read_text()
+        sticky = "if (haproxy_modsecurity_htx_event_sink_failed(ctx, decision ? decision->phase : 0)) { return 0; }"
+        self.assertEqual(source.count(sticky), 1)
+        replacements = (
+            ("event = snapshot.event;", "event = snapshot.event; event.http.visible_http_status = 200;"),
+            ("event = snapshot.event;", "event = snapshot.event; event.flags.connection_aborted = 1;"),
+            ("event = snapshot.event;", "event = snapshot.event; event.body.bytes_inspected = 7;"),
+            (sticky, "if (decision && !decision->disruptive && decision->phase == 4) { msconnector_error_init(&config->events_error); clearerr(config->events_file); } else " + sticky),
+        )
+        for index, (old, new) in enumerate(replacements):
+            with self.subTest(mutation=index):
+                self.assertIn(old, source)
+                result = self.compile_probe(source.replace(old, new, 1))
+                self.assertNotEqual(result.returncode, 0, "invented outcome or repeated failed write survived")
 
 # Parent default discovery uses the one admitted active-case inventory.
 if __import__("os").environ.get("ON_DEMAND_TESTS") != "1":

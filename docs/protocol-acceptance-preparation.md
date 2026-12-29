@@ -145,6 +145,24 @@ observer from a verified source copy. Production source bytes remain unchanged.
 Its manifest retains the historical build identity, exact transformation and
 source/archive/library/binary hashes; reused outputs need fresh source admission.
 
+For native HTX, admission logs bind the complete native transaction ID to the
+host stream counter. Access `%rt` supplies that counter, not a complete native
+ID. The reader requires a unique binding for peer, target and follow-up.
+Malformed, duplicate or foreign records fail admission.
+
+The postcommit HTX campaign explicitly uses `text/event-stream` responses and
+matching native MIME rules. Ordinary small responses use the separate held
+route. Off requires the original native deny, an exact native abort witness
+and the observed truncated body/reset; Safe requires logging with forwarding.
+
+Healthy P4 snapshots require actual EOS and a complete error-free native Allow
+lifecycle. They contain only native logged RuleMessages added by P4, in order,
+followed by one completion; `nolog` matches are outside that API. The actual
+retained native body length supplies inspected bytes, including zero for an
+excluded MIME type and a shorter ProcessPartial prefix. Missing optional APIs,
+overflow or inconsistent snapshots remain explicitly incomplete. Engine
+observations never claim a client-visible host action.
+
 A verified TLS 1.3/ALPN-h2 raw-frame client holds peer stream 1 while target
 stream 3 runs, then uses stream 5 for follow-up. It decodes native HPACK status
 headers using the admitted libnghttp2 ABI and rejects missing/duplicate status,

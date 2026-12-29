@@ -31,7 +31,10 @@ class Upstream(ThreadingHTTPServer):
     daemon_threads = False
     block_on_close = True
 
-    def __init__(self, scenario, paths):
+    def __init__(self, scenario, paths, *, content_type="text/plain"):
+        if content_type not in ("text/plain", "text/event-stream"):
+            raise ValueError("unsupported protocol fixture media type")
+        self.content_type = content_type
         self.scenario, self.paths = scenario, paths
         self.release = threading.Event()
         self.peer_release = threading.Event()
@@ -155,9 +158,9 @@ class Handler(BaseHTTPRequestHandler):
         tail = response_tail(name, state.scenario)
         if state.scenario in {"phase4-off", "phase4-sentinel", "limit-reject", "limit-high-control", "limit-mime-control"}:
             row.update(fixture_body_bytes=len(first + tail), fixture_body_sha256=hashlib.sha256(first + tail).hexdigest(),
-                       fixture_content_type="text/plain")
+                       fixture_content_type=state.content_type)
         self.send_response(200)
-        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Type", state.content_type)
         self.send_header("Content-Length", str(len(first) + len(tail)))
         blocked = name == "target" and state.scenario == "phase3"
         self.send_header("X-Modsec-Upstream", "block" if blocked else "allow")

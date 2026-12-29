@@ -74,6 +74,8 @@ class HAProxyLibModSecurityCompatibilityTests(unittest.TestCase):
             "int msc_process_response_headers(Transaction *, int, const char *);",
             "int msc_append_response_body(Transaction *, const unsigned char *, size_t);",
             "int msc_process_response_body(Transaction *);",
+            "size_t msc_get_request_body_length(Transaction *);",
+            "size_t msc_get_response_body_length(Transaction *);",
             "int msc_intervention(Transaction *, ModSecurityIntervention *);",
             "void msc_intervention_cleanup(ModSecurityIntervention *);",
             "void msc_transaction_cleanup(Transaction *);",
@@ -81,6 +83,7 @@ class HAProxyLibModSecurityCompatibilityTests(unittest.TestCase):
         if not omit_baseline_logging:
             declarations.append("int msc_process_logging(Transaction *);")
         if optional_declaration:
+            declarations.append("size_t msc_get_rules_messages_size(const Transaction *);")
             declarations.append(
                 "size_t msc_get_rules_messages_rule_ids(const Transaction *, int64_t *, size_t);"
             )
@@ -138,6 +141,8 @@ class HAProxyLibModSecurityCompatibilityTests(unittest.TestCase):
             "int msc_process_response_headers(Transaction *value, int status, const char *protocol) { (void)value; (void)status; (void)protocol; return 1; }",
             "int msc_append_response_body(Transaction *value, const unsigned char *data, size_t length) { (void)value; (void)data; (void)length; return 1; }",
             "int msc_process_response_body(Transaction *value) { (void)value; return 1; }",
+            "size_t msc_get_request_body_length(Transaction *value) { (void)value; return 0; }",
+            "size_t msc_get_response_body_length(Transaction *value) { (void)value; return 0; }",
             "int msc_intervention(Transaction *value, ModSecurityIntervention *intervention) { (void)value; if (intervention != 0) memset(intervention, 0, sizeof(*intervention)); return 0; }",
             "void msc_intervention_cleanup(ModSecurityIntervention *intervention) { (void)intervention; }",
             "void msc_transaction_cleanup(Transaction *value) { (void)value; }",
@@ -147,6 +152,7 @@ class HAProxyLibModSecurityCompatibilityTests(unittest.TestCase):
                 "int msc_process_logging(Transaction *value) { (void)value; return 1; }"
             )
         if optional_symbol:
+            definitions.append("size_t msc_get_rules_messages_size(const Transaction *value) { (void)value; return 1; }")
             definitions.append(
                 "size_t msc_get_rules_messages_rule_ids(const Transaction *value, int64_t *ids, size_t capacity) { (void)value; if (capacity > 0U && ids != 0) ids[0] = 42; return capacity > 0U ? 1U : 0U; }"
             )

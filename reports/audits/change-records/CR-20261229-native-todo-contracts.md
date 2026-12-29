@@ -1,0 +1,88 @@
+# Change Record: native TODO test contracts
+
+**Language:** English | [Deutsch](CR-20261229-native-todo-contracts.de.md)
+
+## Identity
+
+| Field | Value |
+| --- | --- |
+| Change ID | CR-20261229-native-todo-contracts |
+| Date (UTC) | 2026-12-29 |
+| Base revision | `148db4ecbfa8949e1716ed5cd1fd28597baea37d` |
+
+## Motivation and problem statement
+
+TODO review exposed stale Apache harness paths/fingerprint, lighttpd dependency
+extraction and native HTX H2 assumptions. The real H2 run also required a
+missing Parent-owned healthy P4 observation producer.
+
+## Affected components and security boundaries
+
+Framework-owned extraction, controlled fixtures, real-engine tests, H2
+observer/reader/bundle and paired documentation. Native implementation remains
+Parent-owned. MRTS and Parent pins are unchanged.
+
+## Acceptance criteria
+
+Preserve strict compilation, all existing native negative controls, complete
+source ownership and the unchanged automatic 100-case hard cap. Require genuine
+native P4 observations and a clean source-bound runtime bundle.
+
+## Alternatives considered
+
+Do not delete failing methods, invent completion events or weaken source
+admission. Replace removed paths/obsolete assumptions with their current native
+contracts and retain the failing historical attempts.
+
+## Implementation decision
+
+Use the maintained Apache harness and descriptor identities, retaining close
+errors and mutations. Refresh the reviewed fingerprint of the unchanged
+checker. Extract actual lighttpd dependencies. Retain all eleven native H2 mode
+methods while removing retired companion branches. Bind full native IDs to
+actual host counters; require explicit streaming MIME, original upstream body
+identity, exact Off enforcement and real native P4 snapshots. Missing or
+incomplete observations cannot qualify. Controlled writer seams remain distinct
+from real-engine getter and client-visible native wire proof.
+
+## Changed files and tests
+
+The focused extraction, fixture, observer/reader/bundle and Apache/HTX test
+modules accompany canonical metadata and paired preparation documentation.
+No product or MRTS source is moved into the Framework.
+
+## Commands and results
+
+Separate Apache process-guard, Common-adoption and controlled lighttpd runs
+passed. The latest exact Off-boundary negative control passed with thirty-one
+H2 contract methods. Six real-engine P4 snapshot methods passed. Final writer,
+metadata, lint and clean committed-pair H2 evidence are required before delivery;
+their results are recorded against actual source identities.
+
+## Security impact
+
+No namespace, compiler-warning, source-admission, default-budget or sink-error
+rule is weakened. Additional native observations remain a private follow-up
+until maintainer release; this record is not publication approval.
+
+## Documentation and runtime evidence
+
+The paired preparation guide explains observer binding, streaming MIME and the
+native logged-message scope. A passing dirty-worktree case report is not a
+qualified bundle; the clean-source gate remains mandatory.
+
+## Checks not run
+
+Published-head CI, official Parent pin adoption, six lighttpd stability profiles
+and the broader historical load matrix remain separate obligations.
+
+## Limitations and residual risk
+
+Specialists remain explicitly on-demand. Active selection remains sixty-six
+executions and one hundred cases. No capability promotion or four-host
+production release follows from these changes.
+
+## Final diff and review status
+
+Independent review identified writer/extractor dependencies and additional
+negative controls, which are verified before delivery. No merge is implied.

@@ -13,15 +13,13 @@ import tempfile
 import unittest
 
 from modsecurity_connector_tests.checker_fixture_repository import fixture_environment
+import modsecurity_connector_ci.checks.connectors.apache.apache_common_adoption_base as checker_base
 
 
 ROOT = connector_root()
 CHECKER_DIRECTORY = source_path('ci/checks/connectors/apache', root=ROOT)
 APACHE_DIRECTORY = source_path('connectors/apache', root=ROOT)
 FILTERS_RELATIVE_PATH = Path("connectors/apache/src/msc_filters.c")
-
-
-import modsecurity_connector_ci.checks.connectors.apache.apache_common_adoption_base as checker_base
 
 
 def replace_once(path: Path, old: str, new: str) -> None:
@@ -85,13 +83,12 @@ class ApacheAdoptionCheckBatchingTests(unittest.TestCase):
             else:
                 normalized.append(node)
         tree.body = normalized
-        # Reviewed c5993ed9 policy plus the six source-context migrations.
-        # The only new semantic delta is phase4_append_observation_contract
-        # and replacement of the response SIZE_MAX token by that strict helper.
-        # All other predicates/messages/order remain unchanged; the dedicated
-        # Phase4 mutations below prove the replacement fails closed.
+        # Pin the current reviewed checker, including the 8f7c8b1c hold/EOS
+        # predicates and the earlier source-context/style migrations. The old
+        # fingerprint predated those changes. Python 3.14 and 3.15 produce this
+        # same normalized AST; keep predicate/message/order mutations below.
         digest = hashlib.sha256(reviewed_ast_dump(tree).encode()).hexdigest()
-        self.assertEqual(digest, "c02478e7b50b10f7c3ce509217aeec9c069975c15bd73521e0ea998170ff3ae7")
+        self.assertEqual(digest, "8494479b1c232b032c652dab361c4350cdab1b4fbb03504565ef72eb2f4b06f6")
 
     def test_reviewed_dump_retains_every_semantic_change(self) -> None:
         source = "checks.append((predicate == 1, 'first'))\nchecks.append((other, 'second'))"

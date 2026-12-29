@@ -27,6 +27,7 @@ EXTRA_CASES = ("phase4_off", "limit_reject", "limit_high_control", "limit_mime_c
 CASES = DEFAULT_CASES + EXTRA_CASES
 LIMIT_CASES = EXTRA_CASES[1:]
 LIMIT_TAIL = b"bounded-response-tail-00000"
+STREAM_CONTENT_TYPE = "text/event-stream"
 
 
 def phase4_mode(case):
@@ -41,11 +42,13 @@ def phase4_mode(case):
 def rendered_rules(framework, case):
     require(case in CASES, "unknown H2 rules case")
     rules = (framework / "tests/rules/protocol-acceptance.conf").read_text()
+    require(rules.count("SecResponseBodyMimeType text/plain") == 1,
+            "canonical H2 MIME directive changed")
+    # This route proves postcommit streaming. Small ordinary held responses
+    # have a separate runner and must not deadlock this first-byte barrier.
+    mime = "application/json" if case == "limit_mime_control" else STREAM_CONTENT_TYPE
+    rules = rules.replace("SecResponseBodyMimeType text/plain", "SecResponseBodyMimeType " + mime)
     if case in LIMIT_CASES:
-        require(rules.count("SecResponseBodyMimeType text/plain") == 1,
-                "canonical H2 MIME directive changed")
-        mime = "application/json" if case == "limit_mime_control" else "text/plain"
-        rules = rules.replace("SecResponseBodyMimeType text/plain", "SecResponseBodyMimeType " + mime)
         limit = 64 if case == "limit_high_control" else 32
         rules += f"\nSecResponseBodyLimit {limit}\nSecResponseBodyLimitAction Reject\n"
     rules += '\nSecRule RESPONSE_BODY "@contains acceptance-prefix-" "id:1100302,phase:4,pass,log,t:none"\n'
@@ -146,11 +149,11 @@ def expected_response_entity(case):
     if case in ("phase1", "phase2", "phase3"):
         # Pinned HAProxy 3.2.26 default 403 entity (src/http.c HTTP_ERR_403).
         return b"<html><body><h1>403 Forbidden</h1>\nRequest forbidden by administrative rules.\n</body></html>\n"
-    if case in ("phase4_safe", "phase4_off"):
+    if case == "phase4_safe":
         return prefix + b"no-crs-response-body-marker"
     if case in LIMIT_CASES:
         return prefix + LIMIT_TAIL
-    if case in ("phase4_strict", "client_cancel", "upstream_reset"):
+    if case in ("phase4_strict", "phase4_off", "client_cancel", "upstream_reset"):
         return prefix
     require(case == "allow", "unknown H2 entity contract")
     return prefix + b"complete"
@@ -204,7 +207,7 @@ def _validate_response_streams(case, wire):
             entity = entity[:size]
         frames = _wire_stream_entity(wire, stream, entity)
         _wire_stream_terminal(wire, stream, frames,
-                              reset=stream == 3 and case in ("phase4_strict", "upstream_reset"),
+                              reset=stream == 3 and case in ("phase4_strict", "phase4_off", "upstream_reset"),
                               cancelled=stream == 3 and case == "client_cancel",
                               observed_reset=stream == 3 and case == "limit_reject")
 
@@ -318,7 +321,9 @@ def _case_proof(root, profile, case, run_id, framework, hashes):
             and preflight.get("evidence_kind") == "preflight"
             and preflight.get("profile") == "haproxy-htx",
             "host context preflight missing")
-    wire = _json(raws["wire.json"]); cleanup = _json(raws["cleanup.json"]); roles = _json(raws["roles.json"])
+    wire = _json(raws["wire.json"])
+    cleanup = _json(raws["cleanup.json"])
+    roles = _json(raws["roles.json"])
     require(wire.get("tls_version") == "TLSv1.3", "TLS1.3 witness required")
     require(roles.get("run_id") == run_id and roles.get("case") == case and roles.get("profile") == profile,
             "process role run/profile/case identity mismatch")

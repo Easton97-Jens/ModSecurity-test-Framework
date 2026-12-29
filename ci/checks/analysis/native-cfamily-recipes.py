@@ -69,12 +69,14 @@ HOST_FUNCTIONS = (
     "event_reason",
     "event_eos",
     "phase4_mode_name",
+    "held_rule",
     "prepare_event",
     "event_sink_failed",
     "write_optional_late_event",
     "is_optional_late_event",
     "record_event_failure",
     "prepare_request_body_event",
+    "write_response_body_snapshot",
     "write_event",
     "report_decision",
     "enforces_late_decision",
@@ -88,6 +90,7 @@ HOST_FUNCTIONS = (
     "apply_precommit_decision",
     "fail_closed_precommit",
     "abort_response_stream",
+    "abort_held_connection",
     "fail_closed_postcommit",
     "fail_closed_request_phase",
     "apply_precommit_decision_or_fail_closed",
@@ -126,10 +129,14 @@ def materialize_host_includes(source: str, output: Path) -> dict[str, str]:
             "typedef int (*haproxy_modsecurity_htx_append_body_chunk)"
         )
     ]
+    structs = ("#define FIXTURE_HELD_RULE_POLICY "
+               + str(int("haproxy_modsecurity_htx_held_rule(" in source)) + "\n" + structs)
     hold_state = source.index("enum haproxy_modsecurity_htx_hold_state {")
     structs += source[hold_state : source.index("};", hold_state) + 2]
     bodies = []
     for suffix in HOST_FUNCTIONS:
+        if suffix in {"write_response_body_snapshot", "held_rule", "abort_held_connection"} and "haproxy_modsecurity_htx_" + suffix + "(" not in source:
+            continue
         body = definition(source, "haproxy_modsecurity_htx_" + suffix)
         start = source.index(body)
         previous = source[source.rfind("\n", 0, start - 1) + 1 : start].strip()
@@ -173,6 +180,8 @@ LIGHTTPD_NATIVE_HOLD_FUNCTIONS = (
     "mod_msconnector_redirect_location",
     "mod_msconnector_set_location",
     "mod_msconnector_host_rejected_request_body",
+    "mod_msconnector_abort_held_connection",
+    "mod_msconnector_complete_held_response",
 )
 
 
@@ -199,7 +208,9 @@ def lighttpd_parts(native: str) -> dict[str, str]:
         opening = native.index("{", start)
         end = matching(native, opening, "{", "}")
         definitions.append(native[start : end + 1])
-    return {"native-lighttpd-definitions.inc": "\n".join(definitions)}
+    held_policy = int("mod_msconnector_complete_held_response" in names)
+    return {"native-lighttpd-definitions.inc":
+            f"#define FIXTURE_HELD_RULE_POLICY {held_policy}\n" + "\n".join(definitions)}
 
 
 def write_lighttpd_includes(parts: dict[str, str], output: Path) -> dict[str, str]:

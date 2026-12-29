@@ -153,6 +153,26 @@ unverändert. Das Manifest erhält die historische Buildidentität, exakte
 Transformation und Quell-/Archiv-/Bibliotheks-/Binärhashes; wiederverwendete
 Ausgaben benötigen eine frische Quellenzulassung.
 
+Für natives HTX binden Aufnahmeprotokolle die vollständige native Transaktions-ID
+an den Host-Streamzähler. Access `%rt` liefert diesen Zähler, keine vollständige
+native ID. Der Reader verlangt eine eindeutige Bindung für Peer, Target und
+Folgezugriff. Fehlerhafte, doppelte oder fremde Datensätze scheitern an der Zulassung.
+
+Die Postcommit-HTX-Kampagne verwendet ausdrücklich `text/event-stream`-Antworten
+mit passenden nativen MIME-Regeln. Kleine gewöhnliche Antworten nutzen die
+getrennte Held-Route. Off verlangt das originale native Deny, einen exakten
+nativen Abort-Nachweis und den beobachteten verkürzten Body/Reset; Safe verlangt
+Protokollierung mit Weiterleitung.
+
+Gesunde P4-Snapshots verlangen tatsächliches EOS und einen vollständigen
+fehlerfreien nativen Allow-Lebenszyklus. Sie enthalten nur native geloggte
+RuleMessages, die P4 in Reihenfolge hinzufügte, gefolgt von genau einem Abschluss;
+`nolog`-Treffer liegen außerhalb dieser API. Die tatsächliche nativ gespeicherte
+Bodylänge liefert die inspizierten Bytes, einschließlich null bei ausgeschlossener
+MIME-Art und eines kürzeren ProcessPartial-Präfixes. Fehlende optionale APIs,
+Überlauf oder inkonsistente Snapshots bleiben ausdrücklich unvollständig.
+Engine-Beobachtungen behaupten keine clientseitig sichtbare Hostaktion.
+
 Ein TLS-1.3/ALPN-h2-verifizierender Rohframeclient hält Peer-Stream 1, während
 Target-Stream 3 läuft, und verwendet Stream 5 für den Folgezugriff. Er dekodiert
 native HPACK-Statusheader über die zugelassene libnghttp2-ABI und weist fehlende/
