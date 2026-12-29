@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "6eda4d098ea9d077a355696af133852a566076cdf282b4642ca70b68fa65e99a",
+  "inventory_sha256": "76705397bfa3e82ab0630f9d66977d8c0045b2f398edbd8fdd3f267a889e7654",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -3950,7 +3950,7 @@
         "modsecurity_connector_tests.test_native_sonar_null_guards.NativeSonarNullGuardTests.test_lighttpd_null_guard_omissions_are_detected"
       ],
       "source": "tests/test_native_sonar_null_guards.py",
-      "source_sha256": "90a2ebb3a3214abd366be255cfbb28f71ffd7e814e784060f9c21bb54a750946"
+      "source_sha256": "46c3be79040c9c421ab71f5de8a17af000e11a77a1c77140baae26e5d4e316b2"
     },
     {
       "contains_selected_definitions": [],
