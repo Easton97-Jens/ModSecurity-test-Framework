@@ -1225,3 +1225,38 @@ Abhängigkeits-/Konfigurationshülle, ungepufferte Pfade, disruptive physische
 Aktionen und vollständige Profile bleiben offen. COMMIT/HostOutcome wird nicht
 abgeleitet. Der alte Null-Native-SDK-Modus bleibt gleich. Vollständige
 Profilabnahme bleibt 0/10.
+
+### Apache-Worker-Beobachtungsdiagnose: reiner Quellkandidat
+
+Die Apache-Lane erhält ein privates `worker_observation_failure` nur für vier
+geschlossene Fehlercodes: `worker_process_group_mismatch`,
+`worker_thread_credentials_mismatch`, `worker_process_count_mismatch` und
+`worker_process_credentials_mismatch`. Verfügbare Beobachtungen sind auf
+numerische Master-/Worker-/TID-Kennungen, vier UID-/GID-Werte und höchstens acht
+Worker-Datensätze mit jeweils 64 Thread-IDs begrenzt; die tatsächlich beobachtete
+Worker-Anzahl bleibt separat. `verified_pgid` hält die erfolgreiche bestehende
+Basis-Gruppenprüfung fest. Lehnt diese unveränderte Basisprüfung vor Rückgabe
+ihres Snapshots ab, ist `snapshot_available` falsch: abgelehnte Worker-PID und
+beobachtete PGID werden nicht erfunden oder später rekonstruiert. Ein
+Threadfehler erhält die bereits gelesenen Prozess- und betroffenen
+Thread-Credentials vor der Ablehnung. Beliebige Exceptionmeldungen, fremde
+Felder und Payloads werden nicht exportiert.
+
+Dies ändert ausschließlich Diagnosedetails. Die ursprüngliche Kategorie
+`NativeLaneError`, FAIL/Exit 1, Cleanup, exakte Zwei-Worker-/Prozess-/Thread-
+Prüfungen, sechs ungültige Konfigurationskontrollen, zwei reine MPM-Syntax-
+Kontrollen und alle bestehenden Fristen bleiben erhalten. Es gibt kein Polling,
+keine neue Readiness-Anfrage, keine Fristverlängerung, keine Änderung gemeinsamer
+Helper oder der Native-SDK-/Parent-Implementierung.
+
+Zwei fokussierte Regressionen scheitern zunächst im tatsächlichen `run_lane`
+und den ursprünglichen Worker-Beobachtungspfaden am fehlenden Detail; dieselben
+Tests und alle 29 bestehenden Guards bestehen danach zusammen mit vier weiteren
+Diagnoseguards: insgesamt 35 Guardmethoden. Die gewählte Framework-Umgebung hat
+kein installiertes `coverage.py`; Coverage bleibt NOT_RUN, ohne projektweite
+80%-Behauptung oder Werkzeuginstallation. Der ursprüngliche Fehler aus Kohorte
+17 auf Parent `567686a6` / Framework `c3315939` bleibt unverändert und
+unklassifiziert. Dieser Kandidat beweist weder einen Startup-Race noch einen
+nativen Fix. Für den Diagnosekandidaten liefen kein Rust-Build, kein erneuter
+Apache-Hoststart und keine neue kanonische Abnahme; Root besitzt den folgenden
+Quellcheckpoint, Review und separat zugelassenen diagnostischen Hostlauf.

@@ -120,5 +120,131 @@ class ApacheNativeGuardTests(unittest.TestCase):
                     _validate_events(rows, "native-fixture", workers, **options)
 
 
+    def run_worker_failure(self, action):
+        from contextlib import redirect_stdout
+        import io
+
+        with tempfile.TemporaryDirectory() as directory:
+            lane = SimpleNamespace(directory=Path(directory),
+                receipt={"status": "NOT_RUN", "checks": [], "cleanup": {}},
+                cleanup_calls=0)
+            def execute():
+                action()
+                return 0
+            def cleanup():
+                lane.cleanup_calls += 1
+                lane.receipt["cleanup"]["complete"] = True
+            lane.execute, lane.cleanup = execute, cleanup
+            lane.verify_final = mock.Mock(side_effect=AssertionError("failed lane must not finalize"))
+            with redirect_stdout(io.StringIO()):
+                code = native.run_lane(SimpleNamespace(), lane_factory=lambda _args: lane)
+            raw = (lane.directory / "summary.json").read_text()
+            summary = json.loads(raw)
+            self.assertEqual(code, 1)
+            self.assertEqual(summary["status"], "FAIL")
+            self.assertEqual(summary["reason"], "NativeLaneError")
+            self.assertEqual(summary["exit_code"], 1)
+            self.assertEqual(summary["cleanup"], {"complete": True})
+            self.assertEqual(lane.cleanup_calls, 1)
+            lane.verify_final.assert_not_called()
+            return summary, raw
+
+    def test_runner_retains_real_base_group_guard_code_without_inventing_snapshot(self):
+        from connector_native_tests import native_common
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            children = root / "123/task/123/children"
+            children.parent.mkdir(parents=True)
+            children.write_text("201\n")
+            status = root / "201/status"
+            status.parent.mkdir(parents=True)
+            status.write_text("Uid:\t65534\t65534\t65534\t65534\nGid:\t65534\t65534\t65534\t65534\n")
+            def proc_path(name):
+                self.assertTrue(str(name).startswith("/proc/"))
+                return root / str(name).removeprefix("/proc/")
+            with mock.patch.object(native_common, "Path", side_effect=proc_path), \
+                    mock.patch.object(native_common.os, "getpgid", return_value=999) as pgid:
+                summary, _ = self.run_worker_failure(lambda: native.observe_workers(123))
+            pgid.assert_called_once_with(201)
+            self.assertIn("worker_observation_failure", summary)
+            failure = summary["worker_observation_failure"]
+            self.assertEqual(failure["code"], "worker_process_group_mismatch")
+            self.assertEqual(failure["master_pid"], 123)
+            self.assertFalse(failure["snapshot_available"])
+            self.assertNotIn("workers", failure)
+            self.assertNotIn("observed_pgid", failure)
+
+    def test_runner_retains_actual_thread_credential_observation_before_rejection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for tid, uid in ((201, 65534), (202, 1234)):
+                status = root / f"201/task/{tid}/status"
+                status.parent.mkdir(parents=True)
+                status.write_text(f"Uid:\t{uid}\t{uid}\t{uid}\t{uid}\nGid:\t65534\t65534\t65534\t65534\n")
+            def proc_path(name):
+                self.assertTrue(str(name).startswith("/proc/"))
+                return root / str(name).removeprefix("/proc/")
+            workers = [{"pid": 201, "Uid": [65534] * 4, "Gid": [65534] * 4}]
+            with mock.patch.object(native, "_workers", return_value=workers), \
+                    mock.patch.object(native, "Path", side_effect=proc_path):
+                summary, _ = self.run_worker_failure(lambda: native.observe_workers(123))
+            self.assertIn("worker_observation_failure", summary)
+            failure = summary["worker_observation_failure"]
+            self.assertEqual(failure["code"], "worker_thread_credentials_mismatch")
+            self.assertEqual(failure["worker_count"], 1)
+            self.assertEqual(failure["workers"][0]["Uid"], [65534] * 4)
+            self.assertEqual(failure["failed_thread"], {
+                "worker_pid": 201, "tid": 202, "Uid": [1234] * 4, "Gid": [65534] * 4})
+
+    def test_runner_distinguishes_exact_worker_count_rejection(self):
+        workers = [{"pid": 201, "Uid": [65534] * 4, "Gid": [65534] * 4,
+                    "thread_ids": [201, 202]}]
+        with mock.patch.object(native, "observe_workers", return_value=workers) as observed:
+            summary, _ = self.run_worker_failure(lambda: native.verified_workers(123, 65534, 65534))
+        observed.assert_called_once_with(123)
+        failure = summary["worker_observation_failure"]
+        self.assertEqual(failure["code"], "worker_process_count_mismatch")
+        self.assertEqual(failure["worker_count"], 1)
+        self.assertEqual(failure["workers"][0]["thread_ids"], [201, 202])
+
+    def test_runner_distinguishes_process_uid_and_gid_rejection(self):
+        for field in ("Uid", "Gid"):
+            workers = [{"pid": 201, "Uid": [65534] * 4, "Gid": [65534] * 4},
+                       {"pid": 301, "Uid": [65534] * 4, "Gid": [65534] * 4}]
+            workers[1][field] = [1234] * 4
+            with self.subTest(field=field), mock.patch.object(native, "observe_workers", return_value=workers):
+                summary, _ = self.run_worker_failure(lambda: native.verified_workers(123, 65534, 65534))
+            failure = summary["worker_observation_failure"]
+            self.assertEqual(failure["code"], "worker_process_credentials_mismatch")
+            self.assertEqual(failure["worker_count"], 2)
+            self.assertEqual(failure["workers"][1][field], [1234] * 4)
+
+    def test_failure_numeric_projection_is_bounded_and_excludes_arbitrary_fields(self):
+        marker = "synthetic-arbitrary-marker-must-not-be-exported"
+        workers = [{"pid": i, "Uid": [65534, marker, 65534, 65534],
+                    "Gid": [65534] * 8, "thread_ids": list(range(100)),
+                    "unrelated": marker} for i in range(201, 221)]
+        with mock.patch.object(native, "observe_workers", return_value=workers):
+            summary, raw = self.run_worker_failure(lambda: native.verified_workers(123, 65534, 65534))
+        failure = summary["worker_observation_failure"]
+        self.assertEqual(failure["code"], "worker_process_count_mismatch")
+        self.assertEqual(failure["worker_count"], 20)
+        self.assertEqual(len(failure["workers"]), 8)
+        self.assertEqual(len(failure["workers"][0]["thread_ids"]), 64)
+        self.assertEqual(failure["workers"][0]["Gid"], [65534] * 4)
+        self.assertNotIn(marker, raw)
+        self.assertNotIn("unrelated", raw)
+
+    def test_unknown_freeform_native_error_is_not_exported_as_diagnostic_detail(self):
+        marker = "synthetic-freeform-error-must-not-be-exported"
+        def failed():
+            raise native.NativeLaneError(marker)
+        summary, raw = self.run_worker_failure(failed)
+        self.assertNotIn(marker, raw)
+        self.assertNotIn("worker_observation_failure", summary)
+
+
+
 if __name__ == "__main__":
     unittest.main()

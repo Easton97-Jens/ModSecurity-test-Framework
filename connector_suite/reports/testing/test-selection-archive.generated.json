@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10152,
+  "on_demand_definition_count": 10158,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14464,10 +14464,16 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_selected_mpm_keeps_two_processes_and_distinct_thread_capacity",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_negative_variant_renders_its_target_from_every_selected_mpm",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_literal_paths_accept_spaces_but_reject_config_syntax",
-        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_apache_events_require_apache_identity_and_its_observed_worker"
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_apache_events_require_apache_identity_and_its_observed_worker",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_retains_real_base_group_guard_code_without_inventing_snapshot",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_retains_actual_thread_credential_observation_before_rejection",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_distinguishes_exact_worker_count_rejection",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_distinguishes_process_uid_and_gid_rejection",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_failure_numeric_projection_is_bounded_and_excludes_arbitrary_fields",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_unknown_freeform_native_error_is_not_exported_as_diagnostic_detail"
       ],
       "source": "framework/tests/connector_adapter/test_apache_native_lane.py",
-      "source_sha256": "84bfa1311689036ffd6de29486557db86a64ad8992a07414bf87ce4c4d7a8097"
+      "source_sha256": "f1ad74e74c62d9b6218ceb4bf2d6f8dd6c2f1005c8d9376b94025d9ea6cc876e"
     },
     {
       "contains_selected_definitions": [],

@@ -2119,3 +2119,35 @@ Host evidence stays at d11/0c3; no unchanged Native/WASI host run is repeated.
 The old f8 canonical result is not relabelled. Root owns normal publication
 and new-head CI; recorded Framework42 and MRTS488 are unchanged. Whole-profile
 acceptance remains 0/10.
+
+### Apache worker observation diagnostics: source-only candidate
+
+The Apache lane retains a private `worker_observation_failure` only for four
+closed failure codes: `worker_process_group_mismatch`,
+`worker_thread_credentials_mismatch`, `worker_process_count_mismatch` and
+`worker_process_credentials_mismatch`. Available observations are limited to
+numeric master/worker/TID identifiers, four UID/GID values and at most eight
+worker records with 64 thread IDs each; the actual observed worker count stays
+separate. `verified_pgid` records the successful existing base group check.
+If that unchanged base guard rejects before returning its snapshot,
+`snapshot_available` is false: no rejected worker PID or observed PGID is
+invented or reconstructed later. A thread failure retains its already-read
+process and failing-thread credentials before rejection. Arbitrary exception
+messages, unrelated fields and payloads are not exported.
+
+This changes diagnostic detail only. The original `NativeLaneError` category,
+FAIL/exit 1, cleanup, exact two-worker/process/thread checks, six invalid-config
+controls, two syntax-only MPM controls and all existing deadlines remain.
+There is no polling, new readiness request, timeout extension, shared-helper
+change or Native SDK/Parent implementation change.
+
+Two focused regressions first fail through actual `run_lane` and the original
+worker-observation paths because the detail is absent; the same tests and all
+29 existing guards then pass, together with four further diagnostic guards:
+35 guard methods in total. The selected Framework environment has no installed
+`coverage.py`; coverage is NOT_RUN, with no project-wide 80% claim or tool
+installation. The original Parent `567686a6` / Framework `c3315939` cohort 17
+failure remains unchanged and unclassified. This candidate does not prove a
+startup race or a native fix. No Rust build, Apache host retry or new canonical
+acceptance has run for this diagnostic candidate; Root owns the subsequent
+source checkpoint, review and separately gated diagnostic host run.

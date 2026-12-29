@@ -69,8 +69,61 @@ def _request(port, path="/allow", *, connection=None, **options):
             client.close()
 
 
+_WORKER_FAILURE_MESSAGES = {
+    "worker_process_group_mismatch": "native host child escaped its owned process group",
+    "worker_thread_credentials_mismatch": "Apache child thread credentials differ from its verified worker",
+    "worker_process_count_mismatch": "actual Apache workers differ from preflight",
+    "worker_process_credentials_mismatch": "actual Apache workers differ from preflight",
+}
+
+
+def _kernel_number(value):
+    return value if type(value) is int and 0 <= value < 2**32 else None
+
+
+def _kernel_numbers(values, limit):
+    if not isinstance(values, (list, tuple)):
+        return []
+    return [value for value in values[:limit] if _kernel_number(value) is not None]
+
+
+def _worker_error(code, master, *, workers=None, failed_thread=None):
+    # These are already-read numeric observations, never a later reconstruction.
+    detail = {"code": code, "master_pid": _kernel_number(master),
+              "snapshot_available": workers is not None}
+    if workers is not None:
+        detail["worker_count"] = len(workers)
+        detail["workers"] = [{"pid": _kernel_number(worker.get("pid")),
+            "Uid": _kernel_numbers(worker.get("Uid"), 4),
+            "Gid": _kernel_numbers(worker.get("Gid"), 4),
+            "thread_ids": _kernel_numbers(worker.get("thread_ids"), 64),
+            "verified_pgid": _kernel_number(master)} for worker in workers[:8]]
+    if failed_thread is not None:
+        detail["failed_thread"] = {
+            "worker_pid": _kernel_number(failed_thread.get("worker_pid")),
+            "tid": _kernel_number(failed_thread.get("tid")),
+            "Uid": _kernel_numbers(failed_thread.get("Uid"), 4),
+            "Gid": _kernel_numbers(failed_thread.get("Gid"), 4)}
+    error = NativeLaneError(_WORKER_FAILURE_MESSAGES[code])
+    error._apache_worker_failure = detail
+    return error
+
+
+def _record_failure(lane, error):
+    lane.receipt.update(status="FAIL", reason=type(error).__name__)
+    detail = getattr(error, "_apache_worker_failure", None)
+    if isinstance(detail, dict) and detail.get("code") in _WORKER_FAILURE_MESSAGES:
+        lane.receipt["worker_observation_failure"] = detail
+
+
 def observe_workers(master):
-    workers = _workers(master)
+    try:
+        workers = _workers(master)
+    except NativeLaneError as error:
+        if error.args != (_WORKER_FAILURE_MESSAGES["worker_process_group_mismatch"],):
+            raise
+        # The unchanged base guard does not expose its rejected child snapshot.
+        raise _worker_error("worker_process_group_mismatch", master) from error
     for worker in workers:
         tasks = []
         for task in sorted(Path(f"/proc/{worker['pid']}/task").iterdir(), key=lambda p: int(p.name)):
@@ -79,10 +132,20 @@ def observe_workers(master):
                 if line.startswith(("Uid:", "Gid:")):
                     fields[line.split(":")[0]] = [int(value) for value in line.split()[1:]]
             if any(fields.get(key) != worker[key] for key in ("Uid", "Gid")):
-                raise NativeLaneError("Apache child thread credentials differ from its verified worker")
+                raise _worker_error("worker_thread_credentials_mismatch", master,
+                    workers=workers, failed_thread={"worker_pid": worker["pid"],
+                        "tid": int(task.name), "Uid": fields.get("Uid"), "Gid": fields.get("Gid")})
             tasks.append(int(task.name))
         worker["thread_ids"] = tasks
     return workers
+
+
+def verified_workers(master, uid, gid):
+    observed = observe_workers(master)
+    if len(observed) != 2 or any(row.get("Uid") != [uid] * 4 or row.get("Gid") != [gid] * 4 for row in observed):
+        code = "worker_process_count_mismatch" if len(observed) != 2 else "worker_process_credentials_mismatch"
+        raise _worker_error(code, master, workers=observed)
+    return observed
 
 
 def validate_access(path, groups, workers, checks, mpm):
@@ -463,9 +526,7 @@ modsecurity_event_run_id {self.directory.name}
                 if time.monotonic() > ready:
                     raise NativeLaneError("Apache readiness timed out") from None
                 time.sleep(0.05)
-        observed = observe_workers(self.process.pid)
-        if len(observed) != 2 or any(row.get("Uid") != [worker.pw_uid] * 4 or row.get("Gid") != [group.gr_gid] * 4 for row in observed):
-            raise NativeLaneError("actual Apache workers differ from preflight")
+        observed = verified_workers(self.process.pid, worker.pw_uid, group.gr_gid)
         self.receipt["workers"] = observed
         self.receipt["loaded_artifacts"] = [_loaded_artifacts(self.process.pid, self.receipt["artifacts"])]
         return port, result, observed, worker, group
@@ -650,7 +711,7 @@ def run_lane(args, *, lane_factory=None):
             lane.receipt.update(status="FAIL", reason="bounded_stage_timeout")
     except (ValueError, OSError, subprocess.SubprocessError, http.client.HTTPException) as error:
         if lane:
-            lane.receipt.update(status="FAIL", reason=type(error).__name__)
+            _record_failure(lane, error)
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         if lane:
@@ -660,7 +721,7 @@ def run_lane(args, *, lane_factory=None):
                     lane.verify_final()
             except (ValueError, OSError, subprocess.SubprocessError) as error:
                 code = 1
-                lane.receipt.update(status="FAIL", reason=type(error).__name__)
+                _record_failure(lane, error)
             lane.receipt["exit_code"] = code
             rust_invoke._write_json(lane.directory / "summary.json", lane.receipt)
             print(f"Native Apache lane: {lane.receipt['status']}; {lane.directory / 'summary.json'}")
