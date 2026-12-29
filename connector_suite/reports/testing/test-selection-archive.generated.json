@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "b4a73b4ede0e3e57ccffc967260e1d52306ff87e333e2735141ef0cbe17597c9",
+  "inventory_sha256": "f749833bbdb7fc31a5e702a4ab9a8a3e780c3e2f59d44e728ead458dd95fddfe",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -498,7 +498,7 @@
       "source_sha256": "dee760f59fc260d6e5b2f357c0891ed7e7a47229c6e460724dade56a85d853ce"
     }
   ],
-  "on_demand_definition_count": 6558,
+  "on_demand_definition_count": 6560,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -675,7 +675,7 @@
         "connector_suite.adapters.lighttpd.tests.test_empty_response_eos.EmptyResponseEosTest.test_zero_length_exactly_once_failure_and_incomplete_body"
       ],
       "source": "connectors/lighttpd/tests/test_empty_response_eos.py",
-      "source_sha256": "f3397f0d6ca1b5615a9fd4db27b421cd9aa6b5fc05cef65c20b11159f97c3d1e"
+      "source_sha256": "8c77d308fc2f4dc3e84be3ea138a35da21cec04dfe51a1bdec6efd334c43434c"
     },
     {
       "contains_selected_definitions": [],
@@ -736,10 +736,12 @@
         "connector_suite.adapters.lighttpd.tests.test_patched_event_validation.PatchedEventValidationTest.test_lifecycle_writer_rejects_conflicting_raw_run_id_before_output",
         "connector_suite.adapters.lighttpd.tests.test_patched_event_validation.PatchedEventValidationTest.test_verified_run_id_contract_matches_the_existing_shared_pattern",
         "connector_suite.adapters.lighttpd.tests.test_patched_event_validation.PatchedEventValidationTest.test_lifecycle_writer_rejects_escaped_and_symlink_input_paths",
-        "connector_suite.adapters.lighttpd.tests.test_patched_event_validation.PatchedEventValidationTest.test_lifecycle_writer_rejects_missing_or_nonregular_fixture_input"
+        "connector_suite.adapters.lighttpd.tests.test_patched_event_validation.PatchedEventValidationTest.test_lifecycle_writer_rejects_missing_or_nonregular_fixture_input",
+        "connector_suite.adapters.lighttpd.tests.test_patched_event_validation.CompleteHeldBoundaryTests.test_complete_held_safe_rejects_late_missing_or_incomplete_evidence",
+        "connector_suite.adapters.lighttpd.tests.test_patched_event_validation.CompleteHeldBoundaryTests.test_chunked_input_accepts_only_exact_unambiguous_output_framing"
       ],
       "source": "connectors/lighttpd/tests/test_patched_event_validation.py",
-      "source_sha256": "f2697ff122c977d21c42ed1d9d707d306b486ab11d68f99d5a41f159e4e70b30"
+      "source_sha256": "e714961789bab004c79c3a665631cb4725f4e47dab7d844a363992f87e60cd57"
     },
     {
       "contains_selected_definitions": [],

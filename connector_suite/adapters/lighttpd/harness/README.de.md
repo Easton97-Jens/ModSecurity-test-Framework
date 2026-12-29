@@ -167,3 +167,7 @@ Namespace-Suite `LIGHTTPD_REQUIRE_NAMESPACE_INTEGRATION=1`. Ein nicht
 verfügbarer unprivilegierter User-/Mount-/PID-Namespace ist daher ein
 fehlgeschlagener Hosted-Sicherheitscheck und niemals ein übersprungener Erfolg
 als Ersatz für Lifecycle-, Race-, Signal-, Absturz- und Teardown-Evidence.
+
+## Vollständig gehaltene und Postcommit-Kontrollen
+
+Die vollständige Lifecycle-Route wählt Safe ausdrücklich; Common behält Off als Standard. Die beiden kleinen Identity-Fixtures verlangen exakte vollständige gehaltene Log-only-Ereignisse ohne gesendete Header/Body und mit vollständigen geprüften Bytezählern. Ihre Upstream-Rahmung wird unabhängig belegt; vollständig gehaltener Chunked-Eingang darf als eine exakte Content-Length-Antwort ausgegeben werden. Mehrdeutige oder falsche Ausgangsrahmung schlägt fehl. Die getrennte Postcommit-Strict-Fixture sendet mehr als 64 KiB und wartet vor dem abschließenden Regelmarker auf eine echte Client-Präfixbestätigung; anschließend muss sie unvollständiges EOF und Wiederverwendung des Hosts belegen. Diese Kontrollen ersetzen keine Leistungs-, Dauer- oder anderen Protokollnachweise.

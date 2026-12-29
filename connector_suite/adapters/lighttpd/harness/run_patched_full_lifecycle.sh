@@ -725,6 +725,9 @@ LIGHTTPD_CONFIG=$( \
     sh "$SCRIPT_DIR/prepare_patched_lifecycle_smoke.sh"
 )
 
+# This profile explicitly qualifies Safe; Common defaults to Off.
+printf 'phase4_mode=safe\n' >> "$SMOKE_DIR/msconnector-runtime.conf"
+
 if [ "$MSCONNECTOR_CRS_RUNTIME" = 1 ]; then
     # The focused CRS route uses the canonical root URI.  The existing
     # lifecycle config only maps /p4 routes, so add a private run-local root

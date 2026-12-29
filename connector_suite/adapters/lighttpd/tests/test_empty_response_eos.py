@@ -152,6 +152,18 @@ int main(void) {
         .resp_body_entity_hook_wanted = 1, .resp_header_len = 90};
     if (complete_headers(&framed) != HANDLER_GO_ON || queue_calls != 1 || eos_calls != 4) return 16;
 #endif
+#if AWAITS_HEADER_FILTERS
+    /* No entity callback may precede the normal response-header filters. */
+    request_st waiting = {.http_status = 200, .http_version = HTTP_VERSION_1_1,
+        .resp_body_entity_hook_wanted = 2};
+    queue_length = 0;
+    const unsigned char byte = 0;
+    if (http_chunk_msconnector_entity_body(&waiting, &byte, 1, 0) != 0
+            || append_calls != 0 || waiting.resp_body_entity_hook_next_offset != 0) return 17;
+    waiting.resp_body_entity_hook_wanted = 1;
+    if (http_chunk_msconnector_entity_body(&waiting, &byte, 1, 0) != 0
+            || append_calls != 1 || waiting.resp_body_entity_hook_next_offset != 1) return 18;
+#endif
     return 0;
 }
 """.replace("QUEUE\n", ENTITY_QUEUE_STUB, 1).replace("BRIDGE", bridge).replace("BRANCH", branch)
@@ -163,8 +175,9 @@ int main(void) {
             program = root / "regression.c"
             program.write_text(source)
             visits_queue = int("http_chunk_msconnector_entity_backlog" in bridge)
+            awaits_headers = int("awaiting header filters" in patch)
             built = subprocess.run([compiler, "-std=c17", "-Wall", "-Wextra", "-Werror",
-                f"-DVISITS_QUEUE={visits_queue}",
+                f"-DVISITS_QUEUE={visits_queue}", f"-DAWAITS_HEADER_FILTERS={awaits_headers}",
                 str(program), "-o", str(root / "regression")], capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
             executed = subprocess.run([str(root / "regression")], capture_output=True, text=True)

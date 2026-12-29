@@ -157,3 +157,7 @@ The pull-request `test-lighttpd` workflow sets
 An unavailable unprivileged user/mount/PID namespace is therefore a failed
 hosted security check, never a skipped-success substitute for the lifecycle,
 race, signal, crash, and teardown evidence.
+
+## Complete held and postcommit controls
+
+The full-lifecycle route selects Safe explicitly; Common keeps Off as its default. The two small identity fixtures require exact complete-held log-only events with no sent headers/body and exact inspected byte counts. Their upstream framing remains independently evidenced; a complete held chunked input may leave as one exact Content-Length entity. Ambiguous or incorrect output framing fails. The separate postcommit Strict fixture sends more than 64 KiB and waits for a real client-prefix acknowledgement before its final rule marker; it must then prove incomplete EOF and same-host recovery. These controls do not substitute for throughput, duration or other protocol evidence.

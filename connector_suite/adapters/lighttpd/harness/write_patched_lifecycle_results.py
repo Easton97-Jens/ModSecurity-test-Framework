@@ -402,9 +402,29 @@ def load_fixture_result(
 def validate_entity_boundary(
     path: Path, *, expected_bytes: int, label: str
 ) -> dict[str, Any]:
-    event = one_safe_phase4_event(
-        load_events(path, non_object_error=NON_OBJECT_ERROR), label
-    )
+    if not 0 < expected_bytes <= 65536:
+        raise ValueError(f"{label} is not a complete held entity fixture")
+    matches = [
+        event for event in load_events(path, non_object_error=NON_OBJECT_ERROR)
+        if event.get("connector") == "lighttpd"
+        and event.get("integration_mode") == "patched-native-lighttpd"
+        and str(event.get("rule_id") or "") == "1100301"
+        and phase_is_four(event.get("phase"))
+        and event.get("http_status") == 403
+        and event.get("original_http_status") == 200
+        and event.get("visible_http_status") == 200
+        and event.get("requested_action") == "deny"
+        and event.get("actual_action") == "log_only"
+        and event.get("late_intervention_mode") == "safe"
+        and all(event.get(field) is False for field in (
+            "late_intervention", "headers_sent", "body_started",
+            "response_committed", "connection_aborted"))
+        and event.get("transport_result") == "log_only"
+        and has_transaction_id(event)
+    ]
+    if len(matches) != 1:
+        raise ValueError(f"{label} requires exactly one complete held Safe P4 action")
+    event = matches[0]
     seen = nonnegative(event.get("body_bytes_seen"), f"{label}.body_bytes_seen")
     inspected = nonnegative(
         event.get("body_bytes_inspected"), f"{label}.body_bytes_inspected"

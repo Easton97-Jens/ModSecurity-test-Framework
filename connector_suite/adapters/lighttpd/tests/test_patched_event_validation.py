@@ -57,6 +57,14 @@ def safe_p4_event(
     return event
 
 
+
+def held_safe_p4_event(**kwargs):
+    event = safe_p4_event(**kwargs)
+    for field in ("late_intervention", "headers_sent", "body_started", "response_committed"):
+        event[field] = False
+    return event
+
+
 def write_jsonl(
     path: Path, events: list[object], *, surrounding_blank_lines: bool = False
 ) -> None:
@@ -153,7 +161,7 @@ def write_lifecycle_inputs(
     write_jsonl(
         content_length,
         [
-            safe_p4_event(
+            held_safe_p4_event(
                 phase="response-body",
                 body_bytes_seen=29.9,
                 body_bytes_inspected=29.1,
@@ -164,7 +172,7 @@ def write_lifecycle_inputs(
     write_jsonl(
         chunked,
         [
-            safe_p4_event(
+            held_safe_p4_event(
                 phase=4,
                 body_bytes_seen=24.9,
                 body_bytes_inspected=24.1,
@@ -714,6 +722,43 @@ class PatchedEventValidationTest(unittest.TestCase):
                     self.assertFalse(artifacts["output"].exists())
 
 
+
+
+class CompleteHeldBoundaryTests(unittest.TestCase):
+    def test_complete_held_safe_rejects_late_missing_or_incomplete_evidence(self):
+        from adapters.lighttpd.harness import write_patched_lifecycle_results as writer
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "held.jsonl"
+            event = held_safe_p4_event(body_bytes_seen=31, body_bytes_inspected=31)
+            write_jsonl(path, [event])
+            self.assertEqual(writer.validate_entity_boundary(path, expected_bytes=31, label="held"), event)
+            changes = {"late_intervention":True, "headers_sent":True, "body_started":True,
+                       "response_committed":True, "connection_aborted":True, "actual_action":"deny",
+                       "visible_http_status":403, "original_http_status":0, "rule_id":"0",
+                       "transaction_id":"", "body_bytes_inspected":30, "body_bytes_seen":30,
+                       "late_intervention_mode":"off", "phase":"response_headers"}
+            for key, value in changes.items():
+                with self.subTest(field=key):
+                    write_jsonl(path, [{**event,key:value}])
+                    with self.assertRaises(ValueError):
+                        writer.validate_entity_boundary(path, expected_bytes=31, label="held")
+            write_jsonl(path, [event,event])
+            with self.assertRaises(ValueError):
+                writer.validate_entity_boundary(path, expected_bytes=31, label="held")
+
+    def test_chunked_input_accepts_only_exact_unambiguous_output_framing(self):
+        from adapters.lighttpd.harness import no_crs_fixture_descriptor_io as io
+        size = sum(map(len,io.entity_fixture.CHUNKED_PARTS))
+        valid = [b"Transfer-Encoding: chunked", f"Content-Length: {size}".encode()]
+        for headers in valid:
+            io._validate_case_headers("chunked", b"HTTP/1.1 200 OK\r\n"+headers+b"\r\n\r\n")
+        invalid = [b"", b"Content-Length: 0", f"Content-Length: {size+1}".encode(),
+                   valid[1]+b"\r\n"+valid[1], valid[0]+b"\r\n"+valid[0],
+                   valid[0]+b"\r\n"+valid[1],b"Transfer-Encoding: gzip"]
+        for headers in invalid:
+            with self.subTest(headers=headers):
+                with self.assertRaises(ValueError):
+                    io._validate_case_headers("chunked", b"HTTP/1.1 200 OK\r\n"+headers+b"\r\n\r\n")
 
 # Parent default discovery uses the one admitted active-case inventory.
 if __import__("os").environ.get("ON_DEMAND_TESTS") != "1":

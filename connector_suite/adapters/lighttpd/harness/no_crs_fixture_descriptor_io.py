@@ -223,8 +223,13 @@ def _validate_case_headers(case: str, value: bytes) -> None:
             raise ValueError("Content-Length fixture response was relabelled as chunked")
         return
     if case == "chunked":
-        if len(transfer_encoding) != 1 or transfer_encoding[0].lower() != b"chunked":
-            raise ValueError("chunked fixture response lost its chunked boundary")
+        # A complete held entity can be reframed with its exact known length.
+        # The independent fixture receipt still proves chunked upstream input.
+        if transfer_encoding:
+            if content_length or len(transfer_encoding) != 1 or transfer_encoding[0].lower() != b"chunked":
+                raise ValueError("chunked fixture response has ambiguous transfer framing")
+        elif content_length != [str(sum(map(len, entity_fixture.CHUNKED_PARTS))).encode("ascii")]:
+            raise ValueError("held chunked fixture response has no exact entity boundary")
         return
     raise ValueError("unrecognized descriptor-bound fixture curl case")
 
