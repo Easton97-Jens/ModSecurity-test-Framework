@@ -109,3 +109,12 @@ keine Capability-Hochstufung oder Produktionsfreigabe aller vier Hosts.
 
 Die unabhängige Prüfung identifizierte Writer-/Extraktorabhängigkeiten und weitere
 Negativkontrollen, die vor Lieferung geprüft werden. Kein Merge ist eingeschlossen.
+
+## Veröffentlichungsentscheidung
+
+Der Maintainer gab die geprüften zusätzlichen Native-/Framework-Pakete am
+2026-12-29 zur getrennten PR-Veröffentlichung ausdrücklich frei. Die Advisory
+bleibt privat; dies ist keine Merge- oder Produktionsfreigabe. Aktueller
+Framework-Master wird regulär integriert. Die dort bereits integrierte
+NULL-Fixturekorrektur wird im neuen PR nicht dupliziert; überlappende generierte
+Metadaten werden ausschließlich kanonisch bei unverändert66/100 aufgelöst.

@@ -108,3 +108,12 @@ production release follows from these changes.
 
 Independent review identified writer/extractor dependencies and additional
 negative controls, which are verified before delivery. No merge is implied.
+
+## Publication decision
+
+The maintainer explicitly approved the reviewed additional Native/Framework
+packets for separate PR publication on 2026-12-29. The advisory remains private;
+this is not merge or production approval. Current Framework master is adopted
+by a regular merge. Its already integrated NULL-fixture correction is not
+duplicated in the new PR; conflicting generated metadata is resolved only
+through its canonical generators, preserving 66 executions / 100 cases.
