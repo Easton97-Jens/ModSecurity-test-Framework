@@ -4034,3 +4034,12 @@ Laden durch HAProxy besteht, ohne ein HTTP-Ergebnis zu behaupten. Ruff-/AST-
 Prüfungen der zwei geänderten Metadatentests und actionlint bestehen. Aufnahme
 des finalen Main-Quellpaars, Host-/MSRV-Ergebnisse und aktuelle CI-Gates bleiben
 eigene Anforderungen. Vollständige Profilabnahme bleibt0/9.
+
+Der anschließende Main-Lint fand zwei verbliebene Metadatenabhängigkeiten:
+Der Laufzeitkomponententest erwartete noch den entfernten neunten Eintrag,
+und die erzeugte Abdeckungsübersicht behauptete nach Fallentfernungen weiter
+Aktualität. Der Test erwartet jetzt die tatsächlichen acht Einträge; seine
+exakten Versions-/Hashprüfungen bleiben erhalten. Der vorhandene Stempelautor
+markiert beide Sprachfassungen als veraltet und erhält ihre historischen
+Zahlen und Quellrevision; neue Abdeckung wird nicht behauptet. Beide Fehler
+werden zuerst lokal reproduziert.

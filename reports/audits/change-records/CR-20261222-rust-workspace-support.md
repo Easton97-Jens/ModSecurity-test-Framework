@@ -3720,3 +3720,11 @@ configuration; an actual HAProxy configuration load passes without implying an
 HTTP result. Ruff/AST checks for the two changed metadata tests and actionlint
 pass. Source admission for the final Main pair, host/MSRV results and current
 CI gates remain separate requirements. Full profile acceptance remains0/9.
+
+The subsequent Main lint found two remaining bookkeeping dependencies: the
+runtime component test still expected the removed ninth registration, and the
+generated coverage summary still claimed freshness after case removals. The
+test now expects the actual eight registrations with its exact version/hash
+checks preserved. The existing coverage-stamp author marks both language
+summaries stale while retaining their historical counts and source revision;
+no fresh coverage is claimed. Both failures are first reproduced locally.
