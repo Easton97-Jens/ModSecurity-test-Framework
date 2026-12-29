@@ -2309,3 +2309,59 @@ the eight authorized Reader files; runtime code, source fingerprints, SDK,
 client lock, catalogue, archive and protected pins stay unchanged. It starts
 no new Rust build, host, unit test, scanner or trace. All other acceptance
 criteria and prior H1/H2/source/failed-run histories remain in force.
+
+### Original NGINX H1 P1 catalogue (source checkpoint, 2026-12-29)
+
+[The H1 catalogue](../../../connector_native_tests/nginx_catalog.py) selects exactly the existing `deny_header_marker_403` and
+`deny_with_alternative_status` YAMLs. Original GET targets, `X-Modsec-Smoke`
+values, canonical no-CRS preamble, rules, normalizers and expectations remain
+unchanged: HTTP403/audit1100001 and HTTP429/audit1100002. No correlation header
+is added. The planned original native ID remains `ngx-workerPID-sequence`;
+trusted access method/URI/PID records join it to the observed nonroot worker.
+For429 the engine requests `rate_limit`, while NGINX's actual host action is
+`deny`. Buffered P2 and every other selection are refused before artifact or
+lane preparation.
+
+This explicit H1 consumer reads unchanged `PASS_NGINX_H3_BUILD_REVIEW`
+provenance for stock1.31.11/1.30.9 and physical Rust1.100.1/1.90.0. Closed
+host/module/libModSecurity3.0.19 hashes, selected ABI inputs, compiler hash and
+actual compiler/ELF/loader/production logs must agree. Original build producers
+remain Parent `be9a4b144c297ddb9baaf6a9e0305df4d6934b61` and Framework
+`693762adbee28d6df357afccbd3c3d0a6917fcad`. Their H3 profile and historical
+Framework fingerprint are retained. The current H1 caller captures and rechecks
+its own separate Framework source binding. Root Rust fingerprint must remain
+`13d404008b8c63cacbb929d60170abf32d2518a7d64dd8ec68bd0983a3074098`;
+the different Main fingerprint cannot reuse these build reviews.
+
+The explicit entry `python -m connector_native_tests.nginx_catalog` requires
+`ON_DEMAND_TESTS=1`, profile `nginx-rust-native-h1`, both repeated `--case`
+arguments, `--build-review`, its exact `--build-review-sha256`, explicit
+`--nginx-version`, `--rust-version` and an external `--worker-parent`.
+Three historical reviews contain the original build-receipt SHA without its
+path: `--original-build-receipt` must supply that path and match that authentic
+SHA. An embedded path, when present, must also agree exactly. No old review or
+missing hash is fabricated. This consumer never calls Cargo or rebuilds a host.
+
+The source enforces the root-master/nonroot-worker/path preflight, private
+original audit output, TCP-only readiness with zero HTTP requests, full client
+body/framing checks, zero P1 origin dispatch, original Common hash chains and
+one normal P5 cleanup per transaction. Extra native transactions fail; an empty
+non-HTTP TCP access record is counted separately. Every host/controller or
+cleanup failure returns1; forced teardown cannot pass.
+
+- [x] New caller and32 source-only units;17 unchanged infrastructure units also
+  pass (49 total). Initial RED assertions and unchanged-test GREEN are retained.
+- [x] The four authentic build tuples pass read-only admission. A real new
+  producer binding is registered through the unchanged official author:
+  126 Framework plus311 Root inputs,437 references for each of14 executions.
+  The default75 selectors/98 cases, identities/groups and protected pins stay
+  unchanged. The official archive now retains10206 definitions in767 sources.
+- [ ] New original-case H1 host runs and independent runtime review. This caller's
+  host/HTTP evidence is `NOT_RUN`; existing H3 runtime receipts do not qualify it.
+- [ ] Full H1/profile/migration acceptance, including remaining corpus, buffered
+  P2, worker/reload, differential, fault and load requirements. Overall full-profile
+  acceptance remains0/10; coverage is `NOT_RUN` because the owned tool is absent.
+
+This checkpoint performs no native build, host, H1/H2/H3 rerun or full-profile
+promotion. All existing history and open criteria remain; later Reader commits
+are not new runtime qualifications.

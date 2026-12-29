@@ -2512,3 +2512,68 @@ exakt die acht genehmigten Readerdateien; Runtimecode, Quellfingerprints, SDK,
 Clientlock, Katalog, Archiv und geschützte Pins bleiben unverändert. Er startet
 keinen neuen Rustbuild, Host-, Unittest-, Scanner- oder Tracelauf. Alle anderen
 Abnahmekriterien und bisherigen H1-/H2-/Quell-/Fehllaufhistorien bleiben gültig.
+
+### Originaler NGINX-H1-P1-Katalog (Quellenstand, 2026-12-29)
+
+[Der H1-Katalog](../../../connector_native_tests/nginx_catalog.py) wählt genau die bestehenden YAMLs `deny_header_marker_403` und
+`deny_with_alternative_status`. Originale GET-Ziele, `X-Modsec-Smoke`-Werte,
+kanonische No-CRS-Präambel, Regeln, Normalizer und Erwartungen bleiben
+unverändert: HTTP403/Audit1100001 und HTTP429/Audit1100002. Es wird kein
+Korrelationsheader ergänzt. Die vorgesehene originale native ID bleibt
+`ngx-workerPID-sequence`; vertrauenswürdige Access-Methoden-/URI-/PID-Daten
+ordnen sie dem tatsächlich beobachteten Nonroot-Worker zu. Bei429 fordert die
+Engine `rate_limit`, während die tatsächliche NGINX-Hostaktion `deny` lautet.
+Gepuffertes P2 und jede andere Auswahl werden vor Artefakt- oder Lanevorbereitung
+abgelehnt.
+
+Dieser ausdrückliche H1-Consumer liest unveränderte
+`PASS_NGINX_H3_BUILD_REVIEW`-Provenienz für Stock1.31.11/1.30.9 und physisches
+Rust1.100.1/1.90.0. Geschlossene Host-/Modul-/libModSecurity3.0.19-Hashes,
+gewählte ABI-Eingaben, Compilerhash und tatsächliche Compiler-/ELF-/Loader-/
+Produktionslogs müssen übereinstimmen. Originale Buildproduzenten bleiben
+Parent `be9a4b144c297ddb9baaf6a9e0305df4d6934b61` und Framework
+`693762adbee28d6df357afccbd3c3d0a6917fcad`. Deren H3-Profil und historischer
+Framework-Fingerprint bleiben erhalten. Der aktuelle H1-Caller erfasst und
+prüft seine eigene getrennte Framework-Quellenbindung. Der Root-Rust-Fingerprint
+muss weiterhin
+`13d404008b8c63cacbb929d60170abf32d2518a7d64dd8ec68bd0983a3074098`
+sein; der abweichende Main-Fingerprint darf diese Buildreviews nicht übernehmen.
+
+Der ausdrückliche Einstieg `python -m connector_native_tests.nginx_catalog`
+verlangt `ON_DEMAND_TESTS=1`, Profil `nginx-rust-native-h1`, beide wiederholten
+`--case`-Argumente, `--build-review`, dessen exakten `--build-review-sha256`,
+ausdrückliches `--nginx-version`, `--rust-version` und ein externes
+`--worker-parent`. Drei historische Reviews enthalten den SHA des originalen
+Buildreceipts ohne dessen Pfad: `--original-build-receipt` muss diesen Pfad
+liefern und zum authentischen SHA passen. Ein vorhandener eingebetteter Pfad
+muss zusätzlich exakt übereinstimmen. Kein altes Review und kein fehlender Hash
+wird erfunden. Dieser Consumer ruft nie Cargo auf und baut keinen Host neu.
+
+Die Quelle erzwingt Root-Master-/Nonroot-Worker-/Pfad-Preflight, private
+Originalaudit-Ausgabe, reine TCP-Readiness mit null HTTP-Requests, vollständige
+Clientbody-/Framingprüfungen, null P1-Origin-Aufrufe, originale Common-Hashketten
+und genau ein normales P5-Cleanup je Transaktion. Zusätzliche native
+Transaktionen schlagen fehl; ein leerer Nicht-HTTP-TCP-Accessdatensatz wird
+getrennt gezählt. Jeder Host-/Controller- oder Cleanupfehler liefert1;
+erzwungener Abbau kann nicht bestehen.
+
+- [x] Neuer Caller mit32 reinen Quellunittests;17 unveränderte Infrastrukturunits
+  bestehen zusätzlich (insgesamt49). Erste RED-Assertions und GREEN mit
+  unveränderten Testmethoden sind erhalten.
+- [x] Vier authentische Buildtupel bestehen die rein lesende Zulassung. Eine
+  tatsächliche neue Producer-Quellenbindung wird über den unveränderten offiziellen
+  Autor registriert:126 Framework- plus311 Root-Eingaben,437 Verweise für jede
+  von14 Ausführungen. Default75-Selektoren/98-Fälle, Identitäten/Gruppen und
+  geschützte Pins bleiben unverändert. Das offizielle Archiv erhält jetzt10206
+  Definitionen in767 Quellen.
+- [ ] Neue H1-Hostläufe der Originalfälle und unabhängiger Runtimereview. Host-/
+  HTTP-Evidenz dieses Callers ist `NOT_RUN`; bestehende H3-Runtimebelege
+  qualifizieren ihn nicht.
+- [ ] Vollständige H1-/Profil-/Migrationsabnahme mit restlichem Korpus,
+  gepuffertem P2, Worker/Reload, Differenzial-, Fehler- und Lastanforderungen.
+  Vollprofilabnahme bleibt insgesamt0/10; Coverage ist wegen des fehlenden
+  eigenen Werkzeugs `NOT_RUN`.
+
+Dieser Quellenstand führt keinen nativen Build, Host, H1-/H2-/H3-Wiederholungslauf
+oder Vollprofilaufstieg aus. Sämtliche Historie und offenen Kriterien bleiben
+erhalten; spätere Readercommits sind keine neue Runtimequalifikation.
