@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "d23b336ed9c32f27865b15031a36fea1d566c711698328e75c42a81c17ee0502",
+  "inventory_sha256": "6eda4d098ea9d077a355696af133852a566076cdf282b4642ca70b68fa65e99a",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -498,7 +498,7 @@
       "source_sha256": "dee760f59fc260d6e5b2f357c0891ed7e7a47229c6e460724dade56a85d853ce"
     }
   ],
-  "on_demand_definition_count": 6545,
+  "on_demand_definition_count": 6546,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -3946,9 +3946,11 @@
         "modsecurity_connector_tests.test_native_sonar_null_guards.NativeSonarNullGuardTests.test_lighttpd_finish_response_preserves_normal_completion"
       ],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_native_sonar_null_guards.py",
-      "on_demand_definitions": [],
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_native_sonar_null_guards.NativeSonarNullGuardTests.test_lighttpd_null_guard_omissions_are_detected"
+      ],
       "source": "tests/test_native_sonar_null_guards.py",
-      "source_sha256": "add119bc8c63ed5f879db337d93d708b21aa9b98a594d8c43e40c1cb625e5a07"
+      "source_sha256": "90a2ebb3a3214abd366be255cfbb28f71ffd7e814e784060f9c21bb54a750946"
     },
     {
       "contains_selected_definitions": [],
