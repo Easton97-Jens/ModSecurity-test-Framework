@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10181,
+  "on_demand_definition_count": 10183,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14816,10 +14816,12 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalLifecycleTests.test_stock_executes_one_original_case_per_separate_one_shot_service",
         "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalLifecycleTests.test_actual_runner_retains_failure_cleanup_and_never_finalizes_failed_execution",
         "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalLifecycleTests.test_successful_execution_cannot_hide_a_cleanup_failure",
-        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalLifecycleTests.test_backend_or_origin_dispatch_prevents_final_catalogue_acceptance"
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalLifecycleTests.test_backend_or_origin_dispatch_prevents_final_catalogue_acceptance",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdStockSnapshotExpectationTests.test_real_stock_execute_accepts_original_403_block_and_429_rate_limit_snapshots",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdStockSnapshotExpectationTests.test_real_stock_execute_still_rejects_wrong_429_block_snapshot"
       ],
       "source": "framework/tests/connector_adapter/test_lighttpd_catalog_lane.py",
-      "source_sha256": "cd6331e08df85ec5aa12769a9835ef39a1f8548b6e1c7195cc095ff6ee2321a1"
+      "source_sha256": "ddd1abee06327f96edcc121df95462cf0453fd61f8e58cc88fb5f91494bc7491"
     },
     {
       "contains_selected_definitions": [],

@@ -223,7 +223,8 @@ class StockLane(CatalogueInputs, stock.Lane):
             identity = self.original_finish(selected, check, directory, audit, pid=process.pid,
                 route="stock", mapped=mapped, teardown=self.receipt["cleanup"][name])
             stock.verify_snapshot(snapshot, identity=identity, binding=binding, allow=False,
-                request_bytes=0, response_bytes=0, phases=["P1"], decision="block",
+                request_bytes=0, response_bytes=0, phases=["P1"],
+                decision="rate_limit" if selected.expect["status"] == 429 else "block",
                 contract_action="rate_limit" if selected.expect["status"] == 429 else "deny", error_class="none")
             self.receipt["scenarios"][-1].update(snapshot=snapshot, snapshot_artifact=_artifact(path))
         self.receipt["hosts"][0]["final_mappings"] = self.host_maps(host, proxy=False)

@@ -331,5 +331,75 @@ class LighttpdOriginalLifecycleTests(unittest.TestCase):
                 lane.verify_final()
 
 
+class LighttpdStockSnapshotExpectationTests(unittest.TestCase):
+    def execute_with_snapshots(self, root, *, wrong_429_decision=False):
+        """Synthetic boundary fixtures; real execute, reader and strict verifier."""
+        lane = object.__new__(catalog.StockLane)
+        lane.directory = root
+        lane.context = SimpleNamespace(tests=FRAMEWORK)
+        lane.inputs = {}
+        lane.receipt = {"artifacts": {}, "checks": [], "scenarios": [], "hosts": [{}], "cleanup": {}}
+        lane.selected = catalog.selection(list(CASES), FRAMEWORK)
+        lane.prepare_native_host = mock.Mock()
+        lane.start_host = mock.Mock(return_value=(SimpleNamespace(pid=100), 8000, root / "access.log"))
+        services = []
+
+        def start(name, config, _upstream):
+            selected = next(case for case in lane.selected if case.case_id == config.parent.name)
+            alternative = selected.expect["status"] == 429
+            process = SimpleNamespace(pid=123 + len(services))
+            services.append(process)
+            binding = "snapshot-unit:" + name
+            snapshot = config.parent / "snapshot.json"
+            record = {
+                "schema_version": 2, "connector": "lighttpd",
+                "connector_profile": "lighttpd-stock-sidecar",
+                "integration_mode": "traffic-owning-sidecar", "transport_version": "HTTP/1.1",
+                "phase_observation": "runtime_snapshot_after_cleanup",
+                "transaction_id_sha256": catalog.stock.sha256(b"lighttpd-1"),
+                "receipt_binding_sha256": catalog.stock.sha256(binding.encode()),
+                "cleanup_status": "complete", "cleanup_complete": True,
+                "payloads_persisted": False, "opaque_handles_persisted": False,
+                "observed_phase_sequence": ["P1"], "request_body_bytes": 0,
+                "response_body_bytes": 0, "receipt_kind": "non_allow", "error_class": "none",
+                "engine_decision": "rate_limit" if alternative and not wrong_429_decision else "block",
+                "contract_action": "rate_limit" if alternative else "deny",
+            }
+            catalog.private_bytes(snapshot, json.dumps(record).encode())
+            return process, process.pid, snapshot, binding, {"pid": process.pid}
+
+        lane.start_service = mock.Mock(side_effect=start)
+        lane.original_response = mock.Mock(return_value=({}, {"observed": {"identity": None}}))
+
+        def stop(name, _process):
+            lane.receipt["cleanup"][name] = {"exit_code": 0}
+
+        lane.stop = mock.Mock(side_effect=stop)
+
+        def finish(case, *_args, **_kwargs):
+            lane.receipt["scenarios"].append({"name": case.case_id})
+            return "lighttpd-1"
+
+        lane.original_finish = mock.Mock(side_effect=finish)
+        lane.host_maps = mock.Mock(return_value={})
+        with mock.patch.object(catalog, "_loaded_artifacts", side_effect=lambda pid, _: {"pid": pid}), \
+                mock.patch.object(catalog.stock, "verify_snapshot", wraps=catalog.stock.verify_snapshot) as verified:
+            self.assertEqual(lane.execute(), 0)
+        self.assertEqual(lane.original_response.call_count, 2)
+        self.assertEqual(len(services), 2)
+        return verified.call_args_list
+
+    def test_real_stock_execute_accepts_original_403_block_and_429_rate_limit_snapshots(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            calls = self.execute_with_snapshots(Path(temporary))
+        self.assertEqual([call.kwargs["decision"] for call in calls], ["block", "rate_limit"])
+        self.assertEqual([call.kwargs["contract_action"] for call in calls], ["deny", "rate_limit"])
+
+    def test_real_stock_execute_still_rejects_wrong_429_block_snapshot(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaisesRegex(NativeLaneError, "live receipt differs"):
+                self.execute_with_snapshots(Path(temporary), wrong_429_decision=True)
+
+
 if __name__ == "__main__":
     unittest.main()

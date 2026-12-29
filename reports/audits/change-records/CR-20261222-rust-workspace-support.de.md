@@ -2608,3 +2608,33 @@ Die zwei betroffenen echten Metadatenguards bestehen ebenfalls: insgesamt
 prüfung bestehen mit 125 Frameworkquellen, 311 Parentquellen und allen 14 Zeilen
 im exakten Graph aus 436 Quellen. Das Archiv verzeichnet 10181 verfügbare
 Definitionen/767 Quellen, keine ausgeführten WAF-Fälle.
+
+
+### Nachtrag zur Stock-Snapshot-Erwartung (2026-12-29)
+
+Historische native Belege bleiben bei Parent `a25c0906` / Framework `0ef8a501`.
+Der Patched-Originalfalllauf mit Stable Rust 1.100.1 bestand mit zwei HTTP-
+Requests, zwei nativen Transaktionen, sechs Events, zwei normalen P5-Cleanups
+und null Originanfragen. Der erste Stable-Stocklauf bestand alle sieben
+Vorbereitungsstufen, beide ursprünglichen HTTP-403/429- und Audit-1100001/1100002-
+Assertions, sechs Events und zwei normale P5-Cleanups in getrennten Sidecar-
+Prozessen. Sein Gesamtergebnis bleibt FAIL: Der abschließende 429-Snapshot meldet
+`engine_decision=rate_limit`, während der neue Aufrufer `block` verlangte. Beide
+ursprünglichen Fehlerpakete einschließlich des früheren privaten Fehlers der
+Annahme `nlink == 1` bleiben ohne Umdeklaration erhalten.
+
+Diese reine Quellkorrektur ändert das eine Aufruferargument beim ursprünglichen
+Status 429 auf `rate_limit`, sonst auf `block`. Gemeinsamer strikter Snapshot-
+Verifier, ursprüngliche YAML/Regeln/Requests/Audits/Statuserwartungen, Stocks
+`contract_action=rate_limit` und Patched-Hostaktion `deny` bleiben unverändert.
+Zwei echte RED-Regressionen durchlaufen tatsächliche Stock-Steuerung und
+Snapshotreader mit unverändertem striktem Verifier; identische Testbytes
+bestehen danach GREEN. Ein falscher 429-Block-Snapshot bleibt verweigert.
+Diese zwei Quellprüfungen ergänzen die unveränderten 45 Methoden. Der Quellgraph
+bleibt bei 125 Framework- plus 311 Parenteingaben über alle 14 Zeilen, mit
+75 Defaultselektoren/98 Fällen und 13 Core- plus einer Offlinezeile. Kein
+nativer/Cargo-/Retry- oder kanonischer Lauf gehört zu dieser Quellkorrektur;
+historisches Patched-PASS qualifiziert ihre neue Quellrevision nicht.
+Unabhängiger Root-Review, Checkpoint/kanonische Prüfung und ein separat
+freigegebener Stock-Retry bleiben ausstehend. Vollständige Profilabnahme bleibt
+0/10.

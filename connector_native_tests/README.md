@@ -1350,3 +1350,30 @@ Official Rust/default binding checks and archive generation/check pass with
 125 Framework sources, 311 Parent sources and all 14 rows referencing the exact
 436-source graph. The archive records 10181 available definitions/767 sources,
 not executed WAF cases.
+
+
+### Stock snapshot expectation follow-up (2026-12-29)
+
+Historical native evidence stays at Parent `a25c0906` / Framework `0ef8a501`.
+The Stable Rust 1.100.1 patched original-case run passed with two HTTP requests,
+two native transactions, six events, two normal P5 cleanups and zero origin
+requests. The first Stable stock run completed all seven preparation stages,
+both original HTTP 403/429 and audit 1100001/1100002 assertions, six events and
+two normal P5 cleanups in separate sidecar processes. Its overall result remains
+FAIL: the final 429 snapshot reports `engine_decision=rate_limit`, while the new
+caller requested `block`. Both original failure packages, including the earlier
+private `nlink == 1` assumption failure, remain retained without relabelling.
+
+This source-only correction changes that one caller argument to `rate_limit`
+for the original 429 status and `block` otherwise. The shared strict snapshot
+verifier, original YAML/rules/requests/audits/status expectations, Stock
+`contract_action=rate_limit` and patched host action `deny` remain unchanged.
+Two genuine RED regressions exercise the actual Stock execution and snapshot
+reader with the unchanged strict verifier; identical test bytes then pass GREEN.
+A wrong 429 block snapshot remains rejected. These two source checks accompany
+the unchanged 45 methods. The source graph remains 125 Framework plus 311 Parent
+inputs across all 14 rows, with 75 default selectors/98 cases and 13 core plus
+one offline row. No native/Cargo/retry or canonical run is part of this source
+correction; historical patched PASS does not qualify its new source revision.
+Independent Root review, checkpoint/canonical verification and a separately
+authorized stock retry remain pending. Full-profile acceptance remains 0/10.
