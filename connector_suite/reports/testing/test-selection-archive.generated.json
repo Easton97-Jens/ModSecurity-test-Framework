@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10206,
+  "on_demand_definition_count": 10259,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14813,6 +14813,32 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_lighttpd_catalog_lane.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdCatalogueSelectionTests.test_public_entrypoint_passes_unchanged_two_original_cases_to_each_selected_route",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdCatalogueSelectionTests.test_buffered_p2_refusal_happens_before_either_native_runner",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalInputTests.test_exact_preamble_rules_and_audit_paths_are_materialized_privately",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalInputTests.test_original_request_bytes_have_no_fixture_id_or_extra_header",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalInputTests.test_declared_framing_truncation_survives_the_original_client_reader",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalInputTests.test_changed_original_source_is_refused_before_any_materialized_output",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalInputTests.test_missing_duplicate_or_unrelated_selection_is_refused",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalEventTests.test_each_profile_binds_its_actual_id_action_and_one_normal_cleanup",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalEventTests.test_missing_repeated_cleanup_and_foreign_integrity_never_qualify",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalEventTests.test_rehashed_wrong_original_method_path_profile_or_run_is_still_refused",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalEventTests.test_unrelated_response_or_extra_transaction_cannot_replace_the_native_owner",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalEventTests.test_correct_status_and_events_do_not_replace_the_original_audit_assertion",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalLifecycleTests.test_stock_executes_one_original_case_per_separate_one_shot_service",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalLifecycleTests.test_actual_runner_retains_failure_cleanup_and_never_finalizes_failed_execution",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalLifecycleTests.test_successful_execution_cannot_hide_a_cleanup_failure",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalLifecycleTests.test_backend_or_origin_dispatch_prevents_final_catalogue_acceptance",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdStockSnapshotExpectationTests.test_real_stock_execute_accepts_original_403_block_and_429_rate_limit_snapshots",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdStockSnapshotExpectationTests.test_real_stock_execute_still_rejects_wrong_429_block_snapshot"
+      ],
+      "source": "framework/tests/connector_adapter/test_lighttpd_catalog_lane.py",
+      "source_sha256": "ddd1abee06327f96edcc121df95462cf0453fd61f8e58cc88fb5f91494bc7491"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_lighttpd_patched_native_lane.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdReviewTests.test_exact_native_build_preserves_the_bootstrap_proof_boundary",
@@ -14853,6 +14879,49 @@
       ],
       "source": "framework/tests/connector_adapter/test_lighttpd_stock_native_lane.py",
       "source_sha256": "02b38fe04432cc26a59fb145e27a4a05a5d774ff22108e2bfbfb53975fce8a55"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_nginx_catalog_lane.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueAdmissionTests.test_public_entrypoint_passes_both_unchanged_original_cases",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueAdmissionTests.test_buffered_p2_refuses_before_artifact_or_lane_preparation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueAdmissionTests.test_h1_consumer_rejects_build_from_different_rust_sources",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxOriginalInputTests.test_exact_preamble_original_rules_private_audit_materialization",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxOriginalInputTests.test_original_method_target_headers_and_body_without_added_correlation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxOriginalInputTests.test_declared_framing_truncation_survives_bounded_reader",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxOriginalInputTests.test_original_shared_assertions_reject_missing_audit_rule_and_body_drift",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxOriginalInputTests.test_arbitrary_case_or_duplicate_original_fails_selection",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxOriginalEventTests.test_continuing_worker_hash_chain_and_separate_tx_sequences_join_original_access",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxOriginalEventTests.test_unknown_owner_run_or_access_pid_cannot_bind_original",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxOriginalEventTests.test_method_uri_rule_or_actual_429_action_drift_fails_even_with_recomputed_hash",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxOriginalEventTests.test_missing_duplicate_abnormal_cleanup_and_payload_hash_tamper_fail",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxOriginalEventTests.test_unexpected_native_readiness_tx_and_extra_http_record_fail",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxOriginalEventTests.test_empty_tcp_readiness_access_is_explicit_and_never_a_native_transaction",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxBuildProvenanceTests.test_h1_consumer_retains_h3_origin_and_separate_historical_framework_closure",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxBuildProvenanceTests.test_original_review_without_receipt_path_requires_explicit_hashed_operator_input",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxBuildProvenanceTests.test_embedded_original_path_cannot_be_overridden_even_by_identical_receipt_bytes",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxBuildProvenanceTests.test_changed_original_receipt_bytes_fail_its_authentic_review_hash_before_host",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxBuildProvenanceTests.test_source_change_between_artifact_selection_and_current_caller_capture_refuses",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxBuildProvenanceTests.test_exact_private_review_hash_and_mode_required",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxBuildProvenanceTests.test_profile_release_source_and_historical_provenance_drift_refuse",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxBuildProvenanceTests.test_closed_elf_tuple_hash_compiler_and_abi_inputs_are_required",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxBuildProvenanceTests.test_physical_elf_abi_or_original_build_log_drift_cannot_be_hidden_by_new_review_hash",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxBuildProvenanceTests.test_missing_schema_fields_refuse_without_allocating_or_building",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueControllerTests.test_any_execution_or_cleanup_failure_returns_one_and_retains_fail_receipt",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueControllerTests.test_controller_restores_signals_and_umask_after_failure",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueControllerTests.test_tcp_readiness_never_invokes_an_http_request_or_consumes_original_case",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueControllerTests.test_nonroot_worker_identity_is_checked_against_observed_kernel_children",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueControllerTests.test_forced_teardown_is_failure_even_if_process_group_is_gone",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueControllerTests.test_current_caller_source_or_immutable_input_drift_is_rechecked",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueControllerTests.test_origin_shutdown_failure_still_closes_server_and_removes_owned_projection",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueFinalObservationTests.test_complete_private_original_evidence_passes_only_after_actual_audit_and_body_assertions",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueProjectionPreparationTests.test_real_execute_projection_retains_worker_read_mode_and_private_paths_under_umask",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxRequestedDenyContractTests.test_original_429_deny_request_is_preserved_in_engine_and_host_events",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxRequestedDenyContractTests.test_rehashed_429_rate_limit_request_is_rejected_at_each_original_event"
+      ],
+      "source": "framework/tests/connector_adapter/test_nginx_catalog_lane.py",
+      "source_sha256": "08784ba8694048723779a925101d60ec6539e1302b9f1df315f49963fc65fa22"
     },
     {
       "contains_selected_definitions": [],
@@ -15068,7 +15137,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_supply_receipt_requires_exactly_one_started_method_without_skips_or_expected_failure"
       ],
       "source": "framework/tests/connector_adapter/test_rust_infrastructure_catalogue.py",
-      "source_sha256": "dba7379fffcee90fb9d7e564320ced22eca060f97c28a6cb90e8916724e8d8f9"
+      "source_sha256": "d46611d1c8b7309b6a80436823346480690bd0cbfa102c7168f39a7b01cdb59f"
     },
     {
       "contains_selected_definitions": [],

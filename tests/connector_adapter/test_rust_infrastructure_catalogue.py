@@ -59,6 +59,8 @@ TRANSITIVE_INPUTS = (
     PREFIX + "connector_native_tests/haproxy_catalog.py",
     PREFIX + "connector_native_tests/nginx_h3.py",
     PREFIX + "connector_native_tests/nginx_h3_evidence.py",
+    PREFIX + "connector_native_tests/nginx_catalog.py",
+    PREFIX + "connector_native_tests/lighttpd_catalog.py",
 )
 
 
@@ -199,10 +201,10 @@ class RustInfrastructureCatalogueTests(unittest.TestCase):
             self.rust["connector_source_paths"], self.registry["source_policy"]["paths"]
         )
         self.assertEqual(len(self.rust["connector_source_paths"]), 316)
-        self.assertEqual(len(self.rust["source_bindings"]), 126)
+        self.assertEqual(len(self.rust["source_bindings"]), 128)
         for row in self.rust["executions"] + self.rust["offline_unit_exceptions"]:
             with self.subTest(execution=row["id"]):
-                self.assertEqual(row["sources"], list(range(442)))
+                self.assertEqual(row["sources"], list(range(444)))
         self.assertTrue(
             {
                 "modsecurity-connectors/apache/src/engine.rs",

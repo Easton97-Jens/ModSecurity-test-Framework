@@ -444,7 +444,7 @@ msconnector.expose-host-transaction-id = "enable"
         self.receipt['scenarios'].append({'name':label,'native_host_pid':native,'loaded_sdk':mapped,
             'checks':observations,'native_transactions':transactions,'original_event_count':len(rows),'teardown':teardown})
 
-    def execute(self):
+    def prepare_native_host(self):
         path = self.input(self.args.lighttpd_build_review)
         if path.stat().st_size > 256*1024 or _artifact(path)['sha256'] != self.args.lighttpd_build_review_sha256:
             raise NativeLaneError('selected native lighttpd build review differs or exceeds bound')
@@ -482,6 +482,9 @@ msconnector.expose-host-transaction-id = "enable"
             '--execution-context-only','--connector','lighttpd','--profile',PROFILE,
             '--runtime-root',self.directory,'--output-dir',self.directory/'preflight'])
         self.configuration_guards()
+
+    def execute(self):
+        self.prepare_native_host()
         self.origin = Origin()
         self.origin_thread = threading.Thread(target=self.origin.serve_forever,name='lighttpd-patched-origin')
         self.origin_thread.start()

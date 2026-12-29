@@ -687,7 +687,7 @@ class Lane(NativeLane):
             raise NativeLaneError("actual origin did not receive the complete spooled request")
         self.finish_scenario(label, process, events, expected, snapshot)
 
-    def execute(self):
+    def prepare_native_host(self):
         review_path = self.args.lighttpd_build_review
         if _artifact(review_path)["sha256"] != self.args.lighttpd_build_review_sha256:
             raise NativeLaneError("selected local host-build review differs")
@@ -754,6 +754,9 @@ class Lane(NativeLane):
             "modsecurity_connector_ci.runtime.common.hostruntime_preflight",
             "--execution-context-only", "--profile", PROFILE,
             "--runtime-root", str(self.directory), "--output-dir", str(self.directory / "preflight")])
+
+    def execute(self):
+        self.prepare_native_host()
         catalog_path = self.input(self.context.tests /
             "connector_suite/adapters/lighttpd/harness/run_stock_sidecar_real_backend.py")
         catalog = importlib.import_module("adapters.lighttpd.harness.run_stock_sidecar_real_backend")

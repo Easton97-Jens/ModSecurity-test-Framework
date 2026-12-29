@@ -2939,3 +2939,637 @@ Head benötigt weiterhin den getrennten Framework-Checkpoint/Push und Readback.
 ### CI-Fixture-Assertion folgt dem veröffentlichten Apache-Parent, 2026-12-29
 
 Framework662-Lint52501235786 behält sein tatsächliches Ergebnis458Tests/9Fehler. Der Workflow wählt bereits den veröffentlichten ParentE3; zwei Fixture-Literale in test_native_guard_setup.py erwarteten nochD11. Beide Literale nennen jetzt denselben unveränderlichenE3. Exakte Gleichheit, Fehlerkontrollen für Fetch/Object/fsck/Identität/Sauberkeit sowie Assertions zu privaten Verzeichnissen und Quellmodi bleiben unverändert. Das bestehende betroffene Fixturemodul sowie offizielle Archiv-/Bindingprüfungen werden separat belegt; dies synchronisiert Testdaten und liefert keine neue Runtime-/Profilabnahme. Frühere155/OK und ihr nicht erfasster äußerer Exitstatus bleiben historisch.
+
+
+### NGINX: Quellintegration des ursprünglichen P1-Katalogs (2026-12-29)
+
+Der kombinierte Main-Quellbaum enthält jetzt `connector_native_tests/nginx_catalog.py` und dessen geprüfte
+Produzententests. Die Integration erhält sämtlichen bisherigen Main-Code,
+Readertext und offene Anforderungen für Apache/MPM, HAProxy, gepufferte
+Traefik-Aktionen und NGINX H3. Die beiden lighttpd-Vorbereitungshooks erhalten
+alle bisherigen Ausführungsanweisungen in Reihenfolge; Prüfungen und
+Runtime-Guards bleiben unverändert. Main behält seine 126 bisherigen
+Framework-Quellen und 316 Parentpfade, ergänzt die beiden tatsächlichen
+Katalogaufrufer und deklariert damit 128 Framework- plus 316 Parenteingaben in
+allen 14 unveränderten Rust-Zeilen: je 444 Referenzen, 13 Core und 1 Offline.
+Standard 75 Selektoren/98 Fälle sowie aufgezeichnete Framework-/MRTS-/Versionspins
+bleiben unverändert. Das offizielle Archiv erhält jetzt 10259 gespeicherte
+Definitionen in 769 Quellen.
+
+Die kombinierte Quellintegration besteht 97 gezielte Quellmethoden, Ruff für 7
+betroffene Pythondateien, Syntax/Import, offizielle Rust-/Standard-
+Bindungsprüfungen und den offiziellen Archivautor/-check. Das sind
+Quellprüfungen. Native-/HTTP-/Cargo-Läufe gehören nicht zu dieser Integration;
+Main-Canonical wartet auf Roots neuen Checkpoint, die gemeinsame
+Rust-Kompilation bleibt separat geplant.
+
+Die folgenden Kapseln erhalten ihre exakten ursprünglichen datierten Quell-,
+Fehler- und Runtimeabschnitte aus den eingefrorenen Readerbytes der Komponenten.
+Ihre kleineren historischen Quellgraphzahlen und Quellprüfungssummen gehören
+zu diesen aufgezeichneten Ständen. Die qualifizierten Hostläufe behalten die
+in den Kapseln genannten isolierten Produzentenpaare; spätere Readerköpfe und
+dieser kombinierte Main erben keine neue Hostqualifikation. Die vollständige
+Profilabnahme bleibt bei 0/10.
+
+#### Originaler NGINX-H1-P1-Katalog (Quellenstand, 2026-12-29)
+
+[Der H1-Katalog](../../../connector_native_tests/nginx_catalog.py) wählt genau die bestehenden YAMLs `deny_header_marker_403` und
+`deny_with_alternative_status`. Originale GET-Ziele, `X-Modsec-Smoke`-Werte,
+kanonische No-CRS-Präambel, Regeln, Normalizer und Erwartungen bleiben
+unverändert: HTTP403/Audit1100001 und HTTP429/Audit1100002. Es wird kein
+Korrelationsheader ergänzt. Die vorgesehene originale native ID bleibt
+`ngx-workerPID-sequence`; vertrauenswürdige Access-Methoden-/URI-/PID-Daten
+ordnen sie dem tatsächlich beobachteten Nonroot-Worker zu. Bei429 fordert die
+Engine `rate_limit`, während die tatsächliche NGINX-Hostaktion `deny` lautet.
+Gepuffertes P2 und jede andere Auswahl werden vor Artefakt- oder Lanevorbereitung
+abgelehnt.
+
+Dieser ausdrückliche H1-Consumer liest unveränderte
+`PASS_NGINX_H3_BUILD_REVIEW`-Provenienz für Stock1.31.11/1.30.9 und physisches
+Rust1.100.1/1.90.0. Geschlossene Host-/Modul-/libModSecurity3.0.19-Hashes,
+gewählte ABI-Eingaben, Compilerhash und tatsächliche Compiler-/ELF-/Loader-/
+Produktionslogs müssen übereinstimmen. Originale Buildproduzenten bleiben
+Parent `be9a4b144c297ddb9baaf6a9e0305df4d6934b61` und Framework
+`693762adbee28d6df357afccbd3c3d0a6917fcad`. Deren H3-Profil und historischer
+Framework-Fingerprint bleiben erhalten. Der aktuelle H1-Caller erfasst und
+prüft seine eigene getrennte Framework-Quellenbindung. Der Root-Rust-Fingerprint
+muss weiterhin
+`13d404008b8c63cacbb929d60170abf32d2518a7d64dd8ec68bd0983a3074098`
+sein; der abweichende Main-Fingerprint darf diese Buildreviews nicht übernehmen.
+
+Der ausdrückliche Einstieg `python -m connector_native_tests.nginx_catalog`
+verlangt `ON_DEMAND_TESTS=1`, Profil `nginx-rust-native-h1`, beide wiederholten
+`--case`-Argumente, `--build-review`, dessen exakten `--build-review-sha256`,
+ausdrückliches `--nginx-version`, `--rust-version` und ein externes
+`--worker-parent`. Drei historische Reviews enthalten den SHA des originalen
+Buildreceipts ohne dessen Pfad: `--original-build-receipt` muss diesen Pfad
+liefern und zum authentischen SHA passen. Ein vorhandener eingebetteter Pfad
+muss zusätzlich exakt übereinstimmen. Kein altes Review und kein fehlender Hash
+wird erfunden. Dieser Consumer ruft nie Cargo auf und baut keinen Host neu.
+
+Die Quelle erzwingt Root-Master-/Nonroot-Worker-/Pfad-Preflight, private
+Originalaudit-Ausgabe, reine TCP-Readiness mit null HTTP-Requests, vollständige
+Clientbody-/Framingprüfungen, null P1-Origin-Aufrufe, originale Common-Hashketten
+und genau ein normales P5-Cleanup je Transaktion. Zusätzliche native
+Transaktionen schlagen fehl; ein leerer Nicht-HTTP-TCP-Accessdatensatz wird
+getrennt gezählt. Jeder Host-/Controller- oder Cleanupfehler liefert1;
+erzwungener Abbau kann nicht bestehen.
+
+- [x] Neuer Caller mit32 reinen Quellunittests;17 unveränderte Infrastrukturunits
+  bestehen zusätzlich (insgesamt49). Erste RED-Assertions und GREEN mit
+  unveränderten Testmethoden sind erhalten.
+- [x] Vier authentische Buildtupel bestehen die rein lesende Zulassung. Eine
+  tatsächliche neue Producer-Quellenbindung wird über den unveränderten offiziellen
+  Autor registriert:126 Framework- plus311 Root-Eingaben,437 Verweise für jede
+  von14 Ausführungen. Default75-Selektoren/98-Fälle, Identitäten/Gruppen und
+  geschützte Pins bleiben unverändert. Das offizielle Archiv erhält jetzt10206
+  Definitionen in767 Quellen.
+- [ ] Neue H1-Hostläufe der Originalfälle und unabhängiger Runtimereview. Host-/
+  HTTP-Evidenz dieses Callers ist `NOT_RUN`; bestehende H3-Runtimebelege
+  qualifizieren ihn nicht.
+- [ ] Vollständige H1-/Profil-/Migrationsabnahme mit restlichem Korpus,
+  gepuffertem P2, Worker/Reload, Differenzial-, Fehler- und Lastanforderungen.
+  Vollprofilabnahme bleibt insgesamt0/10; Coverage ist wegen des fehlenden
+  eigenen Werkzeugs `NOT_RUN`.
+
+Dieser Quellenstand führt keinen nativen Build, Host, H1-/H2-/H3-Wiederholungslauf
+oder Vollprofilaufstieg aus. Sämtliche Historie und offenen Kriterien bleiben
+erhalten; spätere Readercommits sind keine neue Runtimequalifikation.
+
+
+
+#### Erhaltener H1-Preflightblocker und Fixture-Pfadrechtefix (2026-12-29)
+
+Der erste öffentliche Originalfall-CLI-Aufruf auf Parent
+`bb9ad70d9ea4b1885654b0455a562bcedcbb738f` und Framework
+`aa535c7c1458bb5b581a79aa49f313b9a70a1c45` mit NGINX1.31.11 und Rust1.100.1
+liefert1, nachdem der frische Ausführungskontext-Preflight77 liefert:
+`worker_read_denied` für die harmlose `allow`-Fixture. Root-Identität, gemappte
+UID/GID65534, Identitätswechsel, Capabilities, chown, State-Schreiben, alle vier
+Deny-Prüfungen privater Pfade und Portprobe bestehen. Hostversions-,
+ELF-Producer- und SDK-Loader-Metadatenschritte bestehen ebenfalls. Kein
+NGINX-Master/-Worker, originaler HTTP-Request oder native Transaktion startet.
+Origin-Fixturethread und Workerprojektion werden entfernt, die CLI-Prozessgruppe
+ist beendet und beide beobachteten Ports haben keinen Listener. Die restlichen
+drei Kohorten sind `NOT_RUN`; es gibt keine Wiederholung. Der erhaltene
+öffentliche Fehlerbeleg hat SHA256
+`0d600b0de2fbbfbbd12018c4ef1b6f3b54aa4d8214babe5a0a65da0dd4702c33`.
+
+Die Quelle behält `umask0077`, aber `mkdir0755` allein erzeugt darunter
+`www0700`. Die entfernte Runtimeprojektion kann nach dem Cleanup nicht mehr
+gemessen werden; diese Ursache folgt aus Quelle und tatsächlicher Launchermaske.
+Ein neuer Quelltest führt die echte Dateisystemvorbereitung von `execute` unter
+0077 und0022 aus und fängt den unveränderten Preflight vor jedem Hoststart ab.
+Seine echte0077-Assertion vor dem Fix beobachtet0700 statt0755. Genau eine
+Anweisung, `docroot.chmod(0o755)`, setzt jetzt nach mkdir den vereinbarten
+öffentlichen statischen Verzeichnismodus. Es enthält nur `allow` mit den Bytes
+`ordinary-response\n` und Modus0444. State bleibt0700 mit Eigentümer65534:65534;
+Runtime-/Auditverzeichnisse bleiben0700, Regeln/Konfiguration/Audit/Events0600.
+Globale Maske und jede Preflight-/Isolationsprüfung bleiben exakt erhalten.
+Externe Befehlsmetadaten, Netzwerk, Originthread und Hoststart sind in diesem
+reinen Quelltest abgefangen; die Projektionsvorbereitung ist echt.
+
+Identische RED-/GREEN-Testbytes bestehen mit beiden Masken. Alle32 bisherigen
+Katalog- und17 Infrastrukturmethoden bleiben byteidentisch; die vollständige
+gezielte Suite besteht jetzt50 Methoden. Der offizielle Autor aktualisiert nur
+den tatsächlichen Callerdigest:126 Framework- plus311 Root-Eingaben ergeben
+weiter437 Verweise in allen14 unveränderten Ausführungen mit13 Core/1 Offline
+und unveränderten Default75-Selektoren/98-Fällen. Das offizielle Archiv erhält
+jetzt10207 Definitionen in767 Quellen.
+
+Historische13-Dateien-Quellsnapshots, erster Preflightblocker, früherer privater
+Modusvergleichsfehler,128 alte H3-Rawdateien,28 alte H3-Fehlerdateien,6034
+versiegelte Targetdateien und519/504 originale Stockquellmitglieder bleiben
+erhalten. Rust-Quellenfingerprint
+`13d404008b8c63cacbb929d60170abf32d2518a7d64dd8ec68bd0983a3074098`
+und originale ELF-/Compiler-/SDK-Identitäten bleiben unverändert. Neuer Caller
+und12-Dateien-Quellenstand erhalten frische Quellhashes; ältere Snapshots bleiben
+historische Provenienz und ersetzen keine aktuellen Quellen.
+
+- [x] Einzeiliger Fixture-Pfadrechtefix und reiner RED-/GREEN-Quellregressionstest.
+- [ ] Unabhängiger Quellreview, Sourcecheckpoint/Canonical und getrennt
+  freigegebener einzelner Wiederholungstest. Dieser Quellenfix führt keinen
+  nativen oder HTTP-Lauf aus.
+- [ ] Originalfallmatrix und vollständige H1-/Profilabnahme; die Gesamtmigration
+  bleibt0/10. Daraus folgen kein Rust-/SDK- oder C-Fix, Produktionsnachweis oder
+  Coverageprozentsatz; Coverage bleibt wegen des fehlenden eigenen Werkzeugs
+  `NOT_RUN`.
+
+
+
+
+#### Originale NGINX-HTTP/1-Fälle: Korrektur der angeforderten Deny-Aktion (2026-12-29)
+
+Die frühere Katalogaussage, die originale429-Regel müsse `rate_limit` anfordern,
+wird durch diese Korrektur ersetzt. Der tatsächliche Rust-Emitter erhält
+`DecisionKind::Deny`: Sowohl `engine_decision` als auch `phase1_intervention`
+fordern `deny` an, auch bei HTTP429; das Hostereignis behält
+`actual_action=deny`. Die getrennte Host-Dispatch-Klassifikation von Status429
+ändert diese originale Engine-Aktion nicht. Die unveränderte originale
+YAML-Intervention und Regel1100002 lauten deny. Ausschließlich die beiden
+erwarteten `requested_action`-Felder dieses ausdrücklich auf zwei Fälle
+begrenzten Callers werden korrigiert; generischer RateLimit-, Rust-, Core- und
+SDK-Code bleibt unverändert. Originale403/429-Eingaben, Header, Regeln, Präambel,
+Audit-IDs1100001/2, Phase, Status, PID/Owner-Zuordnung, FNV-Ketten, Ereigniszahlen
+und normale P5-Prüfungen bleiben streng. Die vorherige explizite chmod-Korrektur
+des öffentlichen Verzeichnisses bleibt erhalten.
+
+Die erhaltene Ausführungshistorie enthält drei getrennte Ergebnisse:
+
+- Der erste öffentliche Aufruf war bei der Worker-Lesevorprüfung `BLOCKED77`,
+  mit null NGINX-Mastern, originalen HTTP-Anfragen und nativen Transaktionen.
+- Der erste Root-Canonical-Aufruf scheiterte, weil die Kind-Umask0077 geklonte
+  öffentliche Fixturedateien auf0600 setzte. Ein kleiner realer Clone belegte
+ 0077/0600 und0022/0644 bei identischen Bytes; der anschließende Canonical v2
+  unter0022 bestand ohne Änderung an Produkt oder Testprüfung. Beide Ergebnisse
+  bleiben erhalten.
+- Der separat freigegebene Wiederholungslauf1.31.11/Rust1.100.1 bestand die
+  Vorprüfung und sendete beide originalen Anfragen. Er erhielt vollständige
+ 403/154-Byte- und429/170-Byte-Bodys, beide originalen Body-/Auditprüfungen, sechs
+  FNV-gültige Ereignisse und zwei normale P5-Bereinigungen. Er endete trotzdem
+  wegen der falschen Caller-Erwartung mit `FAIL`. In dieser Fehlerzusammenfassung
+  wurde kein Origin-Zähler erhalten; `Origin0` und ein Lane-`PASS` sind deshalb
+  unbelegt. Die anderen drei Kohorten bleiben `NOT_RUN`.
+
+Die tatsächlichen Produzenten dieses Wiederholungslaufs bleiben Parent
+`38f93835b7ebf167b64beaf0a78b402f2693831b` / Framework
+`c6cc483a7daaa454d7333c72d6df1535a070c643`; diese späteren reinen Quelländerungen
+qualifizieren keinen neuen Hostlauf. Das Rohmanifest mit43 Dateien hat SHA256
+`40db5cdbadde1889fd3ab1359b768d53c9d5a238cc692a2712984b6e8af190d0`;
+die unabhängige Diagnose hat SHA256
+`b70a91f7bfba84cf838b42e4bdd5d973f5f40f47da9e618f2922e29eb701a301`.
+Master-Ende und Bereinigung eigener Prozesse, Projektionen und Ports bestanden
+im erhaltenen fehlgeschlagenen Lauf. Daraus folgen weder ein nativer
+Produktfehler noch eine erfolgreiche Lane.
+
+Zwei neue Quelltests scheitern zuerst am unveränderten Caller: Echte originale
+429-Deny-Ereignisse werden verworfen, während die Änderung beider Aktionsfelder
+auf `rate_limit` mit gültig neu berechneter FNV-Kette fälschlich akzeptiert wird.
+Identische neue Testmethoden-Bytes bestehen nach dem Zweifeldfix, einschließlich
+Negativprüfungen jedes Ereignisses und beider Ereignisse zusammen. Der
+synthetische Helfer nutzt jetzt die originale deny-Intervention; zwei bestehende
+Assertions folgen dieser Korrektur, während48 andere alte Testmethoden
+byteidentisch bleiben. Alle52 gezielten Quellmethoden, Ruff, Syntax/Import sowie
+offizielle Inventar-/Archivprüfungen bestehen. Der offizielle Autor aktualisiert
+ausschließlich den tatsächlichen Caller-Digest.126 Framework- plus311
+Root-Eingaben ergeben weiterhin437 Referenzen je14 unveränderter Rust-Zeilen:
+13 Core und1 Offline. Standard75 Selektoren/98 Fälle bleiben unverändert. Das
+offizielle Archiv erhält jetzt10209 Definitionen in767 Quellen.
+
+Alle acht Reader behalten ihre vorherigen Bytes als Historie. Historische
+Quellsnapshots, beide öffentlichen Fehlerläufe, frühere private Fehler, beide
+Canonical-Ergebnisse,128 alte H3-Rohdateien,28 alte H3-Fehlerdateien,6034
+versiegelte Targets und519/504 originale Stock-Quellmitglieder bleiben erhalten.
+Rust-Quellfingerprint
+`13d404008b8c63cacbb929d60170abf32d2518a7d64dd8ec68bd0983a3074098` und die
+originalen ELF-/Compiler-/SDK-Identitäten bleiben unverändert. Dieser reine
+Quellschritt führt keine Native-/öffentliche CLI-/HTTP-, Cargo-/Build- oder
+Canonical-Ausführung durch.
+
+- [x] Zweifeldkorrektur des Callers mit echtem RED/GREEN-Nachweis identischer
+  neuer Tests und strengen Negativprüfungen neu gehashter Aktionen.
+- [ ] Unabhängiger Quellreview, neuer Quellcheckpoint und echter Canonical-Lauf,
+  danach ein separat freigegebener einzelner Wiederholungslauf.
+- [ ] Originalfallmatrix und vollständige H1-/Profilabnahme; die vollständige
+  Migration bleibt bei0/10. Daraus folgen keine Produktions-, Heap- oder
+  Coverage-Qualifikation; Coverage bleibt wegen des fehlenden eigenen Werkzeugs
+  `NOT_RUN`.
+
+
+
+
+#### Bestätigte originale P1-HTTP/1-Fälle: vier NGINX-/Compiler-Kohorten (2026-12-29)
+
+Alle vier begrenzten H1-Kohorten bestehen unabhängig: NGINX 1.31.11 und 1.30.9,
+jeweils mit physischem Rust 1.100.1 und 1.90.0. Zwei unveränderte originale
+YAML-Definitionen ergeben acht originale Fallausführungen:8 HTTP-Anfragen,
+8 native Transaktionen,24 Common-Ereignisse und8 normale P5-Bereinigungen. Jeder
+Lauf speichert ausdrücklich `backend_requests=0`, `origin_observations=[]` und
+`origin_errors=[]`. Über alle vier Läufe nutzt Readiness 4 TCP-Verbindungen und
+0 HTTP-Anfragen/0 native Transaktionen. Damit ist die hier beschriebene begrenzte
+originale P1-H1-Matrix abgeschlossen.
+
+Das tatsächliche H1-Runtime-Produzentenpaar lautet Parent
+`8d948212dbf70b5ef9314fb3c86cbba02948747f` / Framework
+`32bca75a6332eced7afbf480b2e6c8e04f557b93`, mit Rust-Quellfingerprint
+`13d404008b8c63cacbb929d60170abf32d2518a7d64dd8ec68bd0983a3074098` und
+Caller-Fingerprint
+`47349ebeec6ec2b484448dadbca06e959acc008a5f6f31166394598d1a20e4c4`. Die vier
+originalen H3-Builds bleiben bei Parent
+`be9a4b144c297ddb9baaf6a9e0305df4d6934b61` / Framework
+`693762adbee28d6df357afccbd3c3d0a6917fcad`; deren Framework-Fingerprint lautet
+`fdfa3cabc43f392ff7fa183c9b0fd04a2109a8c761787f4e42d5b780dc4d8160`. Die
+unveränderten originalen Buildbelege und unveränderlichen ELFs werden getrennt
+von der aktuellen H1-Caller-Quellbindung zugelassen. Sie behalten das Profil
+`nginx-rust-native-h3`; die H1-Hostqualifikation folgt aus den tatsächlichen
+neuen Läufen. Originalreceipts erhalten Cargo `fresh=false`; diese H1-Läufe
+führen weder einen Modulneubau noch Cargo aus.
+
+Tatsächliche physische Identitäten und H1-Summaries aus dem Vierzeilenaggregat:
+
+| NGINX / physisches Rust | Compiler-SHA256 | Host-SHA256 | Modul-SHA256 | H1-Summary-SHA256 | Originaler H3-Buildreview-SHA256 | Originaler Buildreceipt-SHA256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `1.31.11 / 1.100.1` | `4b5fa0c9e8728ad557ac46724cfeee63b8e5849dd3c3e93f9f21ff32967730df` | `24873f5a82f630fa8bd29319aca2fc6926846e84b306a9bfab74d7827097c044` | `f294fd5ee00f347ce4dd99bedcefedd4bba404620ec02aa7a469b7e8749bf997` | `5fef9ee1d72c2004ad584781b79996eff91be8922a5652524bf19376646d5843` | `d785665a791caff7efa9c14f3083302e875c1655f63b7c6a335d2e5a24cdc282` | `dbc34d0624901a1d2f7a307a9649fd97c885b8cf0ef3641fc9bb83eaf6fc2f91` |
+| `1.31.11 / 1.90.0` | `e6abf55ab1859e7c990be77fd593f51661ea99fb2fde626ae9f4108aaa34e7fa` | `24873f5a82f630fa8bd29319aca2fc6926846e84b306a9bfab74d7827097c044` | `76ea2917b1b7a3c5ad132c8cff4509ec25112578145509be0eb1db054090fca1` | `58a404be085c72d76b788e2e9ae6ff726f5d33eaa8592b599cfc3db6a282fa4a` | `9848c9bea93ed773618460fb97ec8d7b5f74eadf1490169285b654637bf7c2c0` | `8cc0634e534575b1b7f2ad029b67dab154d8d292ac10fab7bf2a23e8599a624d` |
+| `1.30.9 / 1.100.1` | `4b5fa0c9e8728ad557ac46724cfeee63b8e5849dd3c3e93f9f21ff32967730df` | `cd5e3032d61514f193a19ce873f0ca5443817757e1ac07013f5572ae040fe57c` | `55a2eda2249758f6c884deca4dbc4eb34944d085aaf4003f317d083e24e18783` | `fe6c5098c658534bc848b76274a7a357e245780f354d2b04362d39bdc63b2d79` | `d9bea36e2d2cd6d085232b06996e26f06645812f93e3ae62f67d1252ada8cc7e` | `dc88f68a8b7211e05fb3a8a0bf2a5c0a3616a90e99632a2034bb9093e382ed1c` |
+| `1.30.9 / 1.90.0` | `e6abf55ab1859e7c990be77fd593f51661ea99fb2fde626ae9f4108aaa34e7fa` | `cd5e3032d61514f193a19ce873f0ca5443817757e1ac07013f5572ae040fe57c` | `5b14c35b81cf168e161677446b6dfef994aa0bf490a6d5702f68980783b581f7` | `74453262ab681e35e73e2edb988e15ef4994205d8a92c079e122ebd3baef2558` | `62d13ff841cd80e0049ae67aad8cd7b6507b092d1a2136a78aa61ad1489a5132` | `53ddbc0dba119e8fb57d31e5e1f0ea8fd26fb6b902e98b816727a5aefb0d0588` |
+
+Alle vier Tupel nutzen libModSecurity3.0.19, SHA256
+`57ac2eae5b21603213cd853d141287410847b4e114e6fda3004bbba8671da298`. Der erste
+d785-Buildreview enthält `root_review.build_receipt` und dessen authentischen
+Receipthash. Die anderen drei Originalreviews enthalten ausschließlich
+`root_review.build_receipt_sha256`. Ihre Zulassung verlangt den expliziten Pfad
+`--original-build-receipt` und prüft ihn gegen diesen Originalhash; ein
+eingebetteter Pfad muss mit dem expliziten Pfad übereinstimmen. Historische
+Reviews und Receipts werden weder umgeschrieben noch umetikettiert oder um
+erfundene fehlende Eigenschaften ergänzt.
+
+Sowohl `deny_header_marker_403` als auch `deny_with_alternative_status` behalten
+originale Methode, URI, Header, Regeln, Präambel, Erwartungen und Normalisierer.
+Es wird kein Korrelations-Anfrageheader ergänzt. Die Audit-Regel-IDs bleiben
+1100001/2, die tatsächlichen Status 403/429. Beide originalen Body-/Auditprüfungen
+und der unveränderte Common-FNV-/Originalereignisprüfer bestehen in jedem
+Tupel, einschließlich `requested_action=deny`, `actual_action=deny`, echter
+PID-/Native-Owner-Zuordnung und einer normalen P5 je Originaltransaktion.
+Vollständige Clientbodys werden erhalten und getrennt nach Hostversion
+aufgeführt; beide Compiler stimmen innerhalb jeder Version überein:
+
+| NGINX | 403-Bodybytes | Vollständiger 403-Body-SHA256 | 429-Bodybytes | Vollständiger 429-Body-SHA256 |
+| --- | --- | --- | --- | --- |
+| `1.31.11` | `154` | `a2ca9c630b7725f33a632bf563da396cddbb1f8648721b238113eba2e4504769` | `170` | `b9c46004d604647f8b496fe6cd93c83e3e1d55fae9d62e7b601f98a2c8e558d2` |
+| `1.30.9` | `153` | `206c2f0b4ecdda6c36ff9efabe0f84440f887763a7d8d52ad9554551a28a890a` | `169` | `5c82cd249b6095493c8dbdf5b8dcbf79c09f392f76ea086f62ca691129bf11e6` |
+
+Jedes Tupel besteht 14 unveränderte Vorprüfungen im tatsächlichen Laufkontext.
+Vier tatsächliche Root-Master und acht beobachtete, ausführende Worker mit
+UID/GID65534 sind an die Läufe gebunden. Load-Maps wurden ausschließlich auf
+Masterseite erhalten, zweimal je Tupel, passend zu ausgewähltem Modul und SDK;
+separate Worker-Speichermaps wurden nicht erhoben. Alle vier Master enden
+normal mit Code0 ohne erzwungenen Abbau. Die 12 nativen PIDs, eigenen
+CLI-Prozessgruppen, Origin-Threads und Worker-Projektionen sind beendet bzw.
+entfernt; alle 8 beobachteten Listenerports haben zum unabhängigen
+Review-Stichtag keinen LISTEN-Eintrag.
+
+SHA256 des unabhängigen Reviews des ersten Laufs:
+`6e15bebf733b7b62ee0abb3e186265dc7d66ffeca00cddb239ecaf9badc70175`.
+SHA256 des unabhängigen Reviews der verbleibenden drei Läufe:
+`b55ae7bd61776cd3b65425a9d577e872500c2bd98edb659204f910de7477cd40`.
+Das tatsächliche `aggregate-four.json` hat SHA256
+`cb30d601d722069590f601aa6b3e7ce4a855d5417b3d97fbe74277bcbbef80ff`.
+Das erste Paket erhält 40 Rohdateien; das getrennte Drei-Lauf-Paket erhält 94.
+
+Der Quellcheckpoint erhält 52 bestandene gezielte Quellmethoden und echte
+RED/GREEN-Belege. Der unabhängige Quellreview mit SHA256
+`d589716bccc79fd2c0350bbd058b98926752501f504691a478163dec7c42b1c7` bestätigt
+die Zweifeldkorrektur der Caller-Erwartung und erhaltene Prüfungen; Rust-,
+Core- und SDK-Verhalten bleiben unverändert. Der tatsächliche Canonical für die
+aktuellen Köpfe bestand, Log-SHA256
+`e4634ceb4c0fcd5d2e98ccebece206a4e1ed94661c5086fb4ed4b6e9118b4a94`.
+Die normale Fast-Forward-Quellpublikation beider exakter 8d/32b-Checkpoints ist
+mit SHA256
+`bb460a2074f9f660544b9052b5db1d29e8167d00d05b70ee852457c95ad6def7` erhalten.
+Dies sind erhaltene Quell-/Canonical-/Publikationsergebnisse, keine für diesen
+reinen Reader-Nachtrag wiederholten Tests.
+
+Frühere Ergebnisse behalten ihren ursprünglichen Status: Die Vorprüfung
+`BLOCKED77` mit37Dateien startete0Master/0originaleHTTP/0 nativeTX; die
+angeforderte-Aktion-Lane mit 43 Dateien und `FAIL` erhält ihre partiellen
+HTTP-/Body-/Audit-/FNV-/Normal-P5-Belege, enthält aber keinen Origin-Zähler und
+wird weder zu einem `Origin0` noch einem Lane-`PASS`. Der frühere
+Canonical-Clone-Fixturefehler unter 0077 bleibt `FAIL`, neben dem anschließenden
+echten 0022-PASS. Historische 13/12/12-Quellsnapshots, 128 H3-Rohdateien,28 H3-
+Fehlerdateien,6034 versiegelte Targetdateien und 519/504 Stock-Quellmitglieder
+bleiben mit ihren ursprünglichen Produzentengrenzen erhalten. Alle bisherigen
+Readerbytes und offenen Anforderungen bleiben als Historie erhalten; dieser
+Abschnitt aktualisiert den aktuellen Stand ausschließlich für die beiden
+originalen H1-P1-Fälle.
+
+- [x] Vier Versions-/Compiler-Tupel unabhängig PASS für die beiden unveränderten
+  originalen H1-P1-Definitionen und acht Ausführungen.
+- [x] Originalprüfungen, Quell-/Artefakt-/Receiptidentitäten, native Ownership,
+  FNV-Ketten, normale P5, Origin0, Readiness0HTTP und Bereinigung sind erhalten.
+- [x] 52 Quellmethoden, tatsächlicher Canonical, unabhängiger Quellreview und normale
+  Quellpublikation sind erhalten.
+- [ ] Vollständige H1-/Profilabnahme, P2, vollständige effektive Konfigurations-/
+  Abhängigkeitsclosure, Last/Reload und Heapanalyse bleiben offen. Dieser
+  Meilenstein führt keine H2-/H3-Wiederholung aus. Die vollständige Profilabnahme bleibt bei 0/10; Coverage bleibt
+  wegen des fehlenden eigenen Werkzeugs `NOT_RUN`. Dieser Meilenstein
+  qualifiziert Combined Main nicht. Spätere Reader-/Integrationsköpfe brauchen
+  ihre eigene zulässige Quellbindung und belegen keinen neuen Hostlauf. Dieser
+  Dokumentationsschritt ändert ausschließlich acht Reader, führt keine
+  Native-/Cargo-/Quelltests aus und lässt Prüfungen, Standardinventar/-archiv
+  und Versionspins unverändert.
+
+
+### lighttpd: Quellintegration des ursprünglichen P1-Katalogs (2026-12-29)
+
+Der kombinierte Main-Quellbaum enthält jetzt `connector_native_tests/lighttpd_catalog.py` und dessen geprüfte
+Produzententests. Die Integration erhält sämtlichen bisherigen Main-Code,
+Readertext und offene Anforderungen für Apache/MPM, HAProxy, gepufferte
+Traefik-Aktionen und NGINX H3. Die beiden lighttpd-Vorbereitungshooks erhalten
+alle bisherigen Ausführungsanweisungen in Reihenfolge; Prüfungen und
+Runtime-Guards bleiben unverändert. Main behält seine 126 bisherigen
+Framework-Quellen und 316 Parentpfade, ergänzt die beiden tatsächlichen
+Katalogaufrufer und deklariert damit 128 Framework- plus 316 Parenteingaben in
+allen 14 unveränderten Rust-Zeilen: je 444 Referenzen, 13 Core und 1 Offline.
+Standard 75 Selektoren/98 Fälle sowie aufgezeichnete Framework-/MRTS-/Versionspins
+bleiben unverändert. Das offizielle Archiv erhält jetzt 10259 gespeicherte
+Definitionen in 769 Quellen.
+
+Die kombinierte Quellintegration besteht 97 gezielte Quellmethoden, Ruff für 7
+betroffene Pythondateien, Syntax/Import, offizielle Rust-/Standard-
+Bindungsprüfungen und den offiziellen Archivautor/-check. Das sind
+Quellprüfungen. Native-/HTTP-/Cargo-Läufe gehören nicht zu dieser Integration;
+Main-Canonical wartet auf Roots neuen Checkpoint, die gemeinsame
+Rust-Kompilation bleibt separat geplant.
+
+Die folgenden Kapseln erhalten ihre exakten ursprünglichen datierten Quell-,
+Fehler- und Runtimeabschnitte aus den eingefrorenen Readerbytes der Komponenten.
+Ihre kleineren historischen Quellgraphzahlen und Quellprüfungssummen gehören
+zu diesen aufgezeichneten Ständen. Die qualifizierten Hostläufe behalten die
+in den Kapseln genannten isolierten Produzentenpaare; spätere Readerköpfe und
+dieser kombinierte Main erben keine neue Hostqualifikation. Die vollständige
+Profilabnahme bleibt bei 0/10.
+
+#### lighttpd-Katalog ursprünglicher P1-Fälle: Quellvorbereitung (2026-12-29)
+
+Der ausdrücklich gewählte On-Demand-Einstieg
+`connector_native_tests.lighttpd_catalog` wählt genau die zwei unveränderten
+ursprünglichen YAML-Definitionen
+`tests/cases/no-crs-baseline/deny_header_marker_403.yaml` und
+`tests/cases/no-crs-baseline/deny_with_alternative_status.yaml`. Regeln,
+kanonische No-CRS-Präambel, Requestmethode/-pfad/-header/-body und Erwartungen
+bleiben erhalten. Die ursprünglichen Assertions verlangen HTTP 403/429 sowie
+Auditregeln 1100001/1100002 mit ihren ursprünglichen Meldungen. Der Client
+ergänzt nur einen fehlenden Standard-Host, keinen Korrelationsrequestheader.
+Vollständige Clientbody-Länge/SHA256/privates Bodyartefakt und HTTP-Framing
+bleiben für die Gegenprüfung erhalten.
+
+Stock und Patched bleiben getrennte Profile. Stock startet wegen seines
+One-Shot-Belegs je Originalfall einen neuen Sidecar. Vorhandene Stderr-Readiness
+und TCP-Readiness des Stockhosts senden keine zusätzliche HTTP-Transaktion.
+Core erzeugt in jeder frischen Runtime unabhängig `lighttpd-1`: Die Zuordnung
+umfasst deshalb eigene Service-PID, Eventdatei, tatsächliche Modul-/SDK-Mappings
+und passenden Live-Snapshot, statt eine globale PID-ID zu erfinden. Beim
+429-Deny meldet Stock `rate_limit`, Patched entsprechend seiner vorhandenen
+Hostaktion `deny`. Beide behalten die ursprünglichen HTTP-/Auditerwartungen.
+Patched verknüpft den tatsächlichen Antwort-Transaktions-ID-Header mit seiner
+nativen Host-PID und unveränderter Originalmethode/-URI. Je Fall sind die
+ursprünglichen Common-Hashes/-Phasen, ein normaler P5-Cleanup und null
+Upstream-/Originanfragen erforderlich.
+
+Die bestehende Umgebung mit expliziter Connector-/Frameworkrevision und
+privatem `CONNECTOR_TEST_OUTPUT_ROOT` verwenden. `LIGHTTPD_BUILD_REVIEW` ist der
+absolute Reviewpfad, `LIGHTTPD_BUILD_REVIEW_SHA256` sein geprüfter Digest. Der
+Review muss zur gewählten Route und zum aktuellen Quellen-/Artefakt-/SDK-/
+Compilervertrag passen.
+
+```sh
+ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=lighttpd-rust-stock-native \
+"$PYTHON" -P -m connector_native_tests.lighttpd_catalog \
+  --route stock \
+  --lighttpd-build-review "$LIGHTTPD_BUILD_REVIEW" \
+  --lighttpd-build-review-sha256 "$LIGHTTPD_BUILD_REVIEW_SHA256" \
+  --modsecurity-version 3.0.19 \
+  --case tests/cases/no-crs-baseline/deny_header_marker_403.yaml \
+  --case tests/cases/no-crs-baseline/deny_with_alternative_status.yaml
+```
+
+Für Patched `--route patched`,
+`CONNECTOR_TEST_PROFILE=lighttpd-rust-patched-native` und den unabhängig passenden
+nativen ABI-2-Buildreview verwenden. Unveränderte native SDK-/Bootstrap-/
+Inputprüfungen und alle 12 vorhandenen Patched-Konfigurationskontrollen gelten
+weiter. Beide Runtime-Bodymodi bleiben `streaming`; der ursprüngliche gepufferte
+P2-Fall wird vor jedem nativen Runner/Build/Host zurückgewiesen und niemals als
+Streaming-PASS umbenannt.
+
+An Parent-Basis `258423c6` / Framework-Basis `e3e32d1f` ist dies ein reiner
+Quellkandidat. Zwei anfängliche Testmethoden am öffentlichen Einstieg behalten
+drei RED-Assertions; danach bestehen dieselben Testbytes unverändert. Die
+gezielte Auswahl besteht mit 43 Methoden: 16 neue Katalogkontrollen und 27
+unveränderte Stock-/Patched-Guards. Das sind synthetische/Unitprüfungen, keine
+neue Hostqualifikation. Vorbereitungsanweisungen und alle übrigen nativen
+Lane-Methoden sind per AST-Vergleich erhalten. Der tatsächliche Producer ist im
+Rust-Quellgraph registriert; Default75 Selektoren/98 Fälle und die vorhandenen
+13 Core- plus eine Offlinezeile bleiben erhalten. `coverage.py` fehlt in den
+gewählten bestehenden Umgebungen; Coverage ist NOT_RUN, ohne Prozentangabe oder
+Installation. Native Builds, tatsächliche Originalfall-Hostläufe, kanonische
+Abnahme, unabhängiger Review und Veröffentlichung bleiben bei Root. Frühere
+Belege behalten ihre Quellpaare. Daraus folgen keine geschützte Stock-
+Attestierung, gepufferte P2-, Strict-/Spätaktions-, Thread-, Reload-, Whole-Heap-
+oder vollständige Profilabnahme; vollständige Profilabnahme bleibt 0/10.
+
+Die zwei betroffenen echten Metadatenguards bestehen ebenfalls: insgesamt
+45 gezielte Methoden. Offizielle Rust-/Defaultbindings und Archiverzeugung/-
+prüfung bestehen mit 125 Frameworkquellen, 311 Parentquellen und allen 14 Zeilen
+im exakten Graph aus 436 Quellen. Das Archiv verzeichnet 10181 verfügbare
+Definitionen/767 Quellen, keine ausgeführten WAF-Fälle.
+
+
+
+
+#### Nachtrag zur Stock-Snapshot-Erwartung (2026-12-29)
+
+Historische native Belege bleiben bei Parent `a25c0906` / Framework `0ef8a501`.
+Der Patched-Originalfalllauf mit Stable Rust 1.100.1 bestand mit zwei HTTP-
+Requests, zwei nativen Transaktionen, sechs Events, zwei normalen P5-Cleanups
+und null Originanfragen. Der erste Stable-Stocklauf bestand alle sieben
+Vorbereitungsstufen, beide ursprünglichen HTTP-403/429- und Audit-1100001/1100002-
+Assertions, sechs Events und zwei normale P5-Cleanups in getrennten Sidecar-
+Prozessen. Sein Gesamtergebnis bleibt FAIL: Der abschließende 429-Snapshot meldet
+`engine_decision=rate_limit`, während der neue Aufrufer `block` verlangte. Beide
+ursprünglichen Fehlerpakete einschließlich des früheren privaten Fehlers der
+Annahme `nlink == 1` bleiben ohne Umdeklaration erhalten.
+
+Diese reine Quellkorrektur ändert das eine Aufruferargument beim ursprünglichen
+Status 429 auf `rate_limit`, sonst auf `block`. Gemeinsamer strikter Snapshot-
+Verifier, ursprüngliche YAML/Regeln/Requests/Audits/Statuserwartungen, Stocks
+`contract_action=rate_limit` und Patched-Hostaktion `deny` bleiben unverändert.
+Zwei echte RED-Regressionen durchlaufen tatsächliche Stock-Steuerung und
+Snapshotreader mit unverändertem striktem Verifier; identische Testbytes
+bestehen danach GREEN. Ein falscher 429-Block-Snapshot bleibt verweigert.
+Diese zwei Quellprüfungen ergänzen die unveränderten 45 Methoden. Der Quellgraph
+bleibt bei 125 Framework- plus 311 Parenteingaben über alle 14 Zeilen, mit
+75 Defaultselektoren/98 Fällen und 13 Core- plus einer Offlinezeile. Kein
+nativer/Cargo-/Retry- oder kanonischer Lauf gehört zu dieser Quellkorrektur;
+historisches Patched-PASS qualifiziert ihre neue Quellrevision nicht.
+Unabhängiger Root-Review, Checkpoint/kanonische Prüfung und ein separat
+freigegebener Stock-Retry bleiben ausstehend. Vollständige Profilabnahme bleibt
+0/10.
+
+
+
+
+#### Ergebnisse der ursprünglichen Lighttpd-P1-YAMLs mit beiden physischen Compilern (2026-12-29)
+
+Dieser datierte Ergebnisnachtrag schließt den oben beschriebenen nativen
+Meilenstein mit zwei Fällen ab. Wiederverwendet werden unverändert
+`deny_header_marker_403.yaml` und `deny_with_alternative_status.yaml`, mit
+ursprünglichen Regeln, Requests, Headern, Erwartungen, Normalizern und Audit-
+Regel-IDs `1100001` / `1100002`. Vier bestandene HTTP/1.1-Tupel führen diese
+**2 Definitionen 8-mal** aus: **8 HTTP, 8 ursprüngliche native Transaktionen,
+24 ursprüngliche Events, 8 normale P5-Cleanups und 0 Originanfragen**. Es kommt
+kein Korrelationsrequestheader und kein HTTP-Readinessrequest hinzu.
+
+Alle Zeilen verwenden externes lighttpd **1.4.85** und libModSecurity **3.0.19**.
+Die physischen Compiler sind Rust **1.100.1 (20ddd0171 2026-11-25)** und
+**1.90.0 (1159e78c4 2025-09-14)**. Zähler und PIDs gehören zum jeweiligen
+gespeicherten Runtimebeleg; frühere fehlgeschlagene Versuche zählen nicht mit.
+
+| ID | Route | Physisches Rust | Runtime Parent / Framework | HTTP / TX / Events / normales P5 / Origin | Bodybytes 403 / 429 | Native PID 403 / 429 |
+| --- | --- | --- | --- | --- | --- | --- |
+| P-S | patched | 1.100.1 | a25c0906 / 0ef8a501 | 2 / 2 / 6 / 2 / 0 | 158 / 174 | 3763738 / 3764007 |
+| S-S | stock | 1.100.1 | aa461499 / d5027f5b | 2 / 2 / 6 / 2 / 0 | 0 / 0 | 4122931 / 4123046 |
+| P-M | patched | 1.90.0 | aa461499 / d5027f5b | 2 / 2 / 6 / 2 / 0 | 158 / 174 | 435859 / 436113 |
+| S-M | stock | 1.90.0 | aa461499 / d5027f5b | 2 / 2 / 6 / 2 / 0 | 0 / 0 | 684098 / 684190 |
+
+`P-S` behält den historischen Parent
+`a25c0906c2a6f3364c68b92a06cfd589e794a68e` / Framework
+`0ef8a50196ae4429f529649d1ca7ee84160f97ec`. Die übrigen drei Runtimezeilen
+binden Parent `aa461499b14e5b8c7e8fd3271985f55b9f864637` / Framework
+`d5027f5b50d5215bb7958563667c3584e37ea74c`. Ihre gemeinsame Parent-Rustquelle
+ist `8f7a86ff89853afa153a3ec6b0cbda1dcd2d2f5f7de03f77608a2d76ffbf8a13`;
+`P-S` hat den nativen Framework-Quelldigest
+`94c602513205a940d6938d186020a75f8b3f49dc309a1f9df31b8be928618096`, die
+drei späteren Runtimeaufrufer binden dagegen
+`9ecdb75afe8e872f88ef6c36f4e0f819c88dd210dd9ee502fb579555396b0d8d`.
+Das Stable-Stock-ELF wurde physisch vor der Aufruferkorrektur am historischen
+Paar mit denselben Rustbytes produziert; sein späterer Runtimebeleg behält die
+eigene Aufrufer-/Quellidentität. Daraus entsteht keine neue Viererqualifikation
+des aktuellen Main oder eines späteren Dokumentationscommits.
+
+| ID | Gewähltes ELF SHA256 | Build-/Produktionsbeleg SHA256 | Unabhängiger Artefaktreview SHA256 |
+| --- | --- | --- | --- |
+| P-S | `1b155d7c6dd623bfc6cc84926f011b9c0bab0bfd21b3af0259b9a4aae50b4757` | `f726030c40177a0309924c31b4c8f18859fbf01196acba47f6f551177f54d4c7` | `81b5f69006c1f18af0b6f56531d1ffe8e9fcad784f75e3fa266f3cf1bb31db0c` |
+| S-S | `5585359729bce8b8016452feac5032ae88fc20ef7f916d88cb7390d69a038b44` | `9bbe05930b040757f0bc6fa3e1a99c83eb03225dbcc70501922afc638cac2804` | `ee9a6df538782acf756863d81a1c232c6977ac6c76385902f6ed672a23577641` |
+| P-M | `7e23b49ca180059d1bc51fd5e1dca58e771e5c22a16e61294c83923804c09011` | `68c13346aca8252c667b19c6c975fd0bd77070f0d0dc41bc70086dba405d9ff5` | `f351a36b6105668162ff225c16d66ed11541e862805c0212d9c0d9b70a59802d` |
+| S-M | `fb7f834aba7b27bd65b48a417c1d080410d8f891f277109e755b805c84742e1a` | `eea0e4ac1a3604e236a675ca9ff13564640a9e2c4efba17ac356dfd4e140b515` | `0a1aa4abb2b0410bafef9d131e3de974075ae69c53ba8f84cfbe71dd7d6f3ed9` |
+
+Die Patched-Buildbelege sind die tatsächlichen ABI-2-Buildreviews. `S-S`
+bezeichnet den rein lesenden Metadatennachtrag zur ursprünglichen
+Cargoproduktion; `S-M` bezeichnet das eine neue Stock-Produktionsergebnis. Ihre
+unabhängigen Artefaktreviews sind getrennt vom unveränderten Stock-C-Hostreview
+`4311a9dd704881736d671f39935db836c676fba28a96503746d4034e336cafbb`.
+Alle gewählten SDK-Bibliotheken binden
+`57ac2eae5b21603213cd853d141287410847b4e114e6fda3004bbba8671da298`.
+
+| ID | Rawsummary SHA256 | Unabhängiger Rawreview SHA256 |
+| --- | --- | --- |
+| P-S | `4f6823842174b7f10ef2bf5af959c52ba18217fb1270a3c56df569ee53c3bb77` | `4a1a6b6eea0eafcdeb09a7b9dfd67972c3d4d404a53f9473599b76b38433a7cb` |
+| S-S | `e4c94a82f3e127fcc643eaada3da7eef2a4406eb88a9fc024d47df921e547851` | `dd8feb74dc32220c09e3b95f053e77748fa9bf9448639266bebfe3456d618980` |
+| P-M | `b33e46e2caab6dd0b9d81dea684626415310a936cde8373accf042b5966f10b5` | `7c7d62bef2a0a2f57ffb262bf3834975ea7147c5d21f4e666d308e8fc904bebd` |
+| S-M | `b505e146d3e4f3714110db53eb3be540706e144868f273723c40836b8e6fecbf` | `46d76339540633cd8c18b0ab9c6adef47098ac9574a98eaef0bdc11cb3d6d4c2` |
+
+Patched-Belege behalten die vollständigen **158 / 174 Byte** langen Bodys;
+Stock behält beide vollständigen **0-Byte**-Bodys. Ursprüngliche Body-/Framing-/
+Statusassertions, Auditmeldungen/Regel-IDs, exakt materialisierte Regeln und
+native FNV-Ketten bestehen. Bei Stock gilt `lighttpd-1` nur innerhalb des
+jeweils getrennten einmaligen Sidecarprozesses: ursprüngliche Methode/URI und
+Fall über tatsächliche PID, Eventdatei, Receiptbindung und einzelnen
+Schema-2-Snapshot zuordnen. Wiederholte IDs niemals über diese PIDs verbinden.
+
+| ID | Ursprünglicher Status | Native Owner PID | Native TX | Einzelner Snapshot SHA256 |
+| --- | --- | --- | --- | --- |
+| S-S | 403 | 4122931 | `lighttpd-1` | `79b8583eb23a981ad24b0b36104bfb6ac13423bb18b77360509b5fb0f8f70098` |
+| S-S | 429 | 4123046 | `lighttpd-1` | `269fc069eb253375f5a55f04d7a45f5601741050ddd98c2fbfddf83f6d4b5f3f` |
+| S-M | 403 | 684098 | `lighttpd-1` | `9101fb5e0dca9e87b8e91530189402ae75662c41e67f920c90310a76d859a067` |
+| S-M | 429 | 684190 | `lighttpd-1` | `7143b02c0df2e41c61ba7124e06253b8432301908f98b61602f7085a9c8485c5` |
+
+Der Stock-403-Snapshot hat `engine_decision=block`, `contract_action=deny`; der
+429-Snapshot hat `engine_decision=rate_limit`, `contract_action=rate_limit`.
+Die nativen Patched-Hostaktionen bleiben für beide Originalstatus `deny`.
+
+Das unabhängige Viereraggregat
+`3cc61e107fa132a220827bb0278532db6fcaf292824e74583957696867ffc343`
+verzeichnet **404 physische Vergleiche / 337 Dateien**, einschließlich aller
+vier Rawmanifeste und vorhandenen Originalassertions-/FNV-/Audit-/Rules-/
+Snapshotreader. Der primäre Stock-MSRV-Review
+`46d76339540633cd8c18b0ab9c6adef47098ac9574a98eaef0bdc11cb3d6d4c2`
+behält den Quellleseschluss **2026-12-29T11:45:54.904735Z**. Das Aggregat ist
+ein rein lesender Review gespeicherter Austausche, kein weiterer nativer Lauf.
+
+Die Stock-MSRV-Produktion dauerte **17.517s** mit **4** tatsächlichen Compile-
+Zeilen. Die folgende öffentliche CLI führte beide unveränderten Cargo-
+Pflichtaktionen aus: Service-`build --locked` und den exakten
+`engine_lifecycle`-SDK-Identitätstest. Beide meldeten tatsächlich **0** neue
+Compile-Zeilen. Die Patched-MSRV-Produktion behält **54** Compile-Zeilen /
+**30.44s** Cargozeit; ihr späterer SDK-Pflichtguard kompilierte **1** Einheit und
+bestand **1** Test bei **17** herausgefilterten Tests. Wiederverwendungszähler
+sind beobachtete Logfakten, kein vorausgesetztes Cacheergebnis.
+
+Die erhaltene Quellkorrektur bestand **47** gezielte Methoden und den
+unabhängigen Quellreview
+`83e8a76db784dadd821ea20091cbbf0ae2c1d4fb1e19cacdfd06edf73082f640`.
+Ihr echter kanonischer PASS-Log ist
+`e23d64d468c3936303d3c092bd1d4452b4ba1c6d2b48650d8a5b1e53ed924aee`
+(**74.957s**); normale Komponentenveröffentlichung ist in
+`a846edceaf8dfb774faaa5c2d9615287a2e2caf6cc13d27ed6a3824dbb64dfcd`
+belegt. Diese Quell-/kanonischen/Veröffentlichungsprüfungen sind historisch
+und werden durch diesen reinen Readernachtrag nicht wiederholt. Coverage bleibt
+NOT_RUN ohne installiertes `coverage.py`; es gibt keine Prozentbehauptung.
+
+Der ursprüngliche Snapshot-Erwartungs-FAIL, der private `nlink == 1`-STOP, der
+erste MSRV-`PRIVATE_MONITOR_ABORT` durch das Readerrennen an der kurzlebigen
+`.global-cache-journal` und private Readerpfad-/Schemafehler bleiben erhalten.
+Die **684** partiellen Dateien liegen weiter im unveränderten Archiv
+`f97feab5fca108bb7d80040a57fdd25b23f0faa7d953c3a5b5b9e30fc9652cd3`.
+Kein Fehlerbeleg wird als PASS umbenannt; aus diesen Aufrufer-/Beobachterfehlern
+wird kein C-/Rust-/SDK-Defekt abgeleitet.
+
+Root schloss das native Fenster mit
+`69e6d9ea0f5416564a3ece97301d77e6450e736f1e3f7c7c5f6793760df90697`: eigene
+native/Host-/Cargo-/CLI-Prozesse und Sitzungen sind **0**, tatsächliche eigene
+Ports sind weg und kein weiterer Lighttpd-Start ist eingeplant. Root übergab
+die serielle Cargo-Home-Schreibberechtigung an Envoy. Nur einzelne Rawdateien
+und gewählte Artefaktrecords sind eingefroren; **das vollständige Home und die
+Targets bleiben unversiegelt**. Gespeicherte Live-Mappings qualifizieren nur
+den belegten Ausführungskontext **UID0** und die jeweiligen PIDs, ohne Nonroot-
+oder allgemeine Prozessisolationsbehauptung.
+
+Alle **38** gespeicherten SDK-Bootstrapeingaben behalten ihre Hashes, unabhängige
+Bootstrapreproduktion bleibt aber unbelegt. Das SDK mappt weiterhin System-
+PCRE außerhalb seines vollständigen Präfixes; eine vollständige SDK-
+Abhängigkeitshülle ist damit nicht belegt. Zu diesem Ergebnisnachtrag gehören
+keine Code-, Guard-, Originalfall-, Defaultauswahl-, Inventar-/Archiv- oder
+Revisionspinänderungen. Daraus folgen keine neue Whole-Main-, P2-, Thread-,
+Reload-, Last- oder vollständige Profilqualifikation. **Vollständige
+Profilabnahme bleibt 0/10**; die gesamte Migration bleibt unvollständig.
