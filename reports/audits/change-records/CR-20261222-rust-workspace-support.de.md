@@ -2342,7 +2342,7 @@ Apache-Hoststart und keine neue kanonische Abnahme für diesen Kandidaten gelauf
 Root prüfte die vier Codes später unabhängig und erstellte den Framework-
 Checkpoint `197b44d3`; das separat freigegebene Hostergebnis steht nachfolgend.
 
-### Apache-Reload-Ablehnungsdiagnose: reiner Quellkandidat
+### Apache-Reload-Ablehnungsdiagnose: historischer Sechs-Code-Checkpoint
 
 Nach unabhängigem Review und echter kanonischer Abnahme scheiterte ein frischer
 Prefork-/physischer Rust-1.90.0-/legacy47-Aufruf auf Parent `567686a6` und
@@ -2356,7 +2356,7 @@ dieser separate Diagnose-FAIL noch der ursprüngliche Kohorte-17-FAIL wird
 nachträglich klassifiziert. Der Plan bleibt bei 16 PASS / 1 FAIL / 7 NOT_RUN;
 der Diagnoseaufruf zählt separat.
 
-Der aktuelle Quellkandidat ergänzt die vier historischen Codes um
+Der Framework-Quellcheckpoint `6f3db150` ergänzte die vier historischen Codes um
 `worker_reload_drain_timeout` für die bestehende Graceful-Drain-Ablehnung und
 `worker_reload_credentials_mismatch` für die bestehende Ablehnung neu geladener
 Credentials: insgesamt sechs geschlossene Codes. Genau diese beiden bestehenden
@@ -2381,9 +2381,66 @@ Quellanzahlen und Selektorindizes bleiben gleich. Coverage bleibt NOT_RUN, weil
 der gewählten bestehenden Umgebung `coverage.py` fehlt; keine Installation oder
 projektweite Prozentangabe wird behauptet.
 
-Für diese Sechs-Code-Erweiterung liefen kein neuer nativer Hostaufruf, kein
-Rust-Build und keine kanonische Abnahme. Gemeinsame Helper, Parent, Core und SDK
-bleiben unverändert. Unabhängiges Quellreview, echter Framework-Checkpoint mit
-kanonischem Quellen-Freeze und ein separat freigegebener Hostaufruf bleiben
-erforderlich. Weder Runtimefix noch Startup-Race-Ursache wird behauptet; die
-vollständige Apache-/Profilabnahme bleibt offen.
+Am reinen Quellstichtag dieser Sechs-Code-Erweiterung waren kein neuer nativer
+Hostaufruf, kein Rust-Build und keine kanonische Abnahme gelaufen. Gemeinsame
+Helper, Parent, Core und SDK waren unverändert. Root prüfte und checkpointete
+sie anschließend und führte vor den nachfolgend separat freigegebenen Läufen
+die echte kanonische Abnahme aus. Weder Runtimefix noch Startup-Race-Ursache
+wurde behauptet; die vollständige Apache-/Profilabnahme bleibt offen.
+
+### Apache-Spare-Kapazität für zwei Worker: reiner Fixture-Quellfix
+
+Auf Parent `567686a6` / Framework `6f3db150` bestand der separate Prefork-/
+Rust-1.90.0-/legacy47-Diagnoseaufruf alle 47 Prüfungen einschließlich drei Reload-
+Prüfungen mit 203 verifizierten Common-Events, 44 ursprünglichen Transaktionen
+und 44 normalen Cleanups. Die erstmals gestarteten Kohorten 18–20 bestanden
+danach fünf ursprüngliche YAML-Ausführungen plus drei separate Readiness-
+Anfragen: 35 Events und acht Transaktionen/Cleanups. Kohorte 21, Worker /
+Rust 1.100.1 / synthetisches legacy47, erhielt 44 erfolgreiche Prüfungen vor
+der genauen Ablehnung `worker_reload_drain_timeout`. Der bereits gelesene
+Snapshot enthielt einen neuen Worker mit korrekten Credentials und keine der
+beiden vorherigen PIDs. Kohorten 22–24 wurden nicht gestartet.
+
+Die Teilmatrix bleibt bei 20 PASS / 1 FAIL / 3 NOT_RUN; erfolgreiche Belege
+stammen aus 16 Framework-Aufrufen auf `c3315939` und vier auf `6f3db150`. Fünf
+ursprüngliche YAML-Definitionen haben 30 ausgewählte Ausführungen, getrennt von
+den 47 synthetischen nativen Falldefinitionen. Weder ein vollständiger Beleg am
+neuen Head noch eine Vollprofilabnahme wird behauptet. Ältere Fehler bei der
+anfänglichen Beobachtung auf `c3315939` und beim Reload auf `197b44d3` bleiben
+separat erhalten und unklassifiziert.
+
+[Apaches Worker-Betrieb](https://httpd.apache.org/docs/2.4/mod/worker.html)
+verwaltet freie Threads prozessübergreifend; [die Spare-Thread-Grenzen](https://httpd.apache.org/docs/2.4/mod/mpm_common.html#maxsparethreads)
+verlangen ein Maximum mindestens aus Minimum plus `ThreadsPerChild`. Das alte
+Fixture-Minimum von zwei freien Threads bei zwei Request-Threads pro Kind
+erlaubte den beobachteten einzelnen Leerlaufprozess, während der bestehende
+Reloadguard vor weiteren HTTP-Anfragen zwei neue Worker verlangte. Der Quellfix
+setzt nur für Worker/Event `MinSpareThreads 3` und `MaxSpareThreads 5`: Ein
+Leerlaufkind bietet zwei Threads, zwei bieten vier, und das Spare-Maximum
+erfüllt die dokumentierte Beziehung. `StartServers 2`, `ServerLimit 2`,
+`ThreadsPerChild 2`, `MaxRequestWorkers 4` und `MaxConnectionsPerChild 0` bleiben
+gleich. Prefork ist byte-identisch.
+
+Ein semantischer Test parst eindeutige Integer-Direktiven und prüft notwendige
+Prozesskapazität, ganzzahlige Request-Grenzen, `ceil(Minimum / Threads-pro-Kind)
+== 2`, die Spare-Maximum-Beziehung und das erhaltene Ein-Worker-Szenario.
+Worker/Event scheitern zunächst beide als echte Kapazitäts-Assertions und
+bestehen danach mit unveränderten Testbytes. Alle 37 bisherigen Guardmethoden
+bleiben byte-identisch und bestehen: insgesamt 38 Methoden. Die gesamte
+Produktionsdatei unterscheidet sich nur in den beiden Spare-Ziffern. Der
+bestehende Quelldigest-Slot und das generierte On-Demand-Archiv werden über ihre
+offiziellen Werkzeuge aktualisiert; Defaultauswahl, IDs und 316/123/14×439
+bleiben gleich. Coverage bleibt NOT_RUN, weil der bestehenden Umgebung
+`coverage.py` fehlt; keine Installation oder projektweite Prozentangabe wird
+behauptet.
+
+Dies gleicht die Fixture-Kapazität an den unveränderten Zwei-Worker-Vertrag an.
+Anzahl-, UID/GID-, PGID-, TID-, Body-/Quellen-, Queue-, Frist-, Polling-,
+anfängliche Readiness- und Cleanup-Prüfungen, sechs ungültige Kontrollen und
+zwei reine Syntaxkontrollen bleiben erhalten. Parent/Rust/Core/gemeinsame
+Helper/SDK und Originalfälle bleiben unverändert. Für diesen Quellkandidaten
+liefen kein nativer Wiederholungslauf, kein Rust-Build und keine kanonische
+Abnahme; unabhängiges Review und echter Root-Checkpoint mit kanonischem Quellen-
+Freeze müssen jedem einzelnen separat freigegebenen Worker-Stable-legacy47-
+Wiederholungslauf vorausgehen. Weder nativer Rustfix noch nachträgliche
+Erklärung älterer Fehler wird behauptet.

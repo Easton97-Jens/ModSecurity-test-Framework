@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10160,
+  "on_demand_definition_count": 10161,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14472,10 +14472,11 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_failure_numeric_projection_is_bounded_and_excludes_arbitrary_fields",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_unknown_freeform_native_error_is_not_exported_as_diagnostic_detail",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_retains_actual_reload_drain_guard_and_original_previous_pids",
-        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_retains_actual_reload_credential_guard_and_original_observation"
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_retains_actual_reload_credential_guard_and_original_observation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_threaded_spare_capacity_requires_the_two_verified_idle_workers"
       ],
       "source": "framework/tests/connector_adapter/test_apache_native_lane.py",
-      "source_sha256": "8eaeaba772910eb164927d2ad55155fa717d67bb6399b4f845b8e9e1f406322a"
+      "source_sha256": "633501270ae51079e2c383f1a7e2e4afcc497c8b388a144d9f6196fb4d5e866d"
     },
     {
       "contains_selected_definitions": [],

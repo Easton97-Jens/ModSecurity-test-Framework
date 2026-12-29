@@ -320,6 +320,34 @@ class ApacheNativeGuardTests(unittest.TestCase):
         self.assertNotIn(marker, raw)
         self.assertNotIn("unrelated", raw)
 
+    def test_threaded_spare_capacity_requires_the_two_verified_idle_workers(self):
+        for mpm in ("worker", "event"):
+            with self.subTest(mpm=mpm):
+                pairs = [line.split() for line in native.mpm_configuration(mpm).splitlines()]
+                self.assertTrue(all(len(pair) == 2 and pair[1].isdigit() for pair in pairs))
+                names = [pair[0] for pair in pairs]
+                self.assertEqual(len(names), len(set(names)))
+                limits = {name: int(value) for name, value in pairs}
+                required_workers = 2
+                per_child = limits["ThreadsPerChild"]
+                minimum = limits["MinSpareThreads"]
+                maximum = limits["MaxSpareThreads"]
+                self.assertGreater(per_child, 0)
+                self.assertEqual(limits["StartServers"], required_workers)
+                self.assertEqual(limits["ServerLimit"], required_workers)
+                self.assertEqual(limits["MaxRequestWorkers"] % per_child, 0)
+                self.assertEqual(limits["MaxRequestWorkers"] // per_child, required_workers)
+                self.assertEqual(limits["MaxConnectionsPerChild"], 0)
+                # The retained reload failure observed one correctly credentialed worker.
+                observed_workers, historical_minimum = 1, 2
+                observed_idle_threads = observed_workers * per_child
+                self.assertGreaterEqual(observed_idle_threads, historical_minimum)
+                self.assertEqual((minimum + per_child - 1) // per_child, required_workers)
+                self.assertLess(observed_idle_threads, minimum)
+                self.assertGreaterEqual(required_workers * per_child, minimum)
+                self.assertLessEqual(required_workers * per_child, maximum)
+                self.assertGreaterEqual(maximum, minimum + per_child)
+
 
 
 if __name__ == "__main__":

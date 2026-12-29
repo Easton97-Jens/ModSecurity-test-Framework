@@ -2155,7 +2155,7 @@ host retry or new canonical acceptance had run for that candidate. Root later
 reviewed and checkpointed these four codes at Framework `197b44d3`; the
 separately authorized host result is recorded below.
 
-### Apache reload rejection diagnostics: source-only candidate
+### Apache reload rejection diagnostics: historical six-code checkpoint
 
 After independent review and genuine canonical acceptance, one fresh Prefork /
 physical Rust 1.90.0 / legacy47 invocation on Parent `567686a6` and Framework
@@ -2168,7 +2168,7 @@ or the reloaded UID/GID guard rejected. Neither that separate diagnostic FAIL
 nor the original cohort-17 FAIL is retrospectively classified. Planned status
 remains 16 PASS / 1 FAIL / 7 NOT_RUN; the diagnostic invocation is separate.
 
-The current source candidate extends the four historical codes with
+The Framework `6f3db150` source checkpoint extended the four historical codes with
 `worker_reload_drain_timeout` for the existing graceful-drain rejection and
 `worker_reload_credentials_mismatch` for the existing reloaded-credential
 rejection: six closed codes in total. Exactly those two existing raises now
@@ -2190,8 +2190,59 @@ IDs, legacy47, source counts and selector indices stay unchanged. Coverage is
 NOT_RUN because the selected existing environment lacks `coverage.py`; no tool
 installation or project-wide percentage is claimed.
 
-This six-code extension has no new native host invocation, Rust build or
-canonical acceptance. Shared helpers, Parent, Core and the SDK are unchanged.
-Independent source review, a genuine Framework checkpoint/canonical freeze and
-a separately authorized host invocation are still required. No runtime fix or
-startup-race cause is claimed; complete Apache/profile acceptance remains open.
+At its source-only cutoff, that six-code extension had no new native host
+invocation, Rust build or canonical acceptance. Shared helpers, Parent, Core
+and the SDK were unchanged. Root subsequently reviewed/checkpointed it and
+completed canonical acceptance before the separately authorized runs below.
+No runtime fix or startup-race cause was claimed; complete Apache/profile
+acceptance remains open.
+
+### Apache two-worker spare capacity: source-only fixture correction
+
+On Parent `567686a6` / Framework `6f3db150`, the separate Prefork Rust-1.90.0
+legacy47 diagnostic invocation passed all 47 checks, including three reload
+checks, with 203 verified Common events, 44 original transactions and 44 normal
+cleanups. Newly started cohorts 18–20 then passed the five original YAML
+executions plus three separate readiness requests: 35 events and eight
+transactions/cleanups. Cohort 21, Worker / Rust 1.100.1 / synthetic legacy47,
+retained 44 successful checks before the exact `worker_reload_drain_timeout`
+reject. Its already-read snapshot contained one new, correctly credentialed
+worker and neither previous PID. Cohorts 22–24 were never started.
+
+The partial planned matrix is 20 PASS / 1 FAIL / 3 NOT_RUN; successful evidence
+comes from 16 `c3315939` and four `6f3db150` Framework invocations. Five original
+YAML definitions have 30 selected executions, distinct from the 47 synthetic
+native case definitions. There is no all-current-head or full-profile claim.
+Earlier `c3315939` initial-observation and `197b44d3` reload failures remain
+separately preserved and unclassified.
+
+[Apache worker operation](https://httpd.apache.org/docs/2.4/mod/worker.html)
+manages idle threads across processes; [spare-thread limits](https://httpd.apache.org/docs/2.4/mod/mpm_common.html#maxsparethreads)
+require the maximum to cover the minimum plus `ThreadsPerChild`. The old fixture
+minimum of two spare threads with two request threads per child allowed the
+observed single idle process, while the existing reload guard required two
+new workers before further HTTP. The source correction sets only Worker/Event
+`MinSpareThreads 3` and `MaxSpareThreads 5`: one idle child provides two threads,
+two provide four, and the spare maximum satisfies the documented relation.
+`StartServers 2`, `ServerLimit 2`, `ThreadsPerChild 2`, `MaxRequestWorkers 4` and
+`MaxConnectionsPerChild 0` stay unchanged. Prefork is byte-identical.
+
+A semantic test parses unique integer directives and checks required-process
+capacity, integer request limits, `ceil(minimum / threads-per-child) == 2`, the
+spare maximum relation and the retained one-worker scenario. Worker/Event both
+first fail genuine capacity assertions, then pass with identical test bytes.
+All 37 existing guard methods remain byte-identical and pass: 38 methods total.
+The complete production file differs only in the two spare-setting digits.
+The existing source-digest slot and generated on-demand archive are updated
+through their official tools; default selection, IDs and 316/123/14×439 counts
+are unchanged. Coverage remains NOT_RUN because the existing environment lacks
+`coverage.py`; no tool installation or project-wide percentage is claimed.
+
+This corrects fixture capacity for the unchanged two-worker contract. Count,
+UID/GID, PGID, TID, body/source, queue, deadline, polling, initial readiness and
+cleanup checks, six invalid controls and two syntax-only controls remain.
+Parent/Rust/Core/shared helpers/SDK and original cases are unchanged. This source
+candidate has no native retest, Rust build or canonical acceptance; independent
+review and a genuine Root checkpoint/canonical freeze must precede any one
+separately authorized Worker Stable legacy47 retest. No native Rust fix or
+retrospective explanation of the older failures is claimed.

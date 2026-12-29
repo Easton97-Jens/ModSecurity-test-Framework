@@ -44,7 +44,7 @@ def mpm_configuration(mpm):
     common = "StartServers 2\nServerLimit 2\nMaxConnectionsPerChild 0\n"
     if mpm == "prefork":
         return common + "MinSpareServers 2\nMaxSpareServers 2\nMaxRequestWorkers 2\n"
-    return common + "MinSpareThreads 2\nMaxSpareThreads 4\nThreadsPerChild 2\nMaxRequestWorkers 4\n"
+    return common + "MinSpareThreads 3\nMaxSpareThreads 5\nThreadsPerChild 2\nMaxRequestWorkers 4\n"
 
 
 def mpm_variant(configuration, selected, target):
