@@ -1557,3 +1557,141 @@ Profilabnahme bleiben offen; Coverage ist nicht gemessen. Die ältere Legacy-
 Beobachtung mit 47 Fällen unter 3.2.26 ist keine neue 3.2.28-Qualifikation.
 Die Gesamtabnahme der Migration bleibt 0/10. Spätere Dokumentationscommits sind
 keine neuen Hostqualifikationen.
+
+
+## Begrenzte Apache-H1-Ergebnisse, 2026-12-29
+
+- [x] Alle 24 ausgewählten Kohorten bestehen: Prefork, Worker und Event jeweils
+  mit den physischen Rust-Compilern 1.100.1 und 1.90.0 sowie dem gewählten SDK
+  aus httpd 2.4.72 / libModSecurity 3.0.19.
+- [x] Fünf unveränderte ursprüngliche YAML-Definitionen haben 30 ausgewählte
+  Ausführungen; 18 Readiness-HTTP-Anfragen des Katalogcallers sind separat.
+  Die 47 synthetischen nativen legacy47-Definitionen haben 282 Ausführungen.
+- [x] Die ausgewählten Läufe umfassen 330 HTTP-Anfragen, 312 native Transaktionen,
+  1.428 verifizierte Common-Events und 312 normale P5-Cleanups. Das unabhängige
+  Review prüft alle 24 tatsächlichen Summaries und alle 1.506 erhaltenen nativen
+  Rohdateien.
+- [ ] Vollständige Protokoll-, Konfigurations-/Versions-, Last-, Heap-/Ressourcen-,
+  Hard-Hang- und C-Differentialabnahme sowie die übrigen alten YAML-Fälle bleiben
+  offen. Die Vollprofilabnahme der Migration bleibt bei 0/10.
+
+Jede erfolgreiche Kohorte verwendet Parent
+`567686a62c49b58a8b84fe9508cebfb316c9a64d`. Die tatsächlichen Framework-Stände
+sind `c33159394ed352fb766f98c53a30d24b193f8eeb` für Kohorten 1–16,
+`6f3db1501da4057a90a67a785b00bf8c8a24d91f` für 17–20 und
+`75778f3d5e606c0ad0cc532d3156e7b6258b6006` für 21–24: 16/4/4 erfolgreiche
+Aufrufe. Spätere Reader-Heads übernehmen diese Runtime-Identitäten nicht.
+
+| MPM | Physisches Rust | Ausgewählte Kohorten | Tatsächliches Framework | Ergebnis |
+| --- | --- | --- | --- | --- |
+| Prefork | 1.100.1 | 13–16 | c3315939 | 4 PASS |
+| Prefork | 1.90.0 | 17–20 | 6f3db150 | 4 PASS |
+| Worker | 1.100.1 | 1–3, 21 | c3315939 / 75778f3d | 4 PASS |
+| Worker | 1.90.0 | 4–6, 22 | c3315939 / 75778f3d | 4 PASS |
+| Event | 1.100.1 | 7–9, 23 | c3315939 / 75778f3d | 4 PASS |
+| Event | 1.90.0 | 10–12, 24 | c3315939 / 75778f3d | 4 PASS |
+
+Jedes MPM-/Compilerpaar wählt das Baseline-Trio, die ursprünglichen Einzeltests
+für Body-Pass und Headernamen-Pass sowie einen synthetischen legacy47-Lauf.
+Das sind genau fünf ursprüngliche YAML-Definitionen:
+`deny_header_marker_403.yaml`, `deny_with_alternative_status.yaml`,
+`deny_request_body_marker_403.yaml`, `response_body_pass.yaml` und
+`v3_request_headers_names_pass_no_match.yaml`. Ihre ursprünglichen Eingaben,
+Regeln, Header und Erwartungen bleiben unverändert. Die 30 Originalausführungen,
+18 Readiness-Anfragen und 282 synthetischen Ausführungen sind keine zusätzlichen
+Originaldefinitionen und kein vollständiger alter Katalog.
+
+Die synthetischen Läufe qualifizieren nur ihre konkrete H1-Fixture:
+Server-/VHost- und Directory-/Location-Vererbung, verschachteltes Off/On und
+geordnete Scope-Regeln, Keepalive, P1–P4 einschließlich Safe/Strict/Off-Ausgängen,
+32.014-Byte-Spool/Replay, parallele Anfragen und Graceful-Reload. Die sechs
+ungültigen Kontrollen und zwei reinen Syntaxkontrollen bleiben von Runtime-
+Belegen getrennt. Preflight im selben Kontext, exakte Quellen-/Artefakt-/SDK-
+Bindungen, beobachtete Owner-/Frontend-Ausführung, Worker-UID/GID/PGID/TIDs,
+reale Modul-/Engine-Mappings und normaler Abbau bleiben Pflicht. Legacy-Reloads
+behalten zwei disjunkte Generationen mit je zwei Workern; beobachtete Threadzahlen
+allein sind keine Zahlen tatsächlich ausgeführter Owner.
+
+| Letzte synthetische Kohorte | MPM / Rust | Ausgeführte Frontend-TIDs | Ausgeführte Owner-TIDs |
+| --- | --- | --- | --- |
+| 22 | Worker / 1.90.0 | 7 | 4 |
+| 23 | Event / 1.100.1 | 6 | 4 |
+| 24 | Event / 1.90.0 | 6 | 3 |
+
+Die letzten drei Läufe prüfen 141 HTTP-Anfragen, 132 Transaktionen, 609 Events
+und 132 normale Cleanups. Alle 66 erfassten Prozess-/Threadidentitäten und sechs
+Listener-Ports sind nach dem Abbau verschwunden; das Worker-Projektionsverzeichnis
+ist leer und kein auftragseigener Prozess bleibt übrig.
+
+Der frühere Fehler der anfänglichen Beobachtung in Kohorte 17 auf `c3315939`
+und der Reloadfehler auf `197b44d3` behalten ihre Originalbelege und
+unklassifizierten Ursachen. Der separate Worker-Kohorte-21-Fehler auf `6f3db150`
+behält seine 44 bestandenen Prüfungen, `worker_reload_drain_timeout` und den
+bereits gelesenen Snapshot mit einem neuen Worker mit korrekten Credentials.
+Die späteren positiven Kohorten klassifizieren diese fehlgeschlagenen Aufrufe
+nicht um. Nur die Worker-/Event-Fixture-Kapazität änderte sich auf
+`MinSpareThreads 3` / `MaxSpareThreads 5` für den unveränderten Zwei-Worker-Guard;
+Prefork, Rust, Core, SDK und Originalfälle änderten sich nicht. Dies ist ein
+Fixture-Kapazitätsabgleich, kein nativer Rust- oder C-Fix.
+
+Für synthetische legacy47-Antworten vergleichen unveränderte Prüfungen die
+wirklichen Bodies während des Laufs; erhaltene Metadaten enthalten Länge/Framing,
+keine gespeicherten Rohbodies oder Body-Hashes. Die ursprünglichen YAML-Body-
+Assertions und das Audit-Readback der Baseline behalten ihre separaten Belege.
+Breitere Body-/Differentialaussagen folgen nicht aus den synthetischen Metadaten.
+
+Die eingefrorenen Belege gehören zum privaten Lauf
+`finish-apache-mpm-20261228`, Phase `two-worker-spare-fixture-native`, Fortsetzung
+`remaining3-20261229`. Der SHA256 der Tabelle `cohort-table.json` mit 24 Zeilen
+lautet `b9b75f2dcf51fba98d4be0730e9899fb51141f3b4ec92e812b038a13bf314d39`;
+CSV- und Markdown-Begleiter erhalten dieselben Zeilen. Der SHA256 des finalen
+`final-manifest.json` lautet
+`cee68eaddb185776e7cb13684322aacb7dc470c7d41722787f5f14811d05c7ef`.
+Der unabhängige Beleg `result.json` aus `remaining3-independent-review` hat SHA256
+`222cffba9aa6be7582dbf2d184f0da691bfbcce8f7199960eb41a37bdbb9a13a`
+und meldet keine Befunde. Die ausgewählten Quellenzahlen bleiben bei 316
+Parentpfaden, 123 Framework-Bindings und 14 Rust-Zeilen × 439 Quellindizes.
+Defaultauswahl, Inventar, Archiv, Revisionspins und MRTS bleiben durch diesen
+Reader-Nachtrag unverändert. Die vollständige Apache-/Profilabnahme bleibt offen.
+
+
+### Main-Quellintegration, 2026-12-29
+
+Die vorherigen Hostbelege bleiben dem isolierten Parent `567686a6` mit
+16 Framework-Kohorten auf `c3315939`, vier auf `6f3db150` und vier auf `75778f3d`
+zugeordnet. Seine Projektion umfasst 316 Parentpfade, 123 Framework-Bindings und
+439 Quellindizes in jeder der 14 Rust-Zeilen (13 core plus eine offline). Die
+kombinierte aktuelle Main-Projektion umfasst 316 Parentpfade, 126 Framework-
+Bindings und 442 Quellindizes in jeder dieser 14 Rust-Zeilen. Der Default mit
+75 Selektoren / 98 Fällen bleibt unverändert. Die gemeinsame Main-Readerhistorie
+für HAProxy, Traefik und NGINX bleibt erhalten.
+
+Die bereits aufgezeichneten Main-Quellprüfungen umfassen 55 Apache-/Infrastruktur-
+Unitprüfungen, Ruff, offizielle Metadaten und Formatierung. Diese Quellintegration
+liefert keine neue Main-Hostqualifikation: Native Main-Hostausführung ist NOT_RUN.
+Die obigen 330 HTTP-Anfragen / 312 Transaktionen / 1.428 Events / 312 normalen
+P5-Cleanups behalten ihre tatsächlichen isolierten Runtime-Quellenpaare. Die
+vollständige Profilabnahme bleibt bei 0/10. Frühere Absätze über ausschließlich
+Prefork oder abgewiesene Thread-MPMs in der erhaltenen Historie beschreiben ihre
+aufgezeichneten Stände, nicht den integrierten Caller-Vertrag.
+
+
+### Aktueller MPM-Aufruf
+
+Beide integrierten Apache-Caller akzeptieren `--mpm prefork|worker|event`; ohne
+Angabe bleibt Prefork gewählt. `CONNECTOR_TEST_PROFILE` muss dazu passend
+`apache-rust-native-<mpm>-h1` sein. Mit derselben oben beschriebenen expliziten
+Quellen-, physischen Compiler-, SDK- und privaten externen Output-Umgebung lautet
+das Worker-Beispiel:
+
+```sh
+ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=apache-rust-native-worker-h1 \
+  "$PYTHON" -P -m connector_native_tests.apache_native \
+  --apache-prefix "$APACHE_SDK_PREFIX" --worker-parent "$WORKER_PARENT" \
+  --mpm worker
+```
+
+Der Katalogcaller erbt denselben MPM-Parser und benötigt zusätzlich seine
+unveränderte ursprüngliche `--case`-Auswahl. Die beiden reinen Syntaxkontrollen
+bleiben Konfigurationsbelege; die ausgewählten Hostkohorten behalten die oben
+aufgezeichneten getrennten Quellenidentitäten.

@@ -11,7 +11,7 @@ import stat
 
 from connector_native_tests import apache_native, catalog_cases, rust_invoke
 from connector_native_tests.native_common import (
-    NativeLane, NativeLaneError, _artifact, _request, _validate_events,
+    NativeLane, NativeLaneError, _artifact, _validate_events,
 )
 from modsecurity_test_framework.connector_context import ConnectorContext
 from modsecurity_test_framework.runners import runner_core as core
@@ -24,6 +24,7 @@ SINGLETON_PATHS = (
     "tests/cases/response/body/response_body_pass.yaml",
     "tests/cases/negative-pass-through/v3_request_headers_names_pass_no_match.yaml",
 )
+_request = apache_native._request
 MAX_OUTPUT = 1024 * 1024
 
 
@@ -226,6 +227,7 @@ class Lane(apache_native.Lane):
         if ready["body"] != b"ordinary-response\n" or ready["truncated"]:
             raise NativeLaneError("Apache catalogue readiness response differs")
         self.receipt["readiness"] = {key: value for key, value in ready.items() if key != "body"}
+        self.receipt["readiness"]["body_length"] = len(ready["body"])
         module = self.receipt["artifacts"]["module"]["path"]
         self.stage("module-producer", ["/usr/bin/readelf", "-p", ".comment", module])
         producer = (self.directory / "module-producer.stdout").read_text().strip()
@@ -291,6 +293,9 @@ class Lane(apache_native.Lane):
         elif self.receipt.get("backend_requests") != [{"method": "GET", "path": "/"}]:
             raise NativeLaneError("Apache singleton requires exactly one actual backend GET /")
         self.verify_catalogue(groups, cases, audit)
+        self.receipt["thread_ownership"] = apache_native.validate_access(
+            self.directory / "requests.log", groups, self.receipt["workers"],
+            [{"name": "readiness", "observed": self.receipt["readiness"]}, *self.receipt["checks"]], self.mpm)
         self.receipt["readiness"]["native_transaction_id"] = readiness
         self.receipt["event_evidence"] = {
             "artifacts": [_artifact(event_file)], "events": len(rows),

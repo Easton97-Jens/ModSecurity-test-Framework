@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10192,
+  "on_demand_definition_count": 10206,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14452,17 +14452,31 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_cli_passes_selected_originals_to_existing_cleanup_factory"
       ],
       "source": "framework/tests/connector_adapter/test_apache_catalog_lane.py",
-      "source_sha256": "34e094c2d793255c4c1e21ca97d319ffacb3fab4484e564d154d00945d00ac60"
+      "source_sha256": "8e71a73540bb138946887075b008c96290ccc4a82cebd69e23762f3a3a75838e"
     },
     {
       "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_apache_native_lane.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_supported_mpm_controls_accept_only_syntax_without_claiming_runtime",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_actual_http_reader_retains_client_origin_without_a_correlation_header",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_access_observation_joins_original_client_native_id_and_real_owner_thread",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_selected_mpm_keeps_two_processes_and_distinct_thread_capacity",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_negative_variant_renders_its_target_from_every_selected_mpm",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_literal_paths_accept_spaces_but_reject_config_syntax",
-        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_apache_events_require_apache_identity_and_its_observed_worker"
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_apache_events_require_apache_identity_and_its_observed_worker",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_retains_real_base_group_guard_code_without_inventing_snapshot",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_retains_actual_thread_credential_observation_before_rejection",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_distinguishes_exact_worker_count_rejection",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_distinguishes_process_uid_and_gid_rejection",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_failure_numeric_projection_is_bounded_and_excludes_arbitrary_fields",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_unknown_freeform_native_error_is_not_exported_as_diagnostic_detail",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_retains_actual_reload_drain_guard_and_original_previous_pids",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_retains_actual_reload_credential_guard_and_original_observation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_threaded_spare_capacity_requires_the_two_verified_idle_workers"
       ],
       "source": "framework/tests/connector_adapter/test_apache_native_lane.py",
-      "source_sha256": "d4daf4fce28cfa865f7e1443c984a361fe239c01a5bf907c6ca242252828371a"
+      "source_sha256": "633501270ae51079e2c383f1a7e2e4afcc497c8b388a144d9f6196fb4d5e866d"
     },
     {
       "contains_selected_definitions": [],
@@ -15054,7 +15068,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_supply_receipt_requires_exactly_one_started_method_without_skips_or_expected_failure"
       ],
       "source": "framework/tests/connector_adapter/test_rust_infrastructure_catalogue.py",
-      "source_sha256": "0269bf478a3aa783d2f991f03ca1dbd67f72a9baef0a7dac80a60a7e38d083b2"
+      "source_sha256": "dba7379fffcee90fb9d7e564320ced22eca060f97c28a6cb90e8916724e8d8f9"
     },
     {
       "contains_selected_definitions": [],
