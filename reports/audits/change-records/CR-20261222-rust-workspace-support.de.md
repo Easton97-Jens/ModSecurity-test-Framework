@@ -2934,3 +2934,8 @@ und generierte Archivprüfung bestehen. Dieser Nachtrag ändert keine Produkt-/
 Testquellen und führt weder Common-Ausführung, nativen Build, SDK-/Hostlauf,
 Scanner noch externen Schreibvorgang aus. Ein neuer Hosted-CI-Beleg am exakten
 Head benötigt weiterhin den getrennten Framework-Checkpoint/Push und Readback.
+
+
+### CI-Fixture-Assertion folgt dem veröffentlichten Apache-Parent, 2026-12-29
+
+Framework662-Lint52501235786 behält sein tatsächliches Ergebnis458Tests/9Fehler. Der Workflow wählt bereits den veröffentlichten ParentE3; zwei Fixture-Literale in test_native_guard_setup.py erwarteten nochD11. Beide Literale nennen jetzt denselben unveränderlichenE3. Exakte Gleichheit, Fehlerkontrollen für Fetch/Object/fsck/Identität/Sauberkeit sowie Assertions zu privaten Verzeichnissen und Quellmodi bleiben unverändert. Das bestehende betroffene Fixturemodul sowie offizielle Archiv-/Bindingprüfungen werden separat belegt; dies synchronisiert Testdaten und liefert keine neue Runtime-/Profilabnahme. Frühere155/OK und ihr nicht erfasster äußerer Exitstatus bleiben historisch.

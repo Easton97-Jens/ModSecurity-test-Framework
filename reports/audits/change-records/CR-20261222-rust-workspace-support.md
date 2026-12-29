@@ -2701,3 +2701,8 @@ and default binding checks and the generated archive check pass. The follow-up
 changes no product/test source and performs no Common execution, native build,
 SDK/host run, scanner or external write. A new exact-head hosted CI result still
 requires the separate Framework checkpoint/push and readback.
+
+
+### CI fixture assertion follows the published Apache Parent, 2026-12-29
+
+Framework662 lint52501235786 retains its actual458-test/9-failure result. The workflow already selects published ParentE3, while two fixture literals in test_native_guard_setup.py still expectedD11. Both literals now name the same immutableE3. Exact equality, fetch/object/fsck/identity/cleanliness failure controls and private-root/source-mode assertions remain unchanged. The existing affected fixture module and official archive/binding checks are recorded separately; this is test-data synchronization, not new runtime or profile acceptance. Earlier155/OK and its uncaptured outer exit status remain historical.
