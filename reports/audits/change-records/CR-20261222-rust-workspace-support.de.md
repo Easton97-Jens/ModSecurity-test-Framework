@@ -4096,3 +4096,12 @@ Definitionen. Autoren-/Archivprüfungen und17 Infrastruktur-/9 Retirementtests
 bestehen. Die unveränderten fünf CI-Setuptests werden nicht wiederholt. Finale
 18-Quellen- und separate7-Quellen-Reviews finden keine funktionalen Fehler;
 keine bestehende Setup-Lücke wird als bestandener Test gezählt.
+
+Ein späterer Lint erreicht einen alten API-Test mit externem Arbeitsverzeichnis,
+der vom gesperrten Fünf-Connector-CRS-Profilbefehl noch Erfolg erwartet. Dieser
+eine Test prüft jetzt dessen bestehende kontrollierte Unverfügbarkeit und leere
+Erfolgsausgabe; No-CRS-CLI-Prüfung und alle29 anderen Funktions-ASTs bleiben
+unverändert. Der ursprüngliche Fehler wird reproduziert; danach besteht die
+bestehende Methode direkt mit einem echten externen temporären Verzeichnis.
+Ihre paketinstallierende Klassenfixture und die vollständige API-Suite laufen
+lokal nicht; API-Implementierung und Validatoren bleiben unverändert.

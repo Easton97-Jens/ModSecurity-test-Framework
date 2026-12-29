@@ -3775,3 +3775,12 @@ sources,88 native sources and16 preserved original definitions. Author/archive
 checks and17 infrastructure/9 retirement tests pass. The unchanged five CI
 setup tests are not repeated. The final18-source and separate7-source reviews
 find no functional issues; no baseline setup gap is counted as a passing test.
+
+A later lint reaches an old external-working-directory API test that still
+expects success from the gated five-connector CRS profile command. That one
+test now checks its existing controlled unavailable result and empty success
+output; the No-CRS CLI check and all29 other function ASTs remain unchanged.
+The original failure is reproduced, then the existing method passes directly
+with a real external temporary directory. Its package-installing class fixture
+and the full API suite are not run locally; no API implementation or validator
+changes are made.
