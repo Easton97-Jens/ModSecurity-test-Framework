@@ -1229,5 +1229,56 @@ The original `deny_request_body_marker_403.yaml` requires
 `request_body_buffered` and is refused before native preparation or traffic.
 This caller retains the direct route's `nbthread 1`, streaming request semantics
 and Strict refusal. It adds no SPOP, worker, reload or late-abort qualification.
-Focused materialization/assertion guards pass; current 3.2.28 host acceptance on
-both physical compilers remains pending at this source-preparation checkpoint.
+Focused materialization/assertion guards pass. The bounded 3.2.28 host result
+with both physical compilers is recorded below.
+
+### Two original P1 cases on HAProxy 3.2.28 (2026-12-29)
+
+The runtime producer pair is Parent
+`cbc0a6c23f6420417ed8f365f8f37ba7cba81e3c` / Framework
+`8d2c8b241aab4b48babb9c9ed51b935878fd9a55`. Both unchanged original P1
+cases ran against freshly built stock HAProxy 3.2.28 with physical Rust 1.100.1
+and 1.90.0, using the unchanged libModSecurity 3.0.19 SDK through modsecurity-rs.
+Each compiler has a fresh host and Rust static library, the selected 3.2.28
+ABI/header flags, a same-context preflight and an actual SDK identity probe;
+ELF producer metadata confirms the selected compiler.
+
+| Physical Rust | HTTP requests | Original native transactions | Common events | Normal P5 cleanups | Origin dispatches |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1.100.1 | 2 | 2 | 6 | 2 | 0 |
+| 1.90.0 | 2 | 2 | 6 | 2 | 0 |
+| Total | 4 | 4 | 12 | 4 | 0 |
+
+The two definitions remain `deny_header_marker_403.yaml` and
+`deny_with_alternative_status.yaml` in the Framework's
+`tests/cases/no-crs-baseline/`. Original rules, inputs, expectations and YAML
+bytes are unchanged. Rule 1100001 produces HTTP 403 with audit message
+`no-crs phase-1 deny`; rule 1100002 produces HTTP 429 with
+`no-crs phase-1 alternative status`. The existing baseline preamble and audit
+macros are retained. The complete client bodies have identical SHA256 on both
+compilers: 403 is 93 bytes with
+`0d3e98ca727fc1201b436170af5a63f23348aaf146a3ac6234f6c4da283e8b34`;
+429 is 117 bytes with
+`ae138caf8767f7be2fe6f47f1663b0e2e28d903264707aa9b6f73bb7b223902c`.
+Original-request identity combines unchanged source serialization with actual
+method/URI/access, native transaction and rule observations. Only the required
+default Host is supplied when absent; no correlation header is added. There is
+no packet or syscall trace claim.
+
+Independent read-only review passes at cutoff 2026-12-29T05:26:57.416879Z,
+receipt SHA256
+`daf365827c9a6d0824e3142f64f8e63aade35b417c87ece30e9dab8320e3f9e5`.
+It reads and verifies the 67-file, 152027-byte runtime evidence manifest SHA256
+`132cb99c6af1953477b475e1cef27157a2f888521c05dfeffc9fb74032d6599c`,
+including all 12 original Common event hashes and normal cleanup. All recorded
+host/controller/build PIDs and process groups, origin threads, four TCP
+listeners and the current private UDS root are gone without forced host
+termination. A separate earlier setup invocation retains Exit 2, zero hosts and
+zero HTTP requests; its correction only supplied `CONNECTOR_TEST_OUTPUT_ROOT`.
+
+This qualifies these two P1 definitions in four HTTP/1 executions with
+`nbthread 1`. Buffered P2, Strict, multithreading, reload, SPOP, other host
+versions, native heap bounds, production readiness and full-profile acceptance
+remain open; coverage is unmeasured. The older 47-case Legacy observation on
+3.2.26 is not a new 3.2.28 qualification. Full migration acceptance remains
+0/10. Later documentation commits do not constitute new host qualifications.
