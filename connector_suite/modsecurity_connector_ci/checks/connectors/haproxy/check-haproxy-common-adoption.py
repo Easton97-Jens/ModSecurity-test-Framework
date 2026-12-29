@@ -181,6 +181,19 @@ native_request_event = c_function(
 native_event_writer = c_function(
     htx_checked, 'static int haproxy_modsecurity_htx_write_event('
 )
+normalized_native_event_writer = normalized_c(native_event_writer)
+legacy_common_event_writer = (
+    'haproxy_modsecurity_htx_prepare_request_body_event(ctx, &event)'
+    in normalized_native_event_writer
+    and 'msconnector_event_write_jsonl_stream(&event, config->events_file,'
+    in normalized_native_event_writer
+)
+prepared_common_event_writer = all(fragment in normalized_native_event_writer for fragment in (
+    'msconnector_error preparation_error = {0};',
+    'event_ready = haproxy_modsecurity_htx_prepare_request_body_event(ctx, &event, &preparation_error);',
+    '!msconnector_event_write_jsonl_line(&event, line, sizeof(line), &truncated)',
+    'ok = msconnector_event_file_write(config->events_file, line, &config->events_error);',
+))
 native_http_end = c_function(
     htx_checked, 'static int haproxy_modsecurity_htx_filter_http_end('
 )
@@ -240,9 +253,7 @@ check(
     'HAProxy native request-body event is tied to the active transaction',
 )
 check(
-    'haproxy_modsecurity_htx_prepare_request_body_event(ctx, &event)' in native_event_writer
-    and 'msconnector_event_write_jsonl_stream(&event, config->events_file,'
-    in native_event_writer,
+    legacy_common_event_writer or prepared_common_event_writer,
     'HAProxy native HTX event writer uses the Common event stream',
 )
 check(

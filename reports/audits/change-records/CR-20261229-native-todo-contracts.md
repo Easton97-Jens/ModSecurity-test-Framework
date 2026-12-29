@@ -64,8 +64,22 @@ bundle, eight maintained held-response cases, thirty-seven request-spool cases
 and six retained H3 controls. The following healthy-P2 preparation change is
 covered by eight physical-writer methods including ASan/UBSan, real serialization,
 oversized-field rejection, foreign IDs, deterministic interleaved first failures,
-32 concurrent P2 writers and negative mutations. Its updated source-bound build
-and performance/stability receipts remain separate requirements.
+32 concurrent P2 writers and negative mutations. The clean external runtime
+pair bf7ceca / 25cb3b6 subsequently passed twelve H2 cases and its strict bundle,
+eight held-response, thirty-seven request-spool and six H3 controls, two
+configuration-specific performance gates and six ten-minute stability profiles.
+Those receipts remain bound to that source pair, not a later Framework commit.
+
+Additional Framework contract maintenance supports both legitimate Common
+writer paths while retaining checked serialization and physical writes. Eleven
+methods passed against both public Native master and the private implementation,
+including three rejected omission mutations with decoy calls. The lighttpd
+NULL fixture extracts its real optional held-response dependencies and rejects
+unexpected host actions. Its independently published fixture-only correction
+is Framework PR #338; it does not publish this private observation producer.
+Canonical binding hashes are regenerated without changing 66 executions / 100
+cases. The full default Quick Check passed with this corrected private working
+copy; it is not represented as a clean runtime-pair Quick Check.
 
 ## Security impact
 

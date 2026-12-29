@@ -6,12 +6,14 @@ from modsecurity_test_framework.connector_context import connector_root, source_
 
 from pathlib import Path
 import shutil
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
 
 from modsecurity_connector_tests.checker_fixture_repository import fixture_environment
+from modsecurity_connector_tests.c_source_contract import function_definition
 
 
 ROOT = connector_root()
@@ -80,6 +82,46 @@ class HaproxyCommonAdoptionCheckerTests(unittest.TestCase):
         result = self._run_checker()
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_removed_request_event_call_is_rejected_despite_decoys(self) -> None:
+        def mutate(mapper: Path) -> None:
+            path = mapper.parent.parent / 'htx-overlay/haproxy_modsecurity_htx_filter.c'
+            source = path.read_text()
+            writer = function_definition(source, 'haproxy_modsecurity_htx_write_event')
+            call = re.search(r'haproxy_modsecurity_htx_prepare_request_body_event\(\s*ctx,\s*'
+                             r'&event(?:,\s*&preparation_error)?\s*\)', writer)
+            self.assertIsNotNone(call)
+            changed = writer[:call.start()] + '0' + writer[call.end():]
+            path.write_text(source.replace(writer, changed, 1) + '\n/* ' + call[0] + ' */\n'
+                            + 'static int foreign_event_call(void) { return ' + call[0] + '; }\n')
+        self._assert_rejected(mutate, 'native HTX event writer uses the Common event stream')
+
+    def test_removed_common_event_write_is_rejected_despite_decoys(self) -> None:
+        def mutate(mapper: Path) -> None:
+            path = mapper.parent.parent / 'htx-overlay/haproxy_modsecurity_htx_filter.c'
+            source = path.read_text()
+            writer = function_definition(source, 'haproxy_modsecurity_htx_write_event')
+            selected = ('msconnector_event_file_write' if 'msconnector_event_file_write' in writer
+                        else 'msconnector_event_write_jsonl_stream')
+            self.assertIn(selected, writer)
+            changed = writer.replace(selected, 'omitted_common_event_write')
+            path.write_text(source.replace(writer, changed, 1) + '\n/* ' + writer + ' */\n')
+        self._assert_rejected(mutate, 'native HTX event writer uses the Common event stream')
+
+    def test_unchecked_common_serialization_is_rejected(self) -> None:
+        def mutate(mapper: Path) -> None:
+            path = mapper.parent.parent / 'htx-overlay/haproxy_modsecurity_htx_filter.c'
+            source = path.read_text()
+            writer = function_definition(source, 'haproxy_modsecurity_htx_write_event')
+            if '!msconnector_event_write_jsonl_line(&event,' in writer:
+                changed = writer.replace('!msconnector_event_write_jsonl_line(&event,',
+                                         'unchecked_common_event_line(&event,', 1)
+            else:
+                changed = writer.replace('msconnector_event_write_jsonl_stream(&event,',
+                                         'unchecked_common_event_stream(&event,', 1)
+            self.assertNotEqual(writer, changed)
+            path.write_text(source.replace(writer, changed, 1) + '\n/* ' + writer + ' */\n')
+        self._assert_rejected(mutate, 'native HTX event writer uses the Common event stream')
 
     def test_removed_preallocation_host_rejection_is_rejected_despite_decoys(self) -> None:
         def mutate(mapper: Path) -> None:

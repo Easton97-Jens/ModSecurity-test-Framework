@@ -64,8 +64,23 @@ Bundle, acht gepflegte Held-Response-Fälle, 37 Request-Spool-Fälle und sechs
 beibehaltene H3-Kontrollen. Die folgende Änderung der gesunden P2-Vorbereitung
 ist mit acht Physical-Writer-Methoden abgedeckt: ASan/UBSan, echte Serialisierung,
 Zurückweisung übergroßer Felder, fremde IDs, deterministische zwischenzeitliche
-Erstfehler, 32 gleichzeitige P2-Writer und negative Mutationen. Aktualisierter
-quellgebundener Build und Last-/Stabilitätsbelege bleiben getrennte Pflichten.
+Erstfehler, 32 gleichzeitige P2-Writer und negative Mutationen. Das saubere externe
+Laufzeitpaar bf7ceca /25cb3b6 bestand danach zwölf H2-Fälle samt strengem Bundle,
+acht Held-Response-,37 Request-Spool- und sechs H3-Kontrollen, zwei
+konfigurationsgebundene Leistungsgates und sechs zehnminütige Stabilitätsprofile.
+Diese Belege bleiben an dieses Quellpaar gebunden, nicht an einen späteren Framework-Commit.
+
+Zusätzliche Framework-Vertragswartung unterstützt beide legitimen Common-
+Writerpfade mit weiterhin geprüfter Serialisierung und physischen Schreibvorgängen.
+Elf Methoden bestanden gegen öffentlichen Native-Master und private Umsetzung,
+einschließlich drei abgewiesener Auslassungsmutationen mit Ablenkungsaufrufen.
+Die lighttpd-NULL-Fixture extrahiert ihre echten optionalen Held-Abhängigkeiten
+und weist unerwartete Hostaktionen ab. Die separat veröffentlichte reine
+Fixturekorrektur ist Framework-PR #338; sie veröffentlicht diesen privaten
+Beobachtungsproduzenten nicht. Kanonische Bindungshashes werden ohne Änderung
+der66 Ausführungen /100 Fälle regeneriert. Der vollständige Standard-Quick-Check
+bestand mit dieser korrigierten privaten Arbeitskopie; kein sauberer
+Laufzeitpaar-Quick-Check wird daraus abgeleitet.
 
 ## Sicherheitsauswirkung
 

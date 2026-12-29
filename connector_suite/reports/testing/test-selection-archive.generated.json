@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "cb979cbc24f5a601aaf5935784800d686bfdeb2add9be69b5bac31a84f8d5c99",
+  "inventory_sha256": "b4a73b4ede0e3e57ccffc967260e1d52306ff87e333e2735141ef0cbe17597c9",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -498,7 +498,7 @@
       "source_sha256": "dee760f59fc260d6e5b2f357c0891ed7e7a47229c6e460724dade56a85d853ce"
     }
   ],
-  "on_demand_definition_count": 6554,
+  "on_demand_definition_count": 6558,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2869,6 +2869,9 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_haproxy_common_adoption.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_current_host_contract_is_accepted",
+        "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_removed_request_event_call_is_rejected_despite_decoys",
+        "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_removed_common_event_write_is_rejected_despite_decoys",
+        "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_unchecked_common_serialization_is_rejected",
         "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_removed_preallocation_host_rejection_is_rejected_despite_decoys",
         "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_ignored_preallocation_host_rejection_is_rejected_despite_comment",
         "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_removed_empty_host_cleanup_rejection_is_rejected_despite_comment",
@@ -2878,7 +2881,7 @@
         "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_inverted_config_merge_is_rejected_despite_comment_decoy"
       ],
       "source": "tests/test_haproxy_common_adoption.py",
-      "source_sha256": "9f16835c7e0d5e6a43ffafb98189f4fec5efc161cdd6f8907790ceefeb258a59"
+      "source_sha256": "b1eca3107620224e7b99589055c4f4bac709aab380ce8bd2fd75594392e1cc07"
     },
     {
       "contains_selected_definitions": [],
@@ -3963,9 +3966,11 @@
         "modsecurity_connector_tests.test_native_sonar_null_guards.NativeSonarNullGuardTests.test_lighttpd_finish_response_preserves_normal_completion"
       ],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_native_sonar_null_guards.py",
-      "on_demand_definitions": [],
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_native_sonar_null_guards.NativeSonarNullGuardTests.test_lighttpd_null_guard_omissions_are_detected"
+      ],
       "source": "tests/test_native_sonar_null_guards.py",
-      "source_sha256": "add119bc8c63ed5f879db337d93d708b21aa9b98a594d8c43e40c1cb625e5a07"
+      "source_sha256": "46c3be79040c9c421ab71f5de8a17af000e11a77a1c77140baae26e5d4e316b2"
     },
     {
       "contains_selected_definitions": [],

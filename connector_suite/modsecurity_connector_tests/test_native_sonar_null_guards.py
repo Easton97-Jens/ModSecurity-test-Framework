@@ -1,6 +1,7 @@
 """Six host-free native unit inputs; no lighttpd process or campaign.
 
-Productive helper bodies are extracted unchanged. Host and runtime
+Positive probes extract productive helper bodies unchanged; omission variants
+remove only the selected guard. Host and runtime
 callbacks are explicit controlled seams, not evidence of native SDK operation.
 These core tests compile/run local unit executables and cannot use the separate
 Python-only offline exception's process-denial guard.
@@ -33,21 +34,25 @@ LIGHTTPD_FUNCTIONS = (
 LIGHTTPD_SEAMS = r'''
 #include "common/runtime/msconnector_runtime.h"
 #include "msconnector/late_intervention.h"
+#include "msconnector/response_hold.h"
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/types.h>
+#include <sys/socket.h>
 typedef enum { HANDLER_GO_ON, HANDLER_FINISHED, HANDLER_ERROR,
                HANDLER_WAIT_FOR_EVENT } handler_t;
 typedef enum { PLUGIN_BODY_HOOK_CONTINUE, PLUGIN_BODY_HOOK_ERROR,
                PLUGIN_BODY_HOOK_ABORT } plugin_body_hook_result;
 typedef struct request_st request_st;
-typedef struct { handler_t (*reqbody_read)(request_st *); } connection;
+typedef struct { handler_t (*reqbody_read)(request_st *); int fd; } connection;
+typedef struct { const char *ptr; size_t length; } buffer;
 struct request_st {
     struct { void *errh; int stream_request_body; } conf;
     struct { off_t bytes_out; } write_queue;
     size_t resp_header_len;
-    int http_status, http_version;
+    int http_status, http_version, http_method, keep_alive;
     off_t reqbody_length;
     connection *con;
 };
@@ -58,15 +63,29 @@ typedef struct {
     msconnector_runtime_transaction *transaction;
     int technical_failed, api_failed, request_body_finished, request_intervened;
     int request_body_gate_rejected, response_body_finished;
+    off_t response_body_next_offset;
 } handler_ctx;
 #define HTTP_VERSION_1_1 1
 #define FDEVENT_STREAM_REQUEST 1
 #define FDEVENT_STREAM_REQUEST_BUFMIN 2
 #define HTTP_HEADER_INCREMENTAL 1
 #define HTTP_HEADER_UPGRADE 2
+#define HTTP_HEADER_CONTENT_TYPE 3
+#define HTTP_METHOD_CONNECT 9
 #define CONST_STR_LEN(x) (x), sizeof(x)-1U
 static int native_calls, commits, host_calls, decision_calls, read_calls, header_calls;
 static char log_buffer[1024];
+/* No null or healthy Allow input may reach held-response policy/transport
+ * work. Keep the actual product helpers below; trap unexpected host calls. */
+#define shutdown(fd, how) ((void)(fd), (void)(how), \
+    assert(0 && "null/Allow inputs must not close a held connection"), -1)
+static inline size_t buffer_clen(const buffer *value) { return value->length; }
+static inline const buffer *http_header_response_get(const request_st *r, int name,
+        const char *text, size_t size) {
+    (void)r; (void)name; (void)text; (void)size;
+    assert(0 && "null/Allow inputs must not inspect held-response headers");
+    return NULL;
+}
 #define log_error(h,f,l,...) ((void)(h),(void)(f),(void)(l), \
     (void)snprintf(log_buffer,sizeof(log_buffer),__VA_ARGS__))
 static handler_t mod_msconnector_fail_request(request_st *r, msconnector_runtime *p,
@@ -131,7 +150,7 @@ class NativeSonarNullGuardTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.directory = Path(self.temporary.name)
 
-    def _compile_and_run(self, source, *, common=False, arguments=()):
+    def _compile_and_run(self, source, *, common=False, arguments=(), expect_failure=False):
         path = self.directory / "controlled-native-unit.c"
         path.write_text(source, encoding="utf-8")
         binary = self.directory / "controlled-native-unit"
@@ -142,14 +161,20 @@ class NativeSonarNullGuardTests(unittest.TestCase):
         command += ["-o", str(binary)]
         built = subprocess.run(command, capture_output=True, text=True, timeout=60)
         self.assertEqual(built.returncode, 0, built.stderr)
-        result = subprocess.run([str(binary), *arguments], capture_output=True, text=True, timeout=10)
+        result = subprocess.run([str(binary), *arguments], capture_output=True, text=True,
+                                timeout=10, cwd=self.directory)
+        if expect_failure:
+            self.assertNotEqual(result.returncode, 0, "null-guard omission mutation survived")
+            return result
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "controlled-native-unit:pass")
         return result
 
-    def _lighttpd(self, operation, null_context, assertion):
-        source = (ROOT / LIGHTTPD).read_text()
-        definitions = optional_functions(source, "mod_msconnector_response_started")
+    def _lighttpd(self, operation, null_context, assertion, *, source=None, expect_failure=False):
+        source = (ROOT / LIGHTTPD).read_text() if source is None else source
+        definitions = optional_functions(source, "mod_msconnector_response_started",
+                                         "mod_msconnector_abort_held_connection",
+                                         "mod_msconnector_complete_held_response")
         definitions += "\n\n".join(function_definition(source, name) for name in LIGHTTPD_FUNCTIONS)
         main = r'''
 int main(int argc, char **argv) {
@@ -178,7 +203,8 @@ int main(int argc, char **argv) {
 '''
         self._compile_and_run(LIGHTTPD_SEAMS + definitions + main.replace(
             "__ASSERT__", assertion), common=True,
-            arguments=(operation, "null" if null_context else "normal"))
+            arguments=(operation, "null" if null_context else "normal"),
+            expect_failure=expect_failure)
 
     def test_lighttpd_finish_request_rejects_null_context(self):
         self._lighttpd("finish-request", True,
@@ -206,6 +232,21 @@ int main(int argc, char **argv) {
         self._lighttpd("finish-response", False,
                       "assert(result == PLUGIN_BODY_HOOK_CONTINUE && native_calls == 1 && commits == 1 && decision_calls == 0);"
                       "assert(ctx.response_body_finished == 1);")
+
+    def test_lighttpd_null_guard_omissions_are_detected(self):
+        source = (ROOT / LIGHTTPD).read_text()
+        for operation, name in (
+            ("finish-request", "mod_msconnector_finish_request_body"),
+            ("prepare-request", "mod_msconnector_prepare_request_body"),
+            ("finish-response", "mod_msconnector_finish_response_body"),
+        ):
+            with self.subTest(operation=operation):
+                original = function_definition(source, name)
+                self.assertIn("ctx == NULL", original)
+                changed = original.replace("ctx == NULL", "0", 1)
+                expected = "PLUGIN_BODY_HOOK_ERROR" if operation == "finish-response" else "HANDLER_ERROR"
+                self._lighttpd(operation, True, f"assert(result == {expected} && native_calls == 0);",
+                               source=source.replace(original, changed, 1), expect_failure=True)
 
 
 if os.environ.get("ON_DEMAND_TESTS") != "1":
