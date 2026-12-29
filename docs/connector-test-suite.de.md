@@ -261,14 +261,23 @@ Der erste echte Framework-Lauf bestand 585 Tests und prüfte alle neun Doctest-P
 
 Die expliziten nativen Envoy-Runner `connector_native_tests.envoy_native` und
 `connector_native_tests.envoy_catalog` akzeptieren `--engine-workers 2` (oder
-`auto`, `1` bis `8`) für direktes `ext_proc`, Diensteinstieg `engvoyext_proc`,
-gRPC. Ohne die Option bleibt der bisherige einzelne native Besitzer erhalten.
-Composite `ext_authz`, dessen separater Diensteinstieg und HTTP-Autorisierung
-weisen die Worker-Auswahl vor dem Build ab. Die Testumgebung behält ihre
-Gesamtgrenze von acht aktiven Streams; die separate Worker-Grenze des Produkts
-ändert sich dadurch nicht. Die bisherigen expliziten Argumente für Quellen,
-Envoy-Artefakt, SDK und externe Ausgaben sowie
-`CONNECTOR_TEST_PROFILE=envoy-rust-native` und `ON_DEMAND_TESTS=1` bleiben nötig.
+`auto`, `1` bis `8`) für direktes `ext_proc` oder Composite `ext_authz`,
+Diensteinstieg `engvoyext_proc`, mit `--authz-transport grpc`. Ohne die Option
+(`None` im Selektor) bleibt der bisherige einzelne native Besitzer erhalten.
+Der separate Einstieg `envoy-ext-authz` und HTTP-Autorisierung weisen die
+ausdrückliche Worker-Auswahl vor dem Build ab. Die Testumgebung behält ihre
+Gesamtgrenze von acht aktiven Streams und 4-MiB-Nachrichten; Worker-Grenzen
+und Funding gehören weiterhin dem Produkt. Die bisherigen expliziten Argumente
+für Quellen, Envoy-Artefakt, SDK und externe Ausgaben, `ON_DEMAND_TESTS=1` und das
+gewählte Profil bleiben nötig: `CONNECTOR_TEST_PROFILE=envoy-rust-native` für
+direktes `ext_proc` oder `CONNECTOR_TEST_PROFILE=envoy-rust-ext-authz-native` für
+Composite `ext_authz`.
+
+Optionszulassung und gezielte Unitprüfungen sind keine Proxyhostabnahme.
+Echte Composite-N2-Hostläufe mit beiden Compilern sind an diesem Callerstand
+**NOT_RUN**. Aufgelöstes `auto` über eins, Runtimeabdeckung aller akzeptierten
+Anzahlen und HTTP-Pools bleiben unqualifiziert; HTTP-Pools werden weiter
+abgewiesen. Vollprofil-, Worker-/Mehrkern- und Lastabnahme bleiben offen.
 
 Ein frischer Preflight des Ausführungskontexts umfasst die private
 Unix-Socket-Wurzel. Jeder konfigurierte Slot erfasst die Kernel-Peer-PID/UID/GID,
@@ -467,3 +476,96 @@ oder Profilabnahme. Der quellenqualifizierte6d570be1/b61835bc-Kandidat bleibt vo
 späteren Veröffentlichungsständen und deren exakter CI getrennt. Normale
 getrennte Framework-/Parent-Veröffentlichung, aktuelle CI und beide gepflegten
 PR-Rücklesungen werden gesondert erfasst. Vollständige Abnahme0/10.
+
+
+## Originale Apache-P3-Quellauswahl und Evidenzgrenze (2026-12-29)
+
+Der Framework-Caller ergänzt nur den unveränderten Singleton
+`tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml`:
+GET `/no-crs/response-header`, originales `X-Modsec-Upstream: block`, Regel
+`1100201`, `response_headers` / `phase3`, Deny und HTTP 403. Die Shared-API für
+Origin-Responseheader ist ausdrücklich und standardmäßig deaktiviert; Apache
+aktiviert ihren begrenzten Materialisierer nur für diese genaue Originalauswahl.
+Originale Preamble und effektive Regeln werden gehasht, und die vollständige
+originale Response-/Request-/Erwartungs-/YAML-/Regelbindung bleibt geprüft.
+Bestehende Body-/Audit-Assertions und Normalizer werden nicht ersetzt; das
+P3-YAML erhält keine erfundene Audit-Assertion. Erforderlicher Origin-Request
+und Readiness bleiben getrennte Beobachtungen.
+
+Die fünf bisherigen Definitionen einschließlich des bereits gepufferten
+P2-Baseline-Falls und beider Pass-Singletons behalten ihren Geltungsbereich.
+Es entsteht kein zusätzlicher P2-/P4-Singleton und keine automatische
+Matrixauswahl. V1s vollständige Shared-/Apache-Auswahl mit 48 Unitmethoden
+bestand. V2s gezielter Metadatentest scheiterte zuerst an `None`; danach bestand
+das vollständige Apache-Modul mit 27 Methoden bei identischen Testbytes.
+Shared22 und seine Quell-/Testbytes sind unverändert und wurden in V2 nicht
+wiederholt. Diese Quellergebnisse qualifizieren keinen echten P3-Host:
+Status **NOT_RUN**, Prefork Stable **NO_GO** bis zu Roots getrennter Finanzierung
+und Freigabe nach Envoy. Die vollständige Profilabnahme bleibt 0/10.
+
+Die offiziellen Autoren aktualisieren nur zwei bestehende Rust-Digests und
+die beiden Testquellenrecords des Archivs: 10271 verfügbare Definitionen /
+769 Quellen, neun neue Unitdefinitionen gegenüber der Basis mit 10262.
+Verfügbarkeit bedeutet keine Ausführung. Die Registry-Mitgliedschaft bleibt
+320 Parent- + 128 Framework-Pfade, 14 Zeilen x 448, 13 Core- + ein Offline-Fall.
+Alle 523 Default-Bindungen wurden vor der Aktualisierung aufgelöst, ohne
+Schnittmenge mit den vier Quelldateien; Default-Bytes und 75 Selektoren /
+98 Fälle bleiben unverändert. Produktpins, Updater-Helfer, Parent-Gitlink und
+MRTS bleiben unverändert. Siehe die
+[nativen Callerhinweise](../connector_native_tests/README.de.md) und den bestehenden
+[Rust-Workspace-Change-Record](../reports/audits/change-records/CR-20261222-rust-workspace-support.de.md).
+
+
+## Begrenzte Envoy-Composite-gRPC/H1-Hostbelege (2026-12-29)
+
+Das tatsächliche Runtime-Quellpaar ist Parent `028f61494071637d7862c1df55f1aebba7a83b51`
+und Framework `dceec0249dc9c973864efd9d230f79a6c1435eea`, mit SDK 3.0.19,
+Envoy 1.40.2 sowie physischem Rust 1.100.1 und 1.90.0. Je Compiler liefen die
+beiden bestehenden öffentlichen CLIs mit ausdrücklich `engvoyext_proc` /
+`ext_authz` / gRPC / `--engine-workers 2`, mit HTTP/1.1 TLS für Downstream
+und Upstream.
+
+| Auswahl je Compiler | HTTP | Pools | Native TX | Common-Ereignisse | P5-Cleanup |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Native kontrollierte Szenarien | 17 | 6 | 16 | 69 | 15 normal + 1 erwartetes `transaction_error` / `error` |
+| Zehn unveränderte Original-YAMLs | 10 | 10 | 10 | 32 | 10 normal |
+
+Über beide Compiler: 54 HTTP-Prüfungen, 52 Native TX, 202 Common-Ereignisse,
+50 normale P5-Cleanups und zwei erwartete Native-Limit-Fehlercleanups.
+Die Host-Body-Aufnahmekohorte hat zwei HTTP-Beobachtungen, aber nur eine
+Native TX. EOS-Flags behalten ihre tatsächlich beobachteten Werte je Transaktion.
+
+Je Compiler wurden 32 konkrete Kinder beobachtet/konfiguriert; 20 führten
+Transaktionen in Originaljournalen aus. Beide Kinder führten tatsächlich in
+vier normalen Mehrrequest-Kohorten aus: `streaming-off` (8 HTTP),
+`streaming-safe` (2), `streaming-strict` (2) und `buffered-off` (2).
+Jedes Original-YAML startet einen neuen Pool; seine einzelne Transaktion
+belegt nicht die Ausführung beider Kinder. Originaljournale bleiben getrennt,
+jede TX gehört genau einem Kind mit ihrer originalen FNV-Kette. Quellen und
+die gebundenen Artefaktmanifeste mit 32 Belegen blieben unverändert; der
+Shutdown war ungezwungen und ließ keinen eigenen Prozess oder Port zurück.
+
+Beide Compiler-Producer und beide öffentlichen CLI-Auswahlen bestanden.
+Die unabhängigen Stable- und MSRV-Reviews ihrer jeweils 273 Rawdateien
+bestanden ohne Findings. Native17 erhält tatsächliche Originalvalidator-/
+Clientbeobachtungen ohne gespeicherte Raw-HTTP-Bodybytes. Die zehn Katalog-
+Bodies und Audits wurden aus ihren Originaldateien erneut geprüft. Prüfungen
+eigener Prozesse/Ports gelten für die aufgezeichneten Identitäten; sie sind
+kein vollständiger OS-Census.
+
+Die getrennte Quell-/SDK-Evidenz bleibt bei 39 Fällen je Compiler und beiden
+Clippy-Prüfungen; der Caller bei Framework `dceec024` hat 23 Unitmethoden.
+Apaches Komponentencheckpoint `3342d1bb8293c433705aaa6ebb01c840e0cebf7b`
+enthält 49 Quellunit-Definitionen: V1 führte die vollständige Auswahl mit
+48 Methoden aus; V2 führte danach 27 Apache-Methoden aus, während Shared22
+bytegleich blieb und nicht erneut lief. Produktaufnahme, 17 Infrastruktur-
+Methoden und echter Canonical dieses Checkpoints bestanden. Dessen früherer
+Exit2 vor dem Checkpoint bleibt historisch. Der originale Apache-P3-Hostfall
+bleibt `NOT_RUN` / `NO_GO`; erforderlicher Origin-Request und separate Readiness
+wurden nicht neu ausgeführt.
+
+Dies qualifiziert nur die aufgezeichnete ausdrückliche Auswahl mit zwei
+Kindern über gRPC/H1. Die früheren reinen Quellenaussagen mit `NOT_RUN` und
+offenem Checkpoint behalten ihren historischen Cutoff. Integrierte Main-
+Quellen/Reader sind kein neuer Main-Hostlauf. Auto größer eins, HTTP-Pools,
+H2/H3, Reload- und Lastabnahme bleiben offen; Main-/Vollprofilabnahme bleibt 0/10.

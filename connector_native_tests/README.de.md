@@ -567,10 +567,21 @@ env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=envoy-rust-native \
   --envoy-version "$ENVOY_VERSION" --modsecurity-version "$MODSECURITY_VERSION"
 ```
 
-Nur für direktes ext_proc ausdrücklich `--engine-workers 2` (oder `auto`,
-`1` bis `8`) ergänzen, um den Prozesspool zu prüfen. Native und ursprüngliche
+Für Einstieg `engvoyext_proc` mit `--authz-transport grpc` akzeptieren direktes
+`ext_proc` und Composite `ext_authz` ausdrücklich `--engine-workers 2` (oder
+`auto`, `1` bis `8`). Native und ursprüngliche
 Katalog-Runner teilen den [Worker-Nachweisvertrag](../docs/connector-test-suite.de.md#native-envoy-prozessworker).
-Ohne Option bleibt der ursprüngliche Besitzer. Composite-/HTTP-Worker werden abgewiesen.
+Ohne Option (`None` im Selektor) bleibt der ursprüngliche Besitzer erhalten.
+HTTP-Autorisierung und der separate Einstieg `envoy-ext-authz` weisen die
+ausdrückliche Worker-Auswahl vor dem Build ab. Die Poolauswahl ist kein
+Hostergebnis. Die Fixture behält acht aktive Streams und 4-MiB-Nachrichten;
+die Fundingprüfungen des Produkts bleiben unverändert.
+
+An diesem Callerstand sind echte Composite-N2-Proxyhostläufe mit beiden
+Compilern **NOT_RUN**. Aufgelöstes `auto` über eins, Runtimeabdeckung aller
+akzeptierten Anzahlen und HTTP-Pools bleiben unqualifiziert; HTTP-Poolauswahl
+wird weiterhin abgewiesen. Vollprofil- sowie Worker-/Mehrkern-/Lastabnahme
+bleiben offen.
 
 Für den gRPC-Composite-Pfad aus Autorisierung und Response
 `CONNECTOR_TEST_PROFILE=envoy-rust-ext-authz-native` wählen und
@@ -2328,3 +2339,113 @@ keine Code-, Guard-, Originalfall-, Defaultauswahl-, Inventar-/Archiv- oder
 Revisionspinänderungen. Daraus folgen keine neue Whole-Main-, P2-, Thread-,
 Reload-, Last- oder vollständige Profilqualifikation. **Vollständige
 Profilabnahme bleibt 0/10**; die gesamte Migration bleibt unvollständig.
+
+
+## Originaler Apache-P3-Responseheader-Fall: reiner Quellennachtrag (2026-12-29)
+
+Die ausdrückliche Auswahl in `apache_catalog.py` lässt jetzt zusätzlich genau
+`tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml` als Singleton zu.
+Erhalten bleiben das originale GET `/no-crs/response-header`, der Responseheader
+`X-Modsec-Upstream: block` der Origin, Regel `1100201`, natives `response_headers` /
+`phase3`, Deny und HTTP 403. Der bestehende Materialisierer lädt die unveränderte
+`tests/rules/no-crs-baseline.conf` vor den originalen YAML-Regeln. Der Receipt
+bindet den tatsächlichen Preamble-Pfad und SHA256 über den bestehenden
+Artefaktvertrag sowie den effektiven Regelhash. Keine Regel wird rekonstruiert.
+
+Der Responseheader-Vertrag von Shared `load_cases` / `validate_supported` bleibt
+standardmäßig deaktiviert. Nur Apaches genaue originale P3-Auswahl aktiviert den
+begrenzten Materialisierer für skalare Header; verwaltete Framingfelder bleiben
+abgewiesen. Die Headerfall-Bindung erhält vollständige originale Response-,
+Request-, Erwartungs-, YAML- und Regeleingaben. Bestehende `verify_unchanged`-,
+Body-/Audit-, Owner-, Phasen-, Original-ID-, FNV-Ketten- und normale
+Cleanup-Assertions bleiben erhalten. Dieses P3-YAML erhält keine erfundene
+Auditpflicht. Sein Caller verlangt einen echten Origin-GET; Readiness ist eine
+separate Transaktion und ersetzt weder diesen Request noch belegt sie
+P1-artige Null-Origin-Evidenz.
+
+Die fünf zuvor ausgewählten Definitionen bleiben verfügbar: Das Baseline-Trio
+enthält bereits den gepufferten originalen P2-Fall, und die beiden alten Pass-
+Singletons behalten ihre Materialisierung ohne Preamble und Audit. Hinzu kommt
+nur der eine ausdrückliche P3-Singleton, ohne zusätzliche P2-/P4-Singletonfähigkeit.
+Die bisherigen Absätze zur älteren Auswahl aus fünf Definitionen und deren
+historischen Hostergebnissen behalten ihren ursprünglichen Geltungsbereich.
+
+Source V1 bestand die vollständige Shared-/Apache-Auswahl mit 48 Unitmethoden.
+Source V2 ergänzte die Preamble-Metadatenregression: echtes RED für `None` gegen
+Artefakt, danach bestanden alle 27 Apache-Methoden mit identischen Testbytes.
+Die 22 Methoden des Shared-Moduls und beide Shared-Quell-/Testdateien sind seit
+V1 unverändert und wurden in V2 nicht erneut ausgeführt. Gezielt ausgeführte
+Ruff-/Syntax- und exakte Metadatenprüfungen der alten Singletons und des Trios
+bestanden; dies sind Quellprüfungen, kein P3-Hostlauf.
+
+Die unveränderten offiziellen Autoren aktualisierten zwei bestehende Rust-
+Quellenbindungen und erzeugten 10271 verfügbare Definitionen / 769 Quellen,
+neun Definitionen mehr als die Basis mit 10262. Die 320 Parent-Pfade,
+128 Framework-Bindungen, 14 Zeilen mit je 448 Indizes, die Aufteilung in
+13 Core-/einen Offline-Fall und das bytegleiche Default-Inventar
+(75 Selektoren / 98 Fälle) bleiben unverändert. Die Auflösung aller
+523 Default-Bindungen über die tatsächliche Source-Map fand keinen der vier
+geänderten Quellpfade.
+
+Der P3-Hoststatus ist **NOT_RUN**; Prefork Stable bleibt **NO_GO**, bis Root den
+originalen P3-Hostlauf nach Envoy getrennt finanziert und freigibt. Es entsteht
+keine neue MPM-/Compiler-Matrixzeile, kein natives PASS und keine Aussage über
+Vollprofil, Last oder Coverage. Die vollständige Profilabnahme bleibt 0/10.
+Siehe den [bestehenden Originalfall](../tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml),
+[Apache-Quellprüfungen](../tests/connector_adapter/test_apache_catalog_lane.py)
+und den [Shared-Katalogvertrag](catalog_cases.py).
+
+
+## Begrenzte Envoy-Composite-gRPC/H1-Hostbelege (2026-12-29)
+
+Das tatsächliche Runtime-Quellpaar ist Parent `028f61494071637d7862c1df55f1aebba7a83b51`
+und Framework `dceec0249dc9c973864efd9d230f79a6c1435eea`, mit SDK 3.0.19,
+Envoy 1.40.2 sowie physischem Rust 1.100.1 und 1.90.0. Je Compiler liefen die
+beiden bestehenden öffentlichen CLIs mit ausdrücklich `engvoyext_proc` /
+`ext_authz` / gRPC / `--engine-workers 2`, mit HTTP/1.1 TLS für Downstream
+und Upstream.
+
+| Auswahl je Compiler | HTTP | Pools | Native TX | Common-Ereignisse | P5-Cleanup |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Native kontrollierte Szenarien | 17 | 6 | 16 | 69 | 15 normal + 1 erwartetes `transaction_error` / `error` |
+| Zehn unveränderte Original-YAMLs | 10 | 10 | 10 | 32 | 10 normal |
+
+Über beide Compiler: 54 HTTP-Prüfungen, 52 Native TX, 202 Common-Ereignisse,
+50 normale P5-Cleanups und zwei erwartete Native-Limit-Fehlercleanups.
+Die Host-Body-Aufnahmekohorte hat zwei HTTP-Beobachtungen, aber nur eine
+Native TX. EOS-Flags behalten ihre tatsächlich beobachteten Werte je Transaktion.
+
+Je Compiler wurden 32 konkrete Kinder beobachtet/konfiguriert; 20 führten
+Transaktionen in Originaljournalen aus. Beide Kinder führten tatsächlich in
+vier normalen Mehrrequest-Kohorten aus: `streaming-off` (8 HTTP),
+`streaming-safe` (2), `streaming-strict` (2) und `buffered-off` (2).
+Jedes Original-YAML startet einen neuen Pool; seine einzelne Transaktion
+belegt nicht die Ausführung beider Kinder. Originaljournale bleiben getrennt,
+jede TX gehört genau einem Kind mit ihrer originalen FNV-Kette. Quellen und
+die gebundenen Artefaktmanifeste mit 32 Belegen blieben unverändert; der
+Shutdown war ungezwungen und ließ keinen eigenen Prozess oder Port zurück.
+
+Beide Compiler-Producer und beide öffentlichen CLI-Auswahlen bestanden.
+Die unabhängigen Stable- und MSRV-Reviews ihrer jeweils 273 Rawdateien
+bestanden ohne Findings. Native17 erhält tatsächliche Originalvalidator-/
+Clientbeobachtungen ohne gespeicherte Raw-HTTP-Bodybytes. Die zehn Katalog-
+Bodies und Audits wurden aus ihren Originaldateien erneut geprüft. Prüfungen
+eigener Prozesse/Ports gelten für die aufgezeichneten Identitäten; sie sind
+kein vollständiger OS-Census.
+
+Die getrennte Quell-/SDK-Evidenz bleibt bei 39 Fällen je Compiler und beiden
+Clippy-Prüfungen; der Caller bei Framework `dceec024` hat 23 Unitmethoden.
+Apaches Komponentencheckpoint `3342d1bb8293c433705aaa6ebb01c840e0cebf7b`
+enthält 49 Quellunit-Definitionen: V1 führte die vollständige Auswahl mit
+48 Methoden aus; V2 führte danach 27 Apache-Methoden aus, während Shared22
+bytegleich blieb und nicht erneut lief. Produktaufnahme, 17 Infrastruktur-
+Methoden und echter Canonical dieses Checkpoints bestanden. Dessen früherer
+Exit2 vor dem Checkpoint bleibt historisch. Der originale Apache-P3-Hostfall
+bleibt `NOT_RUN` / `NO_GO`; erforderlicher Origin-Request und separate Readiness
+wurden nicht neu ausgeführt.
+
+Dies qualifiziert nur die aufgezeichnete ausdrückliche Auswahl mit zwei
+Kindern über gRPC/H1. Die früheren reinen Quellenaussagen mit `NOT_RUN` und
+offenem Checkpoint behalten ihren historischen Cutoff. Integrierte Main-
+Quellen/Reader sind kein neuer Main-Hostlauf. Auto größer eins, HTTP-Pools,
+H2/H3, Reload- und Lastabnahme bleiben offen; Main-/Vollprofilabnahme bleibt 0/10.

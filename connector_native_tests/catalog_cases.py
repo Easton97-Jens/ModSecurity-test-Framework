@@ -14,14 +14,49 @@ MAX_CASES = 32
 MAX_CASE_BYTES = 256 * 1024
 MAX_ENTITY = 64 * 1024
 TRACE_HEADERS = {"x-request-id", "x-msconnector-composite-lease"}
+MAX_ORIGIN_HEADER_FIELDS = 64
+MAX_ORIGIN_HEADER_BYTES = 8192
+ORIGIN_MANAGED_HEADERS = {"content-length", "transfer-encoding", "content-type", "connection",
+                          "keep-alive", "upgrade", "trailer", "te", "server", "date",
+                          "proxy-authenticate", "proxy-authorization"}
 
 
 def _digest(value) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-def validate_supported(case: dict) -> tuple[dict, str]:
+def origin_response_header_entries(case: dict) -> list[tuple[str, str]]:
+    """Bound the literal headers emitted beside the origin's own HTTP/1 framing."""
+    response = case.get("response", {})
+    if not isinstance(response, dict) or not isinstance(response.get("headers", {}), dict):
+        raise NativeLaneError("catalogue origin headers require a scalar mapping")
+    headers = response.get("headers", {})
+    if len(headers) > MAX_ORIGIN_HEADER_FIELDS:
+        raise NativeLaneError("catalogue origin header count exceeds its bound")
+    entries, seen, size = [], set(), 0
+    for name, value in headers.items():
+        if not isinstance(name, str) or not isinstance(value, str) or \
+                not re.fullmatch(r"[!#$%&'*+\-.^_\x60|~0-9A-Za-z]+", name) or \
+                re.search(r"[\x00-\x1f\x7f]", value) or value != value.strip():
+            raise NativeLaneError("catalogue origin header cannot be materialized faithfully")
+        lowered = name.lower()
+        if lowered in ORIGIN_MANAGED_HEADERS or lowered in seen:
+            raise NativeLaneError("catalogue origin header collides with owned framing or fields")
+        try:
+            size += len((name + ": " + value + "\r\n").encode("latin-1"))
+        except UnicodeEncodeError as error:
+            raise NativeLaneError("catalogue origin header exceeds its HTTP/1 encoding") from error
+        if size > MAX_ORIGIN_HEADER_BYTES:
+            raise NativeLaneError("catalogue origin header bytes exceed their bound")
+        seen.add(lowered)
+        entries.append((name, value))
+    return entries
+
+
+def validate_supported(case: dict, *, origin_response_headers: bool = False) -> tuple[dict, str]:
     """Refuse unsupported semantics before building or sending host traffic."""
+    if type(origin_response_headers) is not bool:
+        raise NativeLaneError("catalogue origin materializer selection must be boolean")
     if not core.is_runtime_materializable(case) or core.case_requires_crs(case) or \
             core.modsecurity_test_variant() == "with-crs":
         raise NativeLaneError("catalogue lane requires materializable cases without CRS")
@@ -65,8 +100,11 @@ def validate_supported(case: dict) -> tuple[dict, str]:
             raise NativeLaneError("catalogue header cannot be materialized faithfully")
         if name.lower() == "content-length" and str(value) != str(len(body)):
             raise NativeLaneError("catalogue declared length differs from its original body")
-    if set(case.get("response", {})) - {"body"}:
+    response_fields = {"body", "headers"} if origin_response_headers else {"body"}
+    if set(case.get("response", {})) - response_fields:
         raise NativeLaneError("catalogue response needs an unsupported origin materializer")
+    if origin_response_headers:
+        origin_response_header_entries(case)
     return expect, phases[0]
 
 
@@ -78,13 +116,18 @@ class CatalogCase:
     case_id: str
     expect: dict
     phase: str
+    origin_response_headers: bool = False
 
     def binding(self) -> dict:
-        return {"case_id": self.case_id, "yaml": self.source,
+        binding = {"case_id": self.case_id, "yaml": self.source,
                 "expect": self.expect, "expect_sha256": _digest(self.expect),
                 "rules_sha256": hashlib.sha256(self.document["rules"].encode()).hexdigest(),
                 "request_sha256": _digest(self.document["request"]),
                 "variant": core.modsecurity_test_variant()}
+        if self.origin_response_headers:
+            return {**binding, "origin_response_headers": True,
+                    "response_sha256": _digest(self.document.get("response", {}))}
+        return binding
 
     def verify_unchanged(self):
         if _artifact(self.path) != self.source or \
@@ -102,7 +145,8 @@ class CatalogCase:
                 "expected_request_bytes": len(core.request_body_bytes(self.document))}
 
 
-def load_cases(paths: list[Path], framework: Path) -> list[CatalogCase]:
+def load_cases(paths: list[Path], framework: Path, *,
+               origin_response_headers: bool = False) -> list[CatalogCase]:
     if not 1 <= len(paths) <= MAX_CASES:
         raise NativeLaneError("explicit catalogue selection must contain 1..32 cases")
     allowed = (framework / "tests/cases").resolve(strict=True)
@@ -119,12 +163,13 @@ def load_cases(paths: list[Path], framework: Path) -> list[CatalogCase]:
             raise NativeLaneError("catalogue source exceeds its bound")
         source = _artifact(path)
         case = dict(core.load_case(path))
-        expect, phase = validate_supported(case)
+        expect, phase = validate_supported(case, origin_response_headers=origin_response_headers)
         identity = core.runtime_case_id(case, path)
         if identity in identities:
             raise NativeLaneError("catalogue case identity is duplicated")
         identities.add(identity)
-        selected = CatalogCase(path, case, source, identity, expect, phase)
+        selected = CatalogCase(path, case, source, identity, expect, phase,
+                               origin_response_headers=origin_response_headers)
         selected.verify_unchanged()
         results.append(selected)
     return results

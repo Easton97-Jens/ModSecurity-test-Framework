@@ -3612,3 +3612,316 @@ Ausführungsprüfungen bleiben ebenso erhalten wie 320 Parent-/128 Framework-Bin
 und die Standardauswahl mit75 Selektoren/98 Fällen. Produktionspins, Updater-Helfer
 und MRTS sind unverändert. Die vollständige Rust-Aufnahme am finalen Checkpoint
 folgt; eine Proxy-Host- oder vollständige Profilabnahme wird damit nicht behauptet.
+
+
+### Composite-gRPC-Workerzulassung im Caller, 2026-12-29
+
+Die bestehenden nativen und ursprünglichen Envoy-Katalog-Caller lassen jetzt
+explizite Pools für direktes `ext_proc` oder Composite `ext_authz` mit Einstieg
+`engvoyext_proc` und `--authz-transport grpc` zu. `--engine-workers 2`, `auto`
+und die bestehende Syntax `1` bis `8` werden akzeptiert. Ohne Option (`None`)
+bleibt der Legacy-Besitzer erhalten. HTTP-Autorisierung, der separate Einstieg
+`envoy-ext-authz`, unbekannte Adapter und ungültige Zahlenformen bleiben
+abgewiesen. Die bestehenden Fixturedefaults mit acht aktiven Streams und
+4-MiB-Nachrichten sowie die Fundingprüfungen des Produkts bleiben unverändert.
+
+Im Callercode ändern sich nur Worker-Selektor/Modulbeschreibung und native
+CLI-Hilfe. Cargo-Build, SDK, Compiler-/Quellbindungen, Readiness, native
+Besitzer, ursprüngliche FNV-/Transaktionsjournale sowie normale/erzwungene
+Cleanup-Pfade bleiben unverändert. Es wird keine Prebuilt-Auswahl-API
+eingeführt; spätere echte Hostbuilds behalten den bisherigen Cargo-Pfad.
+Bestehende Readerabschnitte beschreiben jetzt beide zugelassenen Adapter und
+das gesonderte Profil für Composite-Ausführung.
+
+#### Tatsächliche fokussierte Validierung und Metadaten
+
+Eine neue positive Selektormethode läuft zuerst gegen unveränderten
+Direct-only-Code und erzeugt bei Composite-Anzahl2 einen tatsächlichen RED-
+Fehler. Die exakt gleiche positive Methode besteht danach im vollständigen
+Worker-Unitmodul: 23 PASS, 20 erhaltene Fälle plus drei gezielte Ergänzungen.
+Die eine überholte negative ext_authz-Eingabe wird durch einen unbekannten
+Adapter ersetzt; die anderen 19 ursprünglichen Testmethoden und jede übrige
+alte Assertion behalten ihre Bytes. Die Ergänzungen prüfen Composite-
+Zahlenzulassung, ungültige Zahlen-/Einstiegs-/HTTP-Kombinationen und synthetische
+Compositejournale mit den bisherigen Besitzer-/Integritätsprüfungen.
+Ruff und Syntaxprüfungen der drei Quelldateien bestehen. Diese Units sind
+keine neuen nativen Ausführungen; kein Coverage-Prozentwert wird gemessen.
+
+Der unveränderte offizielle Rust-Inventarautor erneuert exakt zwei Framework-
+Bindungsdigests für nativen Caller und Workerhelfer. Die Registry bleibt bei
+320 Parentpfaden plus128 Frameworkbindungen; alle14 Zeilen behalten448 Indizes
+und die Partition aus13 Core-/einer Offline-Zeile. Die Bytes des Default-
+Inventars bleiben bei75 Selektoren/98 Fällen unverändert; keiner der drei
+geänderten Quellpfade ist eine Defaultbindung. Der unveränderte offizielle
+Archivgenerator verzeichnet10262 verfügbare Definitionen/769 Quellen: exakt
+drei neue Unitdefinitionen und ihren Testquellenfingerprint, ohne alte
+Definitionen zu löschen oder Ausführung zu verzeichnen.
+
+| Privater Nachweis | SHA256 |
+| --- | --- |
+| Caller-TDD Source-ready | `d180012e744341b1dcfe602b0c275b8bb6139481537e609695b9e2ce65685f1b` |
+| Drei-Dateien-Quellsnapshot | `e8fe6579c568f5cf536c1d254e364d4194214c6a9b41f2ddbe17f1f4be4c2b2b` |
+| Tatsächliches RED-Log | `6464d58d3a7edc11b7ed5fa357d03468e5aaef73200ce0b86779202661d5d885` |
+| Tatsächliches 23-PASS-Log | `4e6f0278cc7975cb30082dfc6935f7a65530eced0ac57c6ce8bb79767b2ec15b` |
+
+#### Hostumfang weiterhin ausstehend
+
+Die Optionszulassung ist kein Proxyhostergebnis. Echte Composite-N2-Hostläufe
+mit beiden Compilern sind für diesen Callerstand **NOT_RUN**. Aufgelöstes
+`auto` über eins, Runtimeabdeckung aller akzeptierten Anzahlen und HTTP-Pools
+bleiben unqualifiziert; HTTP-Poolauswahl wird weiter abgewiesen. Vollprofil-,
+Last- und Worker-/Mehrkernabnahme bleiben offen. Historische Envoy-1.40.2-
+Hostbelege und Source-v3-SDK-/Compilerbelege behalten ihre jeweiligen
+Quell-/Artefaktidentitäten.
+
+Ein Katalogszenario startet für eine ursprüngliche YAML einen frischen Pool;
+dieser einzelne Fall kann allein keine nativen Transaktionen beider Kinder
+belegen. Ein späteres Hostszenario mit mehreren Requests muss beide echten
+Besitzer nachweisen und jede Autorisierungs-/Beobachtertransaktion in ihrem
+ursprünglichen Journal halten. YAML, Regeln, Body-/Audit-Assertionen,
+Timeouts, Pins, Gitlinks und MRTS-Zustand werden nicht verändert.
+
+
+### Originaler Apache-P3-Responseheader-Singleton: Quellen und Metadaten (2026-12-29)
+
+Der reine Framework-Quellennachtrag lässt genau den unveränderten Singleton
+`tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml` zu.
+Originales GET `/no-crs/response-header`, Responseheader
+`X-Modsec-Upstream: block`, Regel `1100201`, `response_headers` / `phase3`, Deny
+und HTTP 403 bleiben erforderlich. `apache_catalog.py` nutzt den bestehenden
+Regelmaterialisierer und die originale `tests/rules/no-crs-baseline.conf`;
+Source V2 korrigiert nur den bisherigen `None`-Preamble-Eintrag im P3-Receipt
+zur Bindung des tatsächlichen Pfad-/Hashartefakts und der effektiven Regeln.
+Beide alten None-Einträge der Pass-Singletons und die Auditmetadaten des
+Baseline-Trios wurden ausdrücklich als unverändert geprüft. Keine Regel,
+kein YAML, keine Originalerwartung, Body-/Audit-Assertion oder Normalizer wird
+geändert; für das P3-YAML wird keine neue Auditpflicht erfunden.
+
+Die vier Quelldateien sind Apache-Caller/-Test und Shared
+`catalog_cases.py` / `test_envoy_catalog_lane.py`. Die Shared-API für
+Responseheader bleibt standardmäßig deaktiviert; Apache aktiviert sie nur
+für den genauen originalen P3-Pfad. Skalare Headerform, Grenzen und
+Framing-Ownership werden validiert. Vollständige originale Response-/Request-/
+Erwartungs-/YAML-/Regelbindung und bestehende `verify_unchanged`-, Native-Owner-/
+ID-, FNV-, Phasen- und normale Cleanup-Prüfungen bleiben streng. Die fünf
+bisherigen Definitionen einschließlich des bereits gepufferten originalen
+P2-Baseline-Falls bleiben verfügbar. Kein weiterer P2-/P4-Singleton wird
+aktiviert. P3 verlangt den originalen Origin-GET; Readiness wird separat
+gezählt und belegt keine Denial-Evidenz mit null Origin-Aufrufen.
+
+V1 bestand alle 48 Shared-/Apache-Quellunitmethoden (26 Apache + 22 Shared).
+Die erste positive Original-P3-Auswahl scheiterte an der unveränderten
+Shared-Responseheader-Sperre. Das erhaltene Zwischenergebnis mit 47/48 hatte
+eine neue Testerwartung mit falschen JSON-Trennzeichen; nur diese Erwartung
+wurde vor dem vollständigen 48-PASS an den bestehenden Digest-Serialisierer
+angepasst. V2s neue Metadatenassertion scheiterte anschließend tatsächlich an
+`None` gegen das echte Preamble-Artefakt. Bei unveränderten V2-Testbytes bestand
+der minimale Metadatenfix alle 27 Apache-Methoden. Alle bisherigen 48
+Methodenrümpfe und beide Shared-Dateien bleiben bytegleich; die 22 Shared-
+Methoden wurden in V2 nicht wiederholt. Ruff/AST der beiden in V2 geänderten
+Dateien und Quellfixture-Prüfungen für beide alten Singletons und den
+Baseline-Trio-Receipt bestanden. Alle alten RED-/FAIL-/Quellsnapshots bleiben
+erhalten. Coverage wurde nicht gemessen; kein Prozentsatz wird behauptet.
+
+| Privater Quellnachweis | SHA256 |
+| --- | --- |
+| V1 vollständiges 48-PASS-Log | `4470284cd3bab931154f786b0c37627df8a7211a420a9258afc7d5ba53c25ee4` |
+| V2 Source-ready | `1a89af20ddb07d7c3053d37cb90c6705845b07f5c1ea5f940c8f315abe3f8376` |
+| V2 Vierdateien-Quellsnapshot | `4ec28d8a210d57555d635197b44721c8c4108700679bf8db7f7e5b1c4b26ebad` |
+| V2 echtes Preamble-Metadaten-RED | `ca2a4c56e2561bc6eb4771f6e0e7e43df2558f8e40be1d40e05e4715582a071a` |
+| V2 vollständiges Apache-27-PASS-Log | `844365623153d50af19fedc97be0d9e62c5056e431a3aa5fef94c8e3dc14558e` |
+
+Die aktuelle Reader-/Metadatenphase mit acht Dateien ändert nur sechs
+bestehende EN/DE-Reader und die beiden generierten Metadatendateien; diese
+vier Quelldateien bleiben eingefroren. Der unveränderte offizielle Autor
+`update-inventory-bindings.py` wurde mit `--inventory
+connector_suite/config/testing/active-cases.rust-v1.json --apply` ausgeführt;
+er aktualisierte genau die bestehenden Bindungsdigests von Apache-Caller
+und Shared-Katalog. Der unveränderte Autor `update-test-archive.py` erfasst
+10271 verfügbare Definitionen / 769 Quellen gegenüber 10262 / 769: fünf neue
+Apache- und vier neue Shared-Unitdefinitionen, mit genau diesen beiden
+geänderten Testquellenhashes und ohne entfernte alte Definition. Generiertes
+JSON wurde nicht manuell bearbeitet. Dieses Archiv erfasst Verfügbarkeit,
+keine Tests oder nativen Läufe.
+
+Registry und Auswahl bleiben 320 Parent-Pfade + 128 Framework-Bindungen,
+14 Zeilen x 448 Indizes, 13 Core- + ein Offline-Fall. Die Auflösung aller
+523 Default-Bindungen über die tatsächliche Source-Map fand keinen der vier
+Quellpfade; Default-Bytes, 75 Selektoren / 98 Fälle, alle alten Registry-
+Mitglieder, Katalog-/Native-Quellen des Archivs, geschützte Autoren-/Updater-
+Helfer, Pins, Parent-Gitlink und MRTS bleiben unverändert. Alle vollständigen
+bisherigen Reader-/Change-Record-Bytes bleiben als Präfix erhalten. Siehe die
+[nativen Callerhinweise](../../../connector_native_tests/README.de.md) und
+[Hinweise zur Suite-Ownership](../../../docs/connector-test-suite.de.md).
+
+Kein P3-Host-/HTTP-/Native-Lauf, Cargo-/Build-, Canonical-, Scan-, Download-,
+Tracing- oder Delivery-Schritt gehört zu dieser Phase. Der P3-Hoststatus ist
+**NOT_RUN**, und Prefork Stable bleibt **NO_GO**, bis Root den originalen
+P3-Hostlauf nach Envoy getrennt finanziert und freigibt. Bestehende historische
+Apache-Beobachtungen behalten ihre eigenen Quell-/Artefaktpaare. Es entsteht
+keine neue Matrixzeile, kein natives PASS und keine Aussage über einen
+kombinierten Main-Host, Vollprofil, Last oder Heap. Root-Review, Checkpoint,
+echter Canonical und ein separates natives GO bleiben offen; die vollständige
+Profilabnahme bleibt 0/10.
+
+Die offiziellen Rust- und Default-Bindungsautoren-Aufrufe mit `--check` sowie
+der Archivcheck mit `--check` bestanden. Ein getrennt versuchter Rust-Produkt-
+Auswahlcheck vor dem Checkpoint lieferte Exit 2 an der unveränderten Sperre
+für den unveränderlichen Commit:
+`Framework contract bytes differ from the selected immutable commit: connector_suite/config/testing/active-cases.rust-v1.json`.
+Die ausgewählte Entwicklungsrevision war
+`dceec0249dc9c973864efd9d230f79a6c1435eea`; das aktualisierte Inventar ist an
+diesem Cutoff noch uncommitted. Der ursprüngliche fehlgeschlagene Check bleibt
+erhalten. Keine andere Revision, kein Inventar-Override und keine gelockerte
+Sperre macht daraus PASS. Root muss die echten Metadaten checkpointen und
+danach die Produktaufnahme der aktuellen Revision sowie den echten Canonical
+getrennt ausführen. Die vier Frame-Dokumentationsziele dieser Phase sind
+`check-doc-links`, `check-bilingual-docs`, `check-repository-path-references`
+und `check-change-records`; tatsächliche Exits und Loghashes bleiben im privaten
+Metadaten-Folgereceipt erhalten. Keine Quellunit-Auswahl wird wiederholt.
+
+
+### Begrenzte Envoy-Composite-gRPC/H1-Hostbelege (2026-12-29)
+
+Das tatsächliche Runtime-Quellpaar ist Parent `028f61494071637d7862c1df55f1aebba7a83b51`
+und Framework `dceec0249dc9c973864efd9d230f79a6c1435eea`, mit SDK 3.0.19,
+Envoy 1.40.2 sowie physischem Rust 1.100.1 und 1.90.0. Je Compiler liefen die
+beiden bestehenden öffentlichen CLIs mit ausdrücklich `engvoyext_proc` /
+`ext_authz` / gRPC / `--engine-workers 2`, mit HTTP/1.1 TLS für Downstream
+und Upstream.
+
+| Auswahl je Compiler | HTTP | Pools | Native TX | Common-Ereignisse | P5-Cleanup |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Native kontrollierte Szenarien | 17 | 6 | 16 | 69 | 15 normal + 1 erwartetes `transaction_error` / `error` |
+| Zehn unveränderte Original-YAMLs | 10 | 10 | 10 | 32 | 10 normal |
+
+Über beide Compiler: 54 HTTP-Prüfungen, 52 Native TX, 202 Common-Ereignisse,
+50 normale P5-Cleanups und zwei erwartete Native-Limit-Fehlercleanups.
+Die Host-Body-Aufnahmekohorte hat zwei HTTP-Beobachtungen, aber nur eine
+Native TX. EOS-Flags behalten ihre tatsächlich beobachteten Werte je Transaktion.
+
+Je Compiler wurden 32 konkrete Kinder beobachtet/konfiguriert; 20 führten
+Transaktionen in Originaljournalen aus. Beide Kinder führten tatsächlich in
+vier normalen Mehrrequest-Kohorten aus: `streaming-off` (8 HTTP),
+`streaming-safe` (2), `streaming-strict` (2) und `buffered-off` (2).
+Jedes Original-YAML startet einen neuen Pool; seine einzelne Transaktion
+belegt nicht die Ausführung beider Kinder. Originaljournale bleiben getrennt,
+jede TX gehört genau einem Kind mit ihrer originalen FNV-Kette. Quellen und
+die gebundenen Artefaktmanifeste mit 32 Belegen blieben unverändert; der
+Shutdown war ungezwungen und ließ keinen eigenen Prozess oder Port zurück.
+
+Beide Compiler-Producer und beide öffentlichen CLI-Auswahlen bestanden.
+Die unabhängigen Stable- und MSRV-Reviews ihrer jeweils 273 Rawdateien
+bestanden ohne Findings. Native17 erhält tatsächliche Originalvalidator-/
+Clientbeobachtungen ohne gespeicherte Raw-HTTP-Bodybytes. Die zehn Katalog-
+Bodies und Audits wurden aus ihren Originaldateien erneut geprüft. Prüfungen
+eigener Prozesse/Ports gelten für die aufgezeichneten Identitäten; sie sind
+kein vollständiger OS-Census.
+
+Die getrennte Quell-/SDK-Evidenz bleibt bei 39 Fällen je Compiler und beiden
+Clippy-Prüfungen; der Caller bei Framework `dceec024` hat 23 Unitmethoden.
+Apaches Komponentencheckpoint `3342d1bb8293c433705aaa6ebb01c840e0cebf7b`
+enthält 49 Quellunit-Definitionen: V1 führte die vollständige Auswahl mit
+48 Methoden aus; V2 führte danach 27 Apache-Methoden aus, während Shared22
+bytegleich blieb und nicht erneut lief. Produktaufnahme, 17 Infrastruktur-
+Methoden und echter Canonical dieses Checkpoints bestanden. Dessen früherer
+Exit2 vor dem Checkpoint bleibt historisch. Der originale Apache-P3-Hostfall
+bleibt `NOT_RUN` / `NO_GO`; erforderlicher Origin-Request und separate Readiness
+wurden nicht neu ausgeführt.
+
+Dies qualifiziert nur die aufgezeichnete ausdrückliche Auswahl mit zwei
+Kindern über gRPC/H1. Die früheren reinen Quellenaussagen mit `NOT_RUN` und
+offenem Checkpoint behalten ihren historischen Cutoff. Integrierte Main-
+Quellen/Reader sind kein neuer Main-Hostlauf. Auto größer eins, HTTP-Pools,
+H2/H3, Reload- und Lastabnahme bleiben offen; Main-/Vollprofilabnahme bleibt 0/10.
+
+| Erhaltene Evidenz | SHA256 / status |
+| --- | --- |
+| Stable-Rawmanifest mit 273 Dateien | `5676d5b2207ca846313b97c1aaeda4997b246eab2e8aff64fe3011952cb1900e` |
+| Unabhängiges Stable-Hostreview | `40ca509846fdc317b7cc423cb8491d73c5213ae526993584e7efe67ddc8529e0` |
+| MSRV-Host-Producer-Ergebnis | `1ed1324880dc22f50e8e182201e418dbbf9a4269e0d7965c41c5cd8ac640e185` |
+| MSRV-Rawmanifest mit 273 Dateien | `6f6d6b27df5515d0ceb64a73e5072abe6fd74b7b81e96f54ab6145e88a2202da` |
+| Unabhängiges MSRV-Rawreview | `c13633fd53aed3c0f44fd0e16da4237fa5522aadd7692994dbd2e82c49393b4f` |
+| Apache3342-Produktaufnahme-Log | `e2da4fb743347c9286b00f54a822c8d19ea2a8e2a457de111f6eb7f3fdf1eb06` |
+| Apache3342-Canonical-Log | `3711a0f64871b1504684030d6bbecf462e362750c0d4364f28c27212aa209bab` |
+
+Das unabhängige MSRV-Review bestätigte 116 PID-/Birth-Identitäten, 32 Gruppen und 50 anschließend geschlossene Ports. Zwei private Replayreader-Korrekturen (pauschales EOS und Renderer vor dem Start) bleiben getrennt vom tatsächlichen Native-PASS erhalten; sie zählen weder als Native-FAIL noch als neue Produkttests.
+
+### Apache Original-P3: Caller-Korrektur des Proxy-Ziels V3 (2026-12-29)
+
+Der erste echte Original-P3-Lauf auf Parent `028f6149` / Framework `3342d1bb`
+lieferte HTTP 404 statt der unverändert erwarteten 403. Das erhaltene Summary
+enthält genau einen Origin-GET auf
+`/no-crs/response-header/no-crs/response-header`. Der Caller erzeugte ein
+`ProxyPassMatch`-Ziel mit bereits vollständigem Pfad ohne Capture-Ersetzung;
+Apache hängte die ursprüngliche URI an. Damit ist ein URL-Fehler der
+Caller-Fixture belegt. Rust-Build, SDK-/Modulladen, die sechs Invalid- und
+zwei Syntaxkontrollen, Konfiguration und Producer-Prüfungen bestanden; der
+Lauf endete ohne erzwungenes Cleanup oder verbleibende eigene Prozesse.
+Die Beobachtung belegt keinen Rust-, SDK- oder Apache-Produktdefekt.
+Ursprüngliches FAIL, Rohdateien, Target, GO und Quellmanifest bleiben
+unverändert. Frühere NOT_RUN-Aussagen oben gehören zu ihren früheren Cutoffs.
+
+V3 korrigiert nur das Nichtroot-P3-Proxy-Ziel auf eine explizite URI-Capture
+und die Backend-Ersetzung `$1`. Die Direktivenbytes beider bisherigen
+Root-Singletons und der Baseline-Trio-Pfad bleiben unverändert. Original-YAML,
+Regel 1100201, Phase 3, `X-Modsec-Upstream: block`, erwartete 403, Bindings
+und Owner-/FNV-/P5-Prüfungen bleiben unverändert. Die neue semantische
+Regression scheiterte tatsächlich am alten Caller mit doppelter URI;
+dieselbe Regressionsmethode bestand danach mit allen 28 Apache-Unitmethoden.
+Eine falsche Literal-Erwartung im neuen V1-P3-Test wurde gezielt auf die
+tatsächliche Capture-Direktive korrigiert. Alle 40 ursprünglichen Apache-/
+Shared-Methodenrümpfe bleiben erhalten. Die Shared-Dateien und ihre 22
+Methoden sind unverändert und wurden nicht erneut ausgeführt. Ruff und AST
+der zwei geänderten Dateien bestanden. Unit-RED und der frühere echte native
+404 sind getrennte Belege; Coverage wurde nicht gemessen.
+
+Der offizielle Rust-Inventarautor aktualisierte nur den bestehenden
+Apache-Caller-Digest im Bindungsslot 122. Der offizielle Archivgenerator
+verzeichnet jetzt 10272 verfügbare Definitionen / 769 Quellen, genau eine
+zusätzliche Apache-Unitdefinition und ihren geänderten Testquellhash.
+Verfügbarkeit ist keine Ausführung. Alle bisherigen Definitionen,
+Quellindizes und Selektoren bleiben erhalten. Die Registry bleibt bei
+320 Parent-Pfaden / 128 Framework-Bindings, 14 Rust-Zeilen x 448 Quellindizes
+(13 core + eine offline). Alle 523 Default-Bindings lösen sich ohne
+Schnittmenge zu den vier Apache-/Shared-Quellpfaden auf; Default-Bytes und
+75 Selektoren / 98 Fälle bleiben unverändert. Generiertes JSON wurde nicht
+manuell bearbeitet. Beide vollständigen bisherigen Change Records und ihre
+Dateimodi bleiben erhalten.
+
+Der V3-Source-ready-SHA256 lautet
+`76fef7895e819614a122aedac2b2dfd3ac4821dcebfebc8865cde8f77e81c0bc`;
+der SHA256 des vollständigen Apache-28-PASS-Logs lautet
+`e0464ece0e7da42ef38630892da933738058299f5d12a074327d3ec32f4819c8`.
+Der SHA256 des ursprünglichen fehlgeschlagenen nativen Ergebnisses bleibt
+`07bbf59ae25a1face741adfaff35a5ed80e89fa886b408412daa66d5c92dcdf8`.
+
+Diese Vier-Dateien-Folgephase für Metadaten/Change Records führt nur die
+offiziellen Rust-/Default-Bindungs- und Archivprüfungen sowie die vier
+bestehenden Dokumentationsziele aus. Quellunits, native Hosts, Cargo und
+Canonical werden nicht erneut ausgeführt. Korrigiertes natives P3 ist
+**NOT_RUN**; dieser Quellkandidat erteilt kein neues Laufzeit-GO oder PASS.
+Root-Review, ein neuer unveränderlicher Checkpoint, echter aktueller
+Canonical und ein separat finanziertes natives GO mit frischem Target
+bleiben erforderlich. Parent-/Main-Reader, geschützte Pins/Updater-Helfer,
+Gitlink und MRTS bleiben unverändert. Vollprofilabnahme bleibt 0/10.
+
+
+### Nachfolgender Apache-Original-P3-Abnahmestand, 2026-12-29
+
+Das spätere Komponenten-Quellpaar028f6149/fe22adf1 bestand die echte
+Rust-Produktaufnahme, 17 Infrastrukturmethoden und Canonical. Die gezielte
+Proxy-Regression reproduzierte zuerst die ursprüngliche URI-Verdopplung;
+danach bestanden alle28 Apache-Unitmethoden mit korrigierter Capture und
+Rückreferenz. Original-YAML, Regeln, Erwartungen und alter404-Beleg bleiben.
+
+Der zweite tatsächliche Prefork-/Stable-Lauf lieferte die verlangte
+Client403 und genau einen ursprünglichen Backend-GET; die ursprünglichen
+Fallassertions bestanden. Der öffentliche native Caller meldete weiterhin
+**FAIL**: Das Accesslog zählt263 Bodybytes, die vollständig aufbewahrte
+Clientantwort enthält239. Original-FNV-, Gruppierungs- und Fallprüfungen
+bestanden im Replay; der strenge Host-/Client-Byteabgleich jedoch nicht.
+Daraus folgt kein zusätzlicher Apache-Host-PASS und keine Vollabnahme. Beide
+Fehlläufe und Targets bleiben erhalten, mit ungezwungenem Cleanup und ohne
+eigenen Restprozess. Kein neuer Lauf und keine gelockerte Byteassertion
+werden hieraus abgeleitet.

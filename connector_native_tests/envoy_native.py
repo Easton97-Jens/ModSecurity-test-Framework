@@ -1107,7 +1107,8 @@ def argument_parser():
     parser.add_argument("--authz-transport", choices=("grpc", "http"), default="grpc",
                         help="explicit composite authorization transport; gRPC observer remains required")
     parser.add_argument("--engine-workers", default=None,
-                        help="explicit direct ext_proc process pool: auto or 1..8; legacy owner when omitted")
+                        help="explicit ext_proc/ext_authz gRPC pool for engvoyext_proc: "
+                             "auto or 1..8; legacy owner when omitted")
     return parser
 
 

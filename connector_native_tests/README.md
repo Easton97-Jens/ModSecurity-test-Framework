@@ -535,10 +535,19 @@ env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=envoy-rust-native \
   --envoy-version "$ENVOY_VERSION" --modsecurity-version "$MODSECURITY_VERSION"
 ```
 
-For direct ext_proc only, explicitly add `--engine-workers 2` (or `auto`,
-`1` through `8`) to qualify the process pool. The native and original-catalogue
+For entry `engvoyext_proc` with `--authz-transport grpc`, direct `ext_proc` and
+composite `ext_authz` accept explicit `--engine-workers 2` (or `auto`, `1` through
+`8`). The native and original-catalogue
 runners share the [worker evidence contract](../docs/connector-test-suite.md#native-envoy-process-workers).
-Omission retains the original owner. Composite/HTTP worker selection is refused.
+Omission (`None` in the selector) retains the original owner. HTTP authorization
+and the separate `envoy-ext-authz` entry reject explicit worker selection before
+the build. Selecting a pool is not a host result. The fixture keeps eight active
+streams and 4 MiB messages; product funding checks remain unchanged.
+
+At this caller checkpoint, actual composite N2 proxy-host runs on both compilers
+are **NOT_RUN**. Resolved `auto` above one, runtime coverage of all accepted counts
+and HTTP pools remain unqualified; HTTP pool selection is still refused. Full
+profile and worker/multicore/load acceptance remain open.
 
 Select `CONNECTOR_TEST_PROFILE=envoy-rust-ext-authz-native` and add
 `--adapter ext_authz` for the composite gRPC authorization/response path.
@@ -2164,3 +2173,106 @@ No code, guard, original case, default selection, inventory/archive or revision
 pin changes belong to this result-documentation step. No new whole-Main, P2,
 threads, reload, load or full-profile qualification follows. **Full-profile
 acceptance remains 0/10**; the wider migration remains unfinished.
+
+
+## Original Apache P3 response-header case: source-only follow-up (2026-12-29)
+
+The explicit `apache_catalog.py` selection now also admits exactly
+`tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml` as a singleton.
+It preserves the original GET `/no-crs/response-header`, the origin response
+header `X-Modsec-Upstream: block`, Rule `1100201`, native `response_headers` /
+`phase3`, Deny and HTTP 403. The existing materializer loads the unchanged
+`tests/rules/no-crs-baseline.conf` before the original YAML rules. The receipt
+binds that actual preamble path and SHA256 through the existing artifact
+contract, as well as the effective rules hash. No rule is reconstructed.
+
+The Shared `load_cases` / `validate_supported` response-header contract remains
+disabled by default. Only Apache's exact original P3 selection opts in to the
+bounded scalar-header materializer; managed framing fields remain refused.
+The header-case binding retains the full original response, request,
+expectations, YAML and rules inputs. Existing `verify_unchanged`, body/audit,
+owner, phase, original-ID, FNV-chain and normal-cleanup assertions remain.
+This P3 YAML adds no invented audit requirement. Its caller requires a real
+origin GET; readiness is a separate transaction and cannot stand in for that
+request or establish P1-style zero-origin evidence.
+
+The five previously selected definitions remain available: the baseline trio
+already includes the buffered original P2 case, and the two old pass
+singletons still have no preamble or audit materialization. This adds only
+the one explicit P3 singleton, with no additional P2/P4 singleton capability.
+The earlier paragraphs describing the older five-definition selection and its
+historical host results retain their original scope.
+
+Source V1 passed the complete 48-method Shared/Apache unit selection. Source
+V2 added the preamble-metadata regression: a real `None`-versus-artifact RED,
+then all 27 Apache methods passed with the same test bytes. The Shared module's
+22 methods and both Shared source/test files are unchanged from V1 and were
+not rerun in V2. Focused Ruff/syntax and exact old-singleton/trio metadata
+checks passed; these are source checks, not a P3 host run.
+
+The unchanged official authors refreshed two existing Rust source bindings
+and generated 10271 available definitions / 769 sources, nine more definitions
+than the 10262 baseline. The 320 Parent paths, 128 Framework bindings, 14 rows
+of 448 indices, 13-core/one-offline split and byte-identical Default inventory
+(75 selectors / 98 cases) remain unchanged. Resolving all 523 Default bindings
+through the actual source map found none of the four changed source paths.
+
+P3 host status is **NOT_RUN**; Prefork Stable remains **NO_GO** until Root
+separately funds and authorizes the original P3 host run after Envoy. No new
+MPM/compiler matrix row, native PASS, full profile, load or coverage claim is
+created. Overall full-profile acceptance remains 0/10. See the
+[existing original case](../tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml),
+[Apache source checks](../tests/connector_adapter/test_apache_catalog_lane.py)
+and [Shared catalog contract](catalog_cases.py).
+
+
+## Bounded Envoy composite gRPC/H1 host evidence (2026-12-29)
+
+The actual runtime source pair is Parent `028f61494071637d7862c1df55f1aebba7a83b51`
+and Framework `dceec0249dc9c973864efd9d230f79a6c1435eea`, with SDK 3.0.19,
+Envoy 1.40.2, physical Rust 1.100.1 and 1.90.0. Each compiler ran the two
+existing public CLIs with explicit `engvoyext_proc` / `ext_authz` / gRPC /
+`--engine-workers 2`, downstream and upstream HTTP/1.1 TLS.
+
+| Per compiler selection | HTTP | Pools | Native TX | Common events | P5 cleanup |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Native controlled scenarios | 17 | 6 | 16 | 69 | 15 normal + 1 expected `transaction_error` / `error` |
+| Ten unchanged original YAMLs | 10 | 10 | 10 | 32 | 10 normal |
+
+Across both compilers: 54 HTTP checks, 52 Native TX, 202 Common events,
+50 normal P5 cleanups and two expected Native-limit error cleanups. The
+host-body admission cohort has two HTTP observations but only one Native TX.
+EOS flags retain their actual per-transaction values.
+
+Per compiler, 32 concrete children were observed/configured and 20 executed
+transactions in original journals. Both children actually executed in the
+four normal multi-request cohorts: `streaming-off` (8 HTTP),
+`streaming-safe` (2), `streaming-strict` (2) and `buffered-off` (2).
+Each original YAML starts a new pool; its single transaction does not prove
+that both children executed. Original journals remain separate, with each TX
+owned by exactly one child and its original FNV chain. Sources and the bound
+32-artifact manifests stayed unchanged; shutdown was unforced and left no
+owned process or port.
+
+Both compiler producers and both public CLI selections passed. The independent
+Stable and MSRV reviews of their 273 raw files each passed with zero findings.
+Native17 retains actual original validator/client observations, without saved
+raw HTTP body bytes. The ten catalogue bodies and audits were replayed from
+their original files. Owned-process/port checks are bounded to the recorded
+identities; they are not a full OS census.
+
+The separate source/SDK evidence remains 39 cases per compiler plus both
+Clippy checks; the caller at Framework `dceec024` has 23 unit methods.
+Apache's component checkpoint `3342d1bb8293c433705aaa6ebb01c840e0cebf7b`
+contains 49 source-unit definitions: V1 ran the complete 48-method selection,
+then V2 ran 27 Apache methods while the unchanged Shared22 were not rerun.
+That checkpoint's genuine Rust product admission, 17 infrastructure methods
+and Canonical passed. Its earlier pre-checkpoint Exit2 remains historical.
+The original Apache P3 host case remains `NOT_RUN` / `NO_GO`; its required
+origin request and separate readiness have not been newly executed.
+
+This qualifies only the recorded explicit two-child gRPC/H1 selections.
+The earlier source-only `NOT_RUN` and pending-checkpoint paragraphs retain
+their historical cutoffs. The integrated Main sources/readers are not a new
+Main host run. Auto greater than one, HTTP pools, H2/H3, reload and load
+acceptance remain open; Main/full-profile acceptance stays 0/10.

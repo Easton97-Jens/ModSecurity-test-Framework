@@ -247,13 +247,22 @@ The first real Framework run passed 585 tests and checked all nine doctest packa
 
 The explicit native Envoy runners `connector_native_tests.envoy_native` and
 `connector_native_tests.envoy_catalog` accept `--engine-workers 2` (or `auto`,
-`1` through `8`) for direct `ext_proc`, service entry `engvoyext_proc`, gRPC.
-Omitting the option keeps the existing single native owner. Composite
-`ext_authz`, its separate service entry and HTTP authorization reject worker
-selection before the build. The fixture retains its aggregate limit of eight
-active streams; this does not change the product's separate worker limit.
+`1` through `8`) for direct `ext_proc` or composite `ext_authz`, service entry
+`engvoyext_proc`, with `--authz-transport grpc`. Omitting the option (`None` in
+the selector) keeps the existing single native owner. The separate
+`envoy-ext-authz` entry and HTTP authorization reject explicit worker selection
+before the build. The fixture retains its aggregate limit of eight active
+streams and 4 MiB messages; worker limits and funding remain product-owned.
 The existing explicit source, Envoy artifact, SDK and external-output arguments,
-`CONNECTOR_TEST_PROFILE=envoy-rust-native` and `ON_DEMAND_TESTS=1` remain required.
+`ON_DEMAND_TESTS=1` and the selected profile remain required:
+`CONNECTOR_TEST_PROFILE=envoy-rust-native` for direct `ext_proc`, or
+`CONNECTOR_TEST_PROFILE=envoy-rust-ext-authz-native` for composite `ext_authz`.
+
+Option admission and the focused unit checks are not proxy-host acceptance.
+Actual composite N2 host runs on both compilers are **NOT_RUN** at this caller
+checkpoint. Resolved `auto` above one, runtime coverage of all accepted counts
+and HTTP pools remain unqualified; HTTP pools are still refused. Full profile,
+worker/multicore and load acceptance remain open.
 
 A fresh execution-context preflight includes the private Unix socket root.
 Each configured slot records the kernel peer PID/UID/GID, direct parent,
@@ -438,3 +447,90 @@ configuration/fault/fuzz/mutation/version or full-profile acceptance. The source
 qualified6d570be1/b61835bc candidate remains distinct from later publication
 heads and exact-head CI. Normal separate Framework/Parent publication, current
 CI and both maintained PR readbacks are recorded separately. Full acceptance0/10.
+
+
+## Apache original P3 source selection and evidence boundary (2026-12-29)
+
+The Framework caller adds only the unchanged
+`tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml` singleton:
+GET `/no-crs/response-header`, original `X-Modsec-Upstream: block`, Rule
+`1100201`, `response_headers` / `phase3`, Deny and HTTP 403. The Shared origin-
+response-header API is explicit and default-off; Apache enables its bounded
+materializer only for that exact original selection. The original preamble
+and effective rules are hashed, and the complete original response/request/
+expectation/YAML/rules binding remains checked. Existing body/audit assertions
+and normalizers are not replaced; the P3 YAML adds no invented audit assertion.
+The required origin request and readiness remain distinct observations.
+
+The five prior definitions, including the already buffered P2 baseline case
+and both pass singletons, keep their existing scope. No additional P2/P4
+singleton or automatic matrix selection is introduced. V1's full Shared/Apache
+48-method selection passed. V2's targeted metadata test first failed on `None`
+and then the complete 27-method Apache module passed with identical test bytes;
+Shared22 and its source/test bytes are unchanged and were not rerun in V2.
+These source results qualify no real P3 host: status **NOT_RUN**, Prefork
+Stable **NO_GO** pending Root's separate post-Envoy funding and authorization.
+Overall full-profile acceptance remains 0/10.
+
+Official authors refresh only two existing Rust digests and the archive's two
+test-source records: 10271 available definitions / 769 sources, nine new
+unit definitions from the 10262 baseline. Availability is not execution.
+Registry membership stays 320 Parent + 128 Framework paths, 14 rows x 448,
+13 core + one offline. All 523 Default bindings were resolved before the
+update with zero intersection against the four source files; Default bytes
+and 75 selectors / 98 cases stay unchanged. Product pins, updater helpers,
+Parent gitlink and MRTS stay unchanged. See the
+[native caller notes](../connector_native_tests/README.md) and the existing
+[Rust Workspace Change Record](../reports/audits/change-records/CR-20261222-rust-workspace-support.md).
+
+
+## Bounded Envoy composite gRPC/H1 host evidence (2026-12-29)
+
+The actual runtime source pair is Parent `028f61494071637d7862c1df55f1aebba7a83b51`
+and Framework `dceec0249dc9c973864efd9d230f79a6c1435eea`, with SDK 3.0.19,
+Envoy 1.40.2, physical Rust 1.100.1 and 1.90.0. Each compiler ran the two
+existing public CLIs with explicit `engvoyext_proc` / `ext_authz` / gRPC /
+`--engine-workers 2`, downstream and upstream HTTP/1.1 TLS.
+
+| Per compiler selection | HTTP | Pools | Native TX | Common events | P5 cleanup |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Native controlled scenarios | 17 | 6 | 16 | 69 | 15 normal + 1 expected `transaction_error` / `error` |
+| Ten unchanged original YAMLs | 10 | 10 | 10 | 32 | 10 normal |
+
+Across both compilers: 54 HTTP checks, 52 Native TX, 202 Common events,
+50 normal P5 cleanups and two expected Native-limit error cleanups. The
+host-body admission cohort has two HTTP observations but only one Native TX.
+EOS flags retain their actual per-transaction values.
+
+Per compiler, 32 concrete children were observed/configured and 20 executed
+transactions in original journals. Both children actually executed in the
+four normal multi-request cohorts: `streaming-off` (8 HTTP),
+`streaming-safe` (2), `streaming-strict` (2) and `buffered-off` (2).
+Each original YAML starts a new pool; its single transaction does not prove
+that both children executed. Original journals remain separate, with each TX
+owned by exactly one child and its original FNV chain. Sources and the bound
+32-artifact manifests stayed unchanged; shutdown was unforced and left no
+owned process or port.
+
+Both compiler producers and both public CLI selections passed. The independent
+Stable and MSRV reviews of their 273 raw files each passed with zero findings.
+Native17 retains actual original validator/client observations, without saved
+raw HTTP body bytes. The ten catalogue bodies and audits were replayed from
+their original files. Owned-process/port checks are bounded to the recorded
+identities; they are not a full OS census.
+
+The separate source/SDK evidence remains 39 cases per compiler plus both
+Clippy checks; the caller at Framework `dceec024` has 23 unit methods.
+Apache's component checkpoint `3342d1bb8293c433705aaa6ebb01c840e0cebf7b`
+contains 49 source-unit definitions: V1 ran the complete 48-method selection,
+then V2 ran 27 Apache methods while the unchanged Shared22 were not rerun.
+That checkpoint's genuine Rust product admission, 17 infrastructure methods
+and Canonical passed. Its earlier pre-checkpoint Exit2 remains historical.
+The original Apache P3 host case remains `NOT_RUN` / `NO_GO`; its required
+origin request and separate readiness have not been newly executed.
+
+This qualifies only the recorded explicit two-child gRPC/H1 selections.
+The earlier source-only `NOT_RUN` and pending-checkpoint paragraphs retain
+their historical cutoffs. The integrated Main sources/readers are not a new
+Main host run. Auto greater than one, HTTP pools, H2/H3, reload and load
+acceptance remain open; Main/full-profile acceptance stays 0/10.

@@ -1,4 +1,4 @@
-"""Bounded kernel/process and original-journal evidence for direct Envoy workers."""
+"""Bounded kernel/process and original-journal evidence for gRPC Envoy workers."""
 
 from __future__ import annotations
 
@@ -22,8 +22,8 @@ def selection(value, *, adapter, entry, transport):
     """Keep the old owner by default; explicitly select only implemented pools."""
     if value is None:
         return None
-    if adapter != "ext_proc" or entry != "engvoyext_proc" or transport != "grpc":
-        raise NativeLaneError("engine workers require the direct ext_proc fixture")
+    if adapter not in {"ext_proc", "ext_authz"} or entry != "engvoyext_proc" or transport != "grpc":
+        raise NativeLaneError("engine workers require the gRPC engvoyext_proc fixture")
     if value == "auto":
         return value
     if not isinstance(value, str) or re.fullmatch(r"[1-8]", value) is None \

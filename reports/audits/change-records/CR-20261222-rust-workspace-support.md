@@ -3321,3 +3321,293 @@ Fetch, revision, cleanliness, source-mode and execution checks are preserved,
 as are the 320 Parent/128 Framework bindings and default 75 selectors/98 cases.
 Production pins, the updater helper and MRTS are unchanged. Full Rust admission
 at the final checkpoint follows; no proxy-host or full-profile acceptance is claimed.
+
+
+### Composite gRPC worker-caller admission, 2026-12-29
+
+The existing native and original-catalogue Envoy callers now admit an explicit
+pool for direct `ext_proc` or composite `ext_authz` with entry `engvoyext_proc`
+and `--authz-transport grpc`. `--engine-workers 2`, `auto` and the existing
+`1` through `8` syntax are accepted. Omission (`None`) keeps the legacy owner.
+HTTP authorization, the separate `envoy-ext-authz` entry, unknown adapters and
+invalid count forms remain refused. The existing eight-active-stream/4-MiB-
+message fixture defaults and product funding checks are unchanged.
+
+Only the worker selector/module description and native CLI help change in
+caller code. Cargo build, SDK, compiler/source bindings, readiness, native
+owners, original FNV/transaction journals and normal/forced cleanup paths stay
+unchanged. No prebuilt selection API is introduced; genuine future host builds
+retain the existing Cargo path. Existing reader sections now describe both
+admitted adapters and the separate profile required for composite execution.
+
+#### Actual focused validation and metadata
+
+A new positive selector method first runs against the unchanged direct-only
+code and produces one actual RED error on composite count2. The exact same
+positive method then passes in the complete Worker unit module: 23 PASS,
+20 retained cases plus three focused additions. The one obsolete ext_authz
+negative input is changed to an unknown adapter; the other 19 original test
+methods and every remaining old assertion retain their bytes. The additions
+cover composite count admission, invalid count/entry/HTTP combinations and
+synthetic composite journals using the existing owner/integrity checks.
+Ruff and syntax checks for the three source files pass. These units are not
+new native executions, and no coverage percentage is measured.
+
+The unchanged official Rust inventory author refreshes exactly two Framework
+binding digests for the native caller and worker helper. The registry remains
+320 Parent paths plus128 Framework bindings; all14 rows retain448 indices and
+the13-core/one-offline split. Default inventory bytes remain unchanged with
+75 selectors/98 cases; none of the three changed source paths is a Default
+binding. The unchanged official archive generator records10262 available
+definitions/769 sources: exactly three new unit definitions and their test
+source fingerprint, without deleting old definitions or recording execution.
+
+| Private proof | SHA256 |
+| --- | --- |
+| Caller-TDD Source-ready | `d180012e744341b1dcfe602b0c275b8bb6139481537e609695b9e2ce65685f1b` |
+| Three-file source snapshot | `e8fe6579c568f5cf536c1d254e364d4194214c6a9b41f2ddbe17f1f4be4c2b2b` |
+| Actual RED log | `6464d58d3a7edc11b7ed5fa357d03468e5aaef73200ce0b86779202661d5d885` |
+| Actual 23-PASS log | `4e6f0278cc7975cb30082dfc6935f7a65530eced0ac57c6ce8bb79767b2ec15b` |
+
+#### Host scope still pending
+
+Admitting an option is not a proxy-host result. Actual composite N2 host runs
+on both compilers are **NOT_RUN** for this caller checkpoint. Resolved `auto`
+above one, runtime coverage of all accepted counts and HTTP pools remain
+unqualified; HTTP pool selection is still refused. Full profile, load and
+worker/multicore acceptance stay open. Historical Envoy1.40.2 host evidence and
+source-v3 SDK/compiler evidence retain their own source/artifact identities.
+
+A catalogue scenario starts a fresh pool for one original YAML; that isolated
+case alone cannot prove both children execute native transactions. A later
+multi-request host scenario must establish both real owners while keeping
+each authorization/observer transaction in its original journal. No YAML,
+rule, body/audit assertion, timeout, pin, gitlink or MRTS state is changed.
+
+
+### Original Apache P3 response-header singleton: source and metadata (2026-12-29)
+
+The Framework-only source follow-up admits exactly the unchanged
+`tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml` singleton.
+Original GET `/no-crs/response-header`, response header
+`X-Modsec-Upstream: block`, Rule `1100201`, `response_headers` / `phase3`, Deny
+and HTTP 403 remain required. `apache_catalog.py` uses the existing rule
+materializer and original `tests/rules/no-crs-baseline.conf`; Source V2
+corrects only the P3 receipt's formerly `None` preamble entry to bind the
+actual path/hash artifact and effective rules. Both old pass-singleton None
+entries and the baseline-trio audit metadata were explicitly checked unchanged.
+No rule, YAML, original expectation, body/audit assertion or normalizer is
+changed, and no new audit requirement is invented for the P3 YAML.
+
+The four source files are the Apache caller/test and Shared
+`catalog_cases.py` / `test_envoy_catalog_lane.py`. The Shared response-header
+API remains default-off; Apache opts in only for the exact original P3 path.
+Scalar header shape, bounds and framing ownership are validated. The full
+original response/request/expectation/YAML/rules binding and existing
+`verify_unchanged`, native-owner/ID, FNV, phase and normal-cleanup checks stay
+strict. The five prior definitions, including the already buffered original
+P2 baseline case, remain available. No further P2/P4 singleton is enabled.
+P3 requires the original origin GET; readiness is counted separately and
+cannot establish zero-origin denial evidence.
+
+V1 passed all 48 Shared/Apache source-unit methods (26 Apache + 22 Shared).
+The first positive original-P3 selection failed against the unchanged Shared
+response-header guard. The retained intermediate 47/48 result had one new
+test expectation using the wrong JSON separators; only that expectation was
+corrected to the existing digest serializer before the full 48-PASS result.
+V2's new metadata assertion then genuinely failed on `None` versus the actual
+preamble artifact. With unchanged V2 test bytes, the minimal metadata fix
+passed all 27 Apache methods. All previous 48 method bodies and both Shared
+files stay byte-identical; the 22 Shared methods were not rerun in V2.
+Ruff/AST on the two V2-changed files and source-fixture checks for both old
+singletons and the baseline-trio receipt passed. All old RED/FAIL/source
+snapshots remain retained. Coverage was not measured; no percentage is claimed.
+
+| Private source proof | SHA256 |
+| --- | --- |
+| V1 full 48-PASS log | `4470284cd3bab931154f786b0c37627df8a7211a420a9258afc7d5ba53c25ee4` |
+| V2 Source-ready | `1a89af20ddb07d7c3053d37cb90c6705845b07f5c1ea5f940c8f315abe3f8376` |
+| V2 four-file source snapshot | `4ec28d8a210d57555d635197b44721c8c4108700679bf8db7f7e5b1c4b26ebad` |
+| V2 actual preamble-metadata RED | `ca2a4c56e2561bc6eb4771f6e0e7e43df2558f8e40be1d40e05e4715582a071a` |
+| V2 complete Apache 27-PASS log | `844365623153d50af19fedc97be0d9e62c5056e431a3aa5fef94c8e3dc14558e` |
+
+The current eight-file reader/metadata phase changes six existing EN/DE
+readers and the two generated metadata files only; those four source files
+remain frozen. The unchanged official `update-inventory-bindings.py` author
+was run with `--inventory connector_suite/config/testing/active-cases.rust-v1.json
+--apply`; it refreshed exactly the existing Apache caller and Shared catalog
+binding digests. The unchanged `update-test-archive.py` author records
+10271 available definitions / 769 sources from 10262 / 769: five added Apache
+and four added Shared unit definitions, with exactly those two test-source
+hashes changed and no old definition removed. Generated JSON was not edited
+manually. This archive records availability, not tests or native runs.
+
+Registry and selection remain 320 Parent paths + 128 Framework bindings,
+14 rows x 448 indices, 13 core + one offline. Resolving all 523 Default
+bindings through the actual source map found none of the four source paths;
+Default bytes, 75 selectors / 98 cases, all old registry members, archive
+case/native sources, protected authors/updater helpers, pins, Parent gitlink
+and MRTS remain unchanged. All complete previous reader/Change Record bytes
+are retained as prefixes. See the [native caller notes](../../../connector_native_tests/README.md)
+and [suite ownership notes](../../../docs/connector-test-suite.md).
+
+No P3 host/HTTP/native execution, Cargo/build, Canonical, scan, download,
+tracing or delivery action is part of this phase. P3 host status is
+**NOT_RUN** and Prefork Stable remains **NO_GO** until Root separately funds
+and authorizes the original P3 host run after Envoy. Existing historical
+Apache observations retain their own source/artifact pairs. There is no
+new matrix row, native PASS, combined-Main host qualification, full-profile,
+load or heap claim. Root review, checkpoint, genuine Canonical and a separate
+native GO remain pending; full-profile acceptance remains 0/10.
+
+The official Rust and Default binding-author `--check` invocations and the
+archive `--check` passed. A separate attempted pre-checkpoint Rust product
+selection check returned exit 2 with the unchanged immutable-commit guard:
+`Framework contract bytes differ from the selected immutable commit: connector_suite/config/testing/active-cases.rust-v1.json`.
+Its selected development revision was
+`dceec0249dc9c973864efd9d230f79a6c1435eea`; the refreshed inventory is still
+uncommitted at this cutoff. The original failed check remains retained.
+No alternate revision, inventory override or weakened guard is used to turn
+this into PASS. Root must checkpoint the real metadata and then perform
+current-revision product admission and genuine Canonical separately.
+The four Frame documentation targets for this phase are `check-doc-links`,
+`check-bilingual-docs`, `check-repository-path-references` and
+`check-change-records`; actual exits and log hashes are retained in the
+private metadata follow-up receipt. No source-unit selection is rerun.
+
+
+### Bounded Envoy composite gRPC/H1 host evidence (2026-12-29)
+
+The actual runtime source pair is Parent `028f61494071637d7862c1df55f1aebba7a83b51`
+and Framework `dceec0249dc9c973864efd9d230f79a6c1435eea`, with SDK 3.0.19,
+Envoy 1.40.2, physical Rust 1.100.1 and 1.90.0. Each compiler ran the two
+existing public CLIs with explicit `engvoyext_proc` / `ext_authz` / gRPC /
+`--engine-workers 2`, downstream and upstream HTTP/1.1 TLS.
+
+| Per compiler selection | HTTP | Pools | Native TX | Common events | P5 cleanup |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Native controlled scenarios | 17 | 6 | 16 | 69 | 15 normal + 1 expected `transaction_error` / `error` |
+| Ten unchanged original YAMLs | 10 | 10 | 10 | 32 | 10 normal |
+
+Across both compilers: 54 HTTP checks, 52 Native TX, 202 Common events,
+50 normal P5 cleanups and two expected Native-limit error cleanups. The
+host-body admission cohort has two HTTP observations but only one Native TX.
+EOS flags retain their actual per-transaction values.
+
+Per compiler, 32 concrete children were observed/configured and 20 executed
+transactions in original journals. Both children actually executed in the
+four normal multi-request cohorts: `streaming-off` (8 HTTP),
+`streaming-safe` (2), `streaming-strict` (2) and `buffered-off` (2).
+Each original YAML starts a new pool; its single transaction does not prove
+that both children executed. Original journals remain separate, with each TX
+owned by exactly one child and its original FNV chain. Sources and the bound
+32-artifact manifests stayed unchanged; shutdown was unforced and left no
+owned process or port.
+
+Both compiler producers and both public CLI selections passed. The independent
+Stable and MSRV reviews of their 273 raw files each passed with zero findings.
+Native17 retains actual original validator/client observations, without saved
+raw HTTP body bytes. The ten catalogue bodies and audits were replayed from
+their original files. Owned-process/port checks are bounded to the recorded
+identities; they are not a full OS census.
+
+The separate source/SDK evidence remains 39 cases per compiler plus both
+Clippy checks; the caller at Framework `dceec024` has 23 unit methods.
+Apache's component checkpoint `3342d1bb8293c433705aaa6ebb01c840e0cebf7b`
+contains 49 source-unit definitions: V1 ran the complete 48-method selection,
+then V2 ran 27 Apache methods while the unchanged Shared22 were not rerun.
+That checkpoint's genuine Rust product admission, 17 infrastructure methods
+and Canonical passed. Its earlier pre-checkpoint Exit2 remains historical.
+The original Apache P3 host case remains `NOT_RUN` / `NO_GO`; its required
+origin request and separate readiness have not been newly executed.
+
+This qualifies only the recorded explicit two-child gRPC/H1 selections.
+The earlier source-only `NOT_RUN` and pending-checkpoint paragraphs retain
+their historical cutoffs. The integrated Main sources/readers are not a new
+Main host run. Auto greater than one, HTTP pools, H2/H3, reload and load
+acceptance remain open; Main/full-profile acceptance stays 0/10.
+
+| Retained evidence | SHA256 / status |
+| --- | --- |
+| Stable 273-file raw manifest | `5676d5b2207ca846313b97c1aaeda4997b246eab2e8aff64fe3011952cb1900e` |
+| Stable independent host review | `40ca509846fdc317b7cc423cb8491d73c5213ae526993584e7efe67ddc8529e0` |
+| MSRV host producer result | `1ed1324880dc22f50e8e182201e418dbbf9a4269e0d7965c41c5cd8ac640e185` |
+| MSRV 273-file raw manifest | `6f6d6b27df5515d0ceb64a73e5072abe6fd74b7b81e96f54ab6145e88a2202da` |
+| MSRV independent raw review | `c13633fd53aed3c0f44fd0e16da4237fa5522aadd7692994dbd2e82c49393b4f` |
+| Apache3342 product admission log | `e2da4fb743347c9286b00f54a822c8d19ea2a8e2a457de111f6eb7f3fdf1eb06` |
+| Apache3342 Canonical log | `3711a0f64871b1504684030d6bbecf462e362750c0d4364f28c27212aa209bab` |
+
+The independent MSRV review confirmed 116 PID/birth identities, 32 groups and 50 subsequently closed ports. Two private replay-reader corrections (blanket EOS and a renderer before startup) remain separate from the actual Native PASS; they count as neither Native FAIL nor new product tests.
+
+### Apache original P3 proxy target V3 caller correction (2026-12-29)
+
+The first real original-P3 run on Parent `028f6149` / Framework `3342d1bb`
+returned HTTP 404 instead of the unchanged expected 403. The retained summary
+records one origin GET to
+`/no-crs/response-header/no-crs/response-header`. The caller generated a
+`ProxyPassMatch` target already containing the full path without a capture
+substitution; Apache appended the original URI. This identifies a caller
+fixture URL defect. Rust build, SDK/module loading, the six invalid and two
+syntax controls, configuration and producer checks passed; the run ended
+without forced cleanup or remaining owned processes. The observation does
+not establish a Rust, SDK or Apache product defect. The original FAIL, raw
+files, target, GO and source manifest remain unchanged. Earlier NOT_RUN
+statements above describe their earlier cutoffs.
+
+V3 corrects only the non-root P3 proxy target to an explicit URI capture and
+backend `$1` substitution. Both existing root-singleton directive bytes and
+the baseline-trio path stay unchanged. Original YAML, rule 1100201, phase 3,
+`X-Modsec-Upstream: block`, expected 403, bindings and owner/FNV/P5 checks
+remain unchanged. The new semantic regression genuinely failed against the
+old caller with the duplicated URI; the same regression method then passed
+with all 28 Apache unit methods. One incorrect literal expectation in the
+new V1 P3 test was corrected to the actual capture directive. All 40 original
+Apache/Shared method bodies are retained. The Shared files and their 22
+methods are unchanged and were not rerun. Ruff and AST checks passed on the
+two changed files. The unit RED and the prior real native 404 are separate
+evidence; coverage was not measured.
+
+The official Rust inventory author refreshed only the existing Apache caller
+digest at binding slot 122. The official archive generator now records
+10272 available definitions / 769 sources, exactly one added Apache unit
+definition and its changed test-source hash. Availability is not execution.
+All prior definitions, source indices and selectors remain. The registry
+stays 320 Parent paths / 128 Framework bindings, 14 Rust rows x 448 source
+indices (13 core + one offline). All 523 Default bindings resolve with zero
+intersection to the four Apache/Shared source paths; Default bytes and
+75 selectors / 98 cases remain unchanged. Generated JSON was not manually
+edited. Both complete prior Change Records and their modes are preserved.
+
+The V3 source-ready SHA256 is
+`76fef7895e819614a122aedac2b2dfd3ac4821dcebfebc8865cde8f77e81c0bc`;
+the complete Apache 28-PASS log SHA256 is
+`e0464ece0e7da42ef38630892da933738058299f5d12a074327d3ec32f4819c8`.
+The original failed native result SHA256 remains
+`07bbf59ae25a1face741adfaff35a5ed80e89fa886b408412daa66d5c92dcdf8`.
+
+This four-file metadata/Change Record follow-up runs only the official
+Rust/Default binding and archive checks plus the four existing documentation
+goals. It does not rerun source units, native hosts, Cargo or Canonical.
+Corrected native P3 is **NOT_RUN**; this source candidate grants no new
+runtime GO or PASS. Root review, a new immutable checkpoint, genuine current
+Canonical and a separately funded fresh-target native GO remain required.
+Parent/Main readers, protected pins/updater helpers, gitlink and MRTS stay
+unchanged. Full-profile acceptance remains 0/10.
+
+
+### Subsequent Apache original-P3 qualification status, 2026-12-29
+
+The later component source pair028f6149/fe22adf1 passed genuine Rust
+product admission, 17 infrastructure methods and Canonical. Its focused
+proxy regression first reproduced the original URI duplication, then all
+28 Apache unit methods passed with the corrected capture/backreference.
+The original YAML, rules, expectations and the earlier404 evidence remain.
+
+The second actual Prefork/Stable run produced the required client403 and
+exactly one original backend GET; its original case assertions passed. The
+public native caller still returned **FAIL**: the access log reports263
+body bytes while the retained complete client body contains239. Original
+FNV/grouping/case-assertion replay passed, but the strict host/client byte
+join did not. No additional Apache host PASS or full acceptance follows.
+Both failed runs and targets remain retained, with unforced cleanup and no
+owned process. No new run or relaxed byte assertion is inferred here.

@@ -4,16 +4,20 @@ from __future__ import annotations
 from contextlib import redirect_stderr
 from copy import deepcopy
 import http.client
+import hashlib
 import importlib
 import io
 import json
 import os
+import re
+import shlex
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
 import threading
 import unittest
 from unittest import mock
+from urllib.parse import urlsplit
 
 from connector_native_tests import apache_native, catalog_cases
 from connector_native_tests.native_common import NativeLane, NativeLaneError, _artifact
@@ -46,8 +50,11 @@ def event_rows(selected, *, extra=False, run_id="native-fixture"):
             events = [("phase_complete", phase, False) for phase in
                       ("request_headers", "request_body", "response_headers", "response_body")]
         else:
-            phase = {"phase1": "request_headers", "phase2": "request_body"}[case.phase]
-            events = [("phase_complete", "request_headers", False)] if case.phase == "phase2" else []
+            phase = {"phase1": "request_headers", "phase2": "request_body",
+                     "phase3": "response_headers"}[case.phase]
+            preceding = {"phase1": (), "phase2": ("request_headers",),
+                         "phase3": ("request_headers", "request_body")}[case.phase]
+            events = [("phase_complete", previous_phase, False) for previous_phase in preceding]
             events += [("engine_decision", phase, True), (case.phase + "_intervention", phase, True)]
         events.append(("transaction_cleanup", "logging", disruptive))
         for sequence, (event, phase, has_rule) in enumerate(events, 1):
@@ -87,6 +94,180 @@ class ApacheCatalogueTests(unittest.TestCase):
         lane.process = None
         lane.mpm = "prefork"
         return lane, state
+
+    def test_original_phase3_proxy_expands_original_uri_exactly_once(self):
+        path = Path("tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml")
+        selected = self.catalog.selection([path], FRAMEWORK)
+        original_uri = selected[0].document["request"]["path"]
+        with tempfile.TemporaryDirectory() as directory:
+            lane, _ = self.fixture_lane(directory, selected)
+            lane.backend = SimpleNamespace(server_port=8123)
+            directive, pattern, backend = shlex.split(lane.additional_proxy_configuration())
+            self.assertEqual(directive, "ProxyPassMatch")
+            match = re.fullmatch(pattern, original_uri)
+            self.assertIsNotNone(match)
+            # Apache appends the original URI when the target has no regex
+            # substitution; the retained native404 exposed a duplicated path.
+            references = re.findall(r"\$([1-9][0-9]*)", backend)
+            if references:
+                origin = re.sub(r"\$([1-9][0-9]*)",
+                                lambda item: match.group(int(item.group(1))), backend)
+            else:
+                origin = backend + original_uri
+            self.assertEqual(urlsplit(origin).path, original_uri)
+            self.assertEqual(urlsplit(origin).netloc, "127.0.0.1:8123")
+            selected[0].verify_unchanged()
+
+    def test_original_phase3_preamble_metadata_binds_actual_rule_materialization(self):
+        path = Path("tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml")
+        selected = self.catalog.selection([path], FRAMEWORK)
+        with tempfile.TemporaryDirectory() as directory:
+            lane, state = self.fixture_lane(directory, selected)
+            rules = lane.directory / "rules.conf"
+            lane.write_primary_rules(rules, state=state,
+                worker=SimpleNamespace(pw_uid=os.getuid()),
+                group=SimpleNamespace(gr_gid=os.getgid()))
+            preamble = FRAMEWORK / "tests/rules/no-crs-baseline.conf"
+            effective = preamble.read_bytes() + selected[0].document["rules"].encode()
+            self.assertEqual(rules.read_bytes(), effective)
+            materialized = lane.receipt["rules_materialization"]
+            self.assertEqual(materialized["rules_preamble"], _artifact(preamble))
+            self.assertEqual(materialized["rules_preamble"]["sha256"],
+                             hashlib.sha256(preamble.read_bytes()).hexdigest())
+            self.assertEqual(materialized["rules_path"], str(rules))
+            self.assertEqual(materialized["rules_sha256"], hashlib.sha256(effective).hexdigest())
+            self.assertIsNone(materialized["audit_log_file"])
+            self.assertIsNone(materialized["audit_log_dir"])
+            selected[0].verify_unchanged()
+
+    def test_original_phase3_singleton_materializes_unchanged_rule_path_and_headers(self):
+        path = Path("tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml")
+        original = core.load_case(FRAMEWORK / path)
+        selected = self.catalog.selection([path], FRAMEWORK)
+        self.assertEqual(selected[0].document, original)
+        self.assertEqual(selected[0].expect, original["expect"])
+        self.assertEqual(selected[0].phase, "phase3")
+        self.assertEqual(selected[0].expect["rule_id"], 1100201)
+        self.assertEqual(selected[0].expect["status"], 403)
+        with tempfile.TemporaryDirectory() as directory:
+            lane, state = self.fixture_lane(directory, selected)
+            rules = lane.directory / "rules.conf"
+            lane.write_primary_rules(rules, state=state,
+                worker=SimpleNamespace(pw_uid=os.getuid()),
+                group=SimpleNamespace(gr_gid=os.getgid()))
+            preamble = (FRAMEWORK / "tests/rules/no-crs-baseline.conf").read_text()
+            self.assertEqual(rules.read_text(), preamble + original["rules"])
+            self.assertIsNone(lane.audit_file)
+            lane.backend = SimpleNamespace(server_port=8123)
+            self.assertEqual(lane.additional_proxy_configuration(),
+                'ProxyPassMatch "^(/no-crs/response-header)$" '
+                'http://127.0.0.1:8123$1\n')
+            backend = apache_native.ThreadingHTTPServer(("127.0.0.1", 0), lane.backend_handler())
+            backend.timeout = 2
+            thread = threading.Thread(target=backend.handle_request)
+            thread.start()
+            client = http.client.HTTPConnection("127.0.0.1", backend.server_port, timeout=3)
+            try:
+                client.request(original["request"]["method"], original["request"]["path"])
+                response = client.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.getheader("X-Modsec-Upstream"), "block")
+                self.assertEqual(response.getheader("Content-Length"),
+                                 str(len(core.response_body(original).encode())))
+                self.assertEqual(response.read(64 * 1024 + 1), core.response_body(original).encode())
+            finally:
+                client.close()
+                backend.server_close()
+                thread.join(timeout=3)
+                self.assertFalse(thread.is_alive())
+            self.assertEqual(lane.receipt["backend_requests"],
+                [{"method": "GET", "path": "/no-crs/response-header"}])
+            selected[0].verify_unchanged()
+
+    def test_original_phase3_selection_and_cli_keep_body_and_mixed_cases_closed(self):
+        phase3 = Path("tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml")
+        self.assertEqual(self.catalog.selection([phase3], FRAMEWORK)[0].phase, "phase3")
+        unsupported = [(CASES[2],),
+            (Path("tests/cases/no-crs-baseline/deny_response_body_marker_403.yaml"),),
+            (phase3, CASES[2]), (phase3, SINGLETONS[0]), (*CASES, phase3)]
+        for paths in unsupported:
+            with self.subTest(paths=paths), self.assertRaises(NativeLaneError):
+                self.catalog.selection(list(paths), FRAMEWORK)
+        args = ["--apache-prefix", "/fixture/apache", "--worker-parent", "/fixture/workers",
+                "--case", str(phase3)]
+        with mock.patch.dict(os.environ, {"ON_DEMAND_TESTS": "1"}), \
+                mock.patch.object(ConnectorContext, "from_environment", return_value=SimpleNamespace(tests=FRAMEWORK)), \
+                mock.patch.object(apache_native, "run_lane", return_value=77) as run:
+            self.assertEqual(self.catalog.main(args), 77)
+            self.assertIs(run.call_args.kwargs["lane_factory"], self.catalog.Lane)
+        with mock.patch.dict(os.environ, {"ON_DEMAND_TESTS": "0"}), \
+                mock.patch.object(apache_native, "run_lane") as run, \
+                redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.catalog.main(args)
+        run.assert_not_called()
+
+    def phase3_result(self, directory):
+        path = Path("tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml")
+        selected = self.catalog.selection([path], FRAMEWORK)
+        lane = self.prepared_result(directory, selected)
+        lane.receipt["backend_requests"] = [dict(selected[0].document["request"])]
+        return lane
+
+    def test_original_phase3_finalizer_keeps_one_origin_and_readiness_separate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            lane = self.phase3_result(directory)
+            with mock.patch.object(NativeLane, "bindings"):
+                lane.verify_final()
+            self.assertEqual(lane.receipt["status"], "PASS")
+            self.assertEqual(lane.receipt["backend_requests"],
+                             [{"method": "GET", "path": "/no-crs/response-header"}])
+            self.assertEqual(lane.receipt["event_evidence"]["transactions"], 2)
+            self.assertEqual(lane.receipt["event_evidence"]["original_case_transactions"], 1)
+            self.assertEqual(lane.receipt["event_evidence"]["extra_readiness_transactions"], 1)
+            self.assertEqual(lane.receipt["readiness"]["native_transaction_id"], "httpd-123-1")
+            self.assertEqual(lane.receipt["checks"][0]["transaction_id"], "httpd-123-2")
+            self.assertNotIn("audit_rule_id", lane.receipt["checks"][0])
+
+    def test_original_phase3_finalizer_refuses_origin_and_native_observation_substitution(self):
+        for fault in ("missing-origin", "extra-origin", "wrong-origin", "phase", "rule", "status",
+                      "client-status", "framing", "cleanup", "worker", "hash"):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as directory:
+                lane = self.phase3_result(directory)
+                path = lane.directory / "events.jsonl"
+                rows = [json.loads(line) for line in path.read_text().splitlines()]
+                if fault == "missing-origin":
+                    lane.receipt["backend_requests"] = []
+                elif fault == "extra-origin":
+                    lane.receipt["backend_requests"] *= 2
+                elif fault == "wrong-origin":
+                    lane.receipt["backend_requests"] = [{"method": "GET", "path": "/"}]
+                elif fault == "client-status":
+                    lane.receipt["checks"][0]["observed"]["status"] = 200
+                elif fault == "framing":
+                    lane.receipt["checks"][0]["observed"]["truncated"] = True
+                elif fault == "cleanup":
+                    rows[-1]["cleanup_reason"] = "timeout"
+                elif fault == "worker":
+                    lane.receipt["workers"] = [{"pid": 999, "thread_ids": [999]}]
+                else:
+                    decision = next(row for row in rows if row["event"] == "engine_decision")
+                    if fault == "phase":
+                        decision["phase"] = "request_body"
+                    elif fault == "rule":
+                        decision["rule_id"] = "1100001"
+                    elif fault == "status":
+                        decision["http_status"] = 200
+                    else:
+                        decision["event_hash"] ^= 1
+                if fault != "hash":
+                    previous = 0
+                    for row in rows:
+                        row["previous_event_hash"] = previous
+                        row["event_hash"] = event_integrity_hash(row, previous)
+                        previous = row["event_hash"]
+                path.write_text("\n".join(json.dumps(row) for row in rows))
+                with mock.patch.object(NativeLane, "bindings"), self.assertRaises(NativeLaneError):
+                    lane.verify_final()
 
     def test_exact_original_selection_retains_all_inputs_and_assertions(self):
         selected = self.catalog.selection(list(CASES), FRAMEWORK)

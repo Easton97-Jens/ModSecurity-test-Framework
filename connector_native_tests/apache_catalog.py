@@ -1,4 +1,4 @@
-"""Run the baseline trio or one selected original pass-through case on Rust Apache."""
+"""Run the baseline trio, original pass-through singletons or the exact P3 header case on Rust Apache."""
 from __future__ import annotations
 
 import hashlib
@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import re
 import stat
 
 from connector_native_tests import apache_native, catalog_cases, rust_invoke
@@ -20,16 +21,21 @@ from modsecurity_test_framework.runners import runner_core as core
 CASE_NAMES = (
     "deny_header_marker_403", "deny_with_alternative_status", "deny_request_body_marker_403",
 )
+PHASE3_PATH = "tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml"
 SINGLETON_PATHS = (
     "tests/cases/response/body/response_body_pass.yaml",
     "tests/cases/negative-pass-through/v3_request_headers_names_pass_no_match.yaml",
+    PHASE3_PATH,
 )
 _request = apache_native._request
 MAX_OUTPUT = 1024 * 1024
 
 
 def selection(paths, framework):
-    selected = catalog_cases.load_cases(paths, framework)
+    phase3 = framework / PHASE3_PATH
+    candidate = (paths[0] if paths[0].is_absolute() else framework / paths[0]) if len(paths) == 1 else None
+    selected = catalog_cases.load_cases(paths, framework,
+        origin_response_headers=candidate is not None and candidate.resolve() == phase3.resolve())
     expected = {(framework / "tests/cases/no-crs-baseline" / (name + ".yaml")).resolve()
                 for name in CASE_NAMES}
     if len(selected) == 1 and selected[0].path in {
@@ -115,7 +121,7 @@ class Lane(apache_native.Lane):
                 self.input(path)
         for name in ("ci/lib/runtime_path_safety.py", "ci/lib/generated_report_utils.py"):
             self.input(self.context.tests / name)
-        if len(selected) == 3:
+        if len(selected) == 3 or selected[0].path == (self.context.tests / PHASE3_PATH).resolve():
             for name in ("tests/rules/no-crs-baseline.conf", "tests/cases/no-crs-baseline/catalog.json"):
                 self.input(self.context.tests / name)
 
@@ -141,6 +147,8 @@ class Lane(apache_native.Lane):
             audit_dir.mkdir(mode=0o700)
             self.audit_file = state / "audit.log"
             preamble = self.context.tests / "tests/rules/no-crs-baseline.conf"
+        elif self.selected[0].path == (self.context.tests / PHASE3_PATH).resolve():
+            preamble = self.context.tests / "tests/rules/no-crs-baseline.conf"
         rendered = self.worker_root / "catalogue-rules.conf"
         core.write_rules_file(self.selected[0].document, rendered, output_root=self.worker_root,
                               audit_log_file=self.audit_file, audit_log_dir=audit_dir,
@@ -162,7 +170,8 @@ class Lane(apache_native.Lane):
         else:
             self.receipt["rules_materialization"] = {
                 "rules_path": str(path), "rules_sha256": hashlib.sha256(raw).hexdigest(),
-                "rules_preamble": None, "audit_log_file": None, "audit_log_dir": None}
+                "rules_preamble": _artifact(preamble) if preamble is not None else None,
+                "audit_log_file": None, "audit_log_dir": None}
 
     def populate_document_root(self, docroot):
         if len(self.selected) == 1:
@@ -177,7 +186,10 @@ class Lane(apache_native.Lane):
         if len(self.selected) == 3:
             return super().backend_handler()
         lane = self
-        payload = core.response_body(self.selected[0].document).encode()
+        document = self.selected[0].document
+        payload = core.response_body(document).encode()
+        target = document["request"]["path"]
+        headers = catalog_cases.origin_response_header_entries(document)
         self.receipt["backend_requests"] = []
 
         class Original(BaseHTTPRequestHandler):
@@ -185,11 +197,13 @@ class Lane(apache_native.Lane):
 
             def do_GET(self):
                 lane.receipt["backend_requests"].append({"method": self.command, "path": self.path})
-                if self.path != "/":
+                if self.path != target:
                     self.send_error(404)
                     return
                 self.send_response(200)
                 self.send_header("Content-Type", "text/plain")
+                for name, value in headers:
+                    self.send_header(name, value)
                 self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
                 self.wfile.write(payload)
@@ -202,7 +216,11 @@ class Lane(apache_native.Lane):
     def additional_proxy_configuration(self):
         if len(self.selected) == 3:
             return super().additional_proxy_configuration()
-        return f'ProxyPassMatch "^/$" http://127.0.0.1:{self.backend.server_port}/\n'
+        target = self.selected[0].document["request"]["path"]
+        if target == "/":
+            return f'ProxyPassMatch "^/$" http://127.0.0.1:{self.backend.server_port}/\n'
+        pattern = re.escape(target).replace(r"\-", "-")
+        return f'ProxyPassMatch "^({pattern})$" http://127.0.0.1:{self.backend.server_port}$1\n'
 
     def prepare_compiler(self):
         tools = {}
@@ -290,8 +308,10 @@ class Lane(apache_native.Lane):
             audit = self.directory / "audit.log"
             if _artifact(audit) != self.receipt["audit_output"]["retained"]:
                 raise NativeLaneError("retained original audit output changed")
-        elif self.receipt.get("backend_requests") != [{"method": "GET", "path": "/"}]:
-            raise NativeLaneError("Apache singleton requires exactly one actual backend GET /")
+        elif self.receipt.get("backend_requests") != [{
+                "method": self.selected[0].document["request"]["method"],
+                "path": self.selected[0].document["request"]["path"]}]:
+            raise NativeLaneError("Apache singleton requires exactly one original backend request")
         self.verify_catalogue(groups, cases, audit)
         self.receipt["thread_ownership"] = apache_native.validate_access(
             self.directory / "requests.log", groups, self.receipt["workers"],
@@ -330,7 +350,7 @@ def main(argv=None):
     parser = apache_native.argument_parser()
     parser.description = __doc__
     parser.add_argument("--case", type=Path, action="append", required=True,
-                        help="select the baseline trio or exactly one of the two allowed original pass-through YAMLs")
+                        help="select the baseline trio or exactly one allowed original pass-through/P3-header YAML")
     args = parser.parse_args(argv)
     if os.environ.get("ON_DEMAND_TESTS") != "1":
         parser.error("Apache catalogue requires explicit ON_DEMAND_TESTS=1")
