@@ -498,7 +498,7 @@
       "source_sha256": "dee760f59fc260d6e5b2f357c0891ed7e7a47229c6e460724dade56a85d853ce"
     }
   ],
-  "on_demand_definition_count": 6553,
+  "on_demand_definition_count": 6554,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -3240,10 +3240,11 @@
         "modsecurity_connector_tests.test_haproxy_native_physical_events.NativePhysicalEvents.test_sink_phase_guessing_mutation_is_detected",
         "modsecurity_connector_tests.test_haproxy_native_physical_events.NativePhysicalEvents.test_omitted_physical_write_mutation_is_detected",
         "modsecurity_connector_tests.test_haproxy_native_physical_events.NativePhysicalEvents.test_omitted_phase4_snapshot_or_record_is_detected",
-        "modsecurity_connector_tests.test_haproxy_native_physical_events.NativePhysicalEvents.test_phase4_writer_cannot_invent_host_outcome_or_retry_sticky_sink"
+        "modsecurity_connector_tests.test_haproxy_native_physical_events.NativePhysicalEvents.test_phase4_writer_cannot_invent_host_outcome_or_retry_sticky_sink",
+        "modsecurity_connector_tests.test_haproxy_native_physical_events.NativePhysicalEvents.test_prepared_phase2_correlation_and_serialization_mutations_are_detected"
       ],
       "source": "tests/test_haproxy_native_physical_events.py",
-      "source_sha256": "d532ab1d7e7f8fb07345d917286b1496cc4e8dd50df097f55b53aa11381b9966"
+      "source_sha256": "860eb2f409b170101acaea5c83c803097ce21e200d28bc0e144f24037540bd51"
     },
     {
       "contains_selected_definitions": [],

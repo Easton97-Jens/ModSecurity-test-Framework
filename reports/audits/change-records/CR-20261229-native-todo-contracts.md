@@ -59,6 +59,14 @@ H2 contract methods. Six real-engine P4 snapshot methods passed. Final writer,
 metadata, lint and clean committed-pair H2 evidence are required before delivery;
 their results are recorded against actual source identities.
 
+Private committed d9d0fb0 / f938ae3 passed all twelve H2 cases and the clean
+bundle, eight maintained held-response cases, thirty-seven request-spool cases
+and six retained H3 controls. The following healthy-P2 preparation change is
+covered by eight physical-writer methods including ASan/UBSan, real serialization,
+oversized-field rejection, foreign IDs, deterministic interleaved first failures,
+32 concurrent P2 writers and negative mutations. Its updated source-bound build
+and performance/stability receipts remain separate requirements.
+
 ## Security impact
 
 No namespace, compiler-warning, source-admission, default-budget or sink-error

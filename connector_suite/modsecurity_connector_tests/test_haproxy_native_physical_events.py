@@ -64,6 +64,7 @@ class NativePhysicalEvents(unittest.TestCase):
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdatomic.h>
 #include <string.h>
 #define HAPROXY_MODSECURITY_HTX_RESPONSE_HANDLE_LENGTH 64U
 /* An internal failure answers 500; a Parent without the response hold, 503. */
@@ -95,17 +96,32 @@ int haproxy_modsecurity_transaction_append_response_body_chunk(
  (void)tx; (void)body; (void)size; (void)decision; ++append_calls; return 0;
 }
 /* Real construction of the completed-P2 event is covered by the binding tests. */
-static int request_body_events;
+static _Atomic int request_body_events;
+static int request_body_control;
+static msconnector_error *concurrent_request_sink_error;
 int haproxy_modsecurity_transaction_request_body_event(
  const haproxy_modsecurity_transaction *tx, msconnector_event *event,
  msconnector_error *error) {
- (void)tx; (void)error; ++request_body_events; msconnector_event_init(event);
+ ++request_body_events; msconnector_event_init(event);
+ if (request_body_control == 3 || request_body_control == 4) {
+   assert(concurrent_request_sink_error);
+   msconnector_error_set(concurrent_request_sink_error, MSCONNECTOR_ERROR_IO,
+       "another writer failed during P2 preparation", "fixture");
+ }
+ if (request_body_control == 1 || request_body_control == 4) {
+   msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE, "invalid test P2", "fixture");
+   return 0;
+ }
  event->meta.connector = "haproxy"; event->meta.integration_mode = "native-htx";
- event->meta.transaction_id = "recovered"; event->meta.event = "phase_complete";
+ event->meta.transaction_id = request_body_control == 2 ? "foreign" : tx ? (const char *)tx : "recovered";
+ event->meta.event = "phase_complete";
  event->meta.message_id = "MSCONN_EVENT_TRANSACTION_PHASE";
  event->decision.phase = MSCONNECTOR_PHASE_REQUEST_BODY;
  event->decision.status = MSCONNECTOR_STATUS_OK;
  event->decision.action = "allow"; event->decision.requested_action = "allow";
+ if (request_body_control == 5) {
+   event->http.transport_result = "oversized-transport-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+ }
  return 1;
 }
 #ifdef HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY
@@ -192,6 +208,17 @@ static void *write_parallel_snapshot(void *opaque) {
  haproxy_modsecurity_decision decision = {0}; decision.phase = 4;
  ctx.config = arg->config;
  snprintf(ctx.lifecycle.transaction_id, sizeof(ctx.lifecycle.transaction_id), "snapshot-%u", arg->index);
+ ctx.transaction = (haproxy_modsecurity_transaction *)ctx.lifecycle.transaction_id;
+ assert(haproxy_modsecurity_htx_write_event(&ctx, &decision));
+ assert(!ctx.lifecycle.fail_closed);
+ return NULL;
+}
+static void *write_parallel_request_event(void *opaque) {
+ struct writer_arg *arg = opaque;
+ struct haproxy_modsecurity_htx_filter_context ctx = {0};
+ haproxy_modsecurity_decision decision = {0}; decision.phase = 2;
+ ctx.config = arg->config;
+ snprintf(ctx.lifecycle.transaction_id, sizeof(ctx.lifecycle.transaction_id), "request-%u", arg->index);
  ctx.transaction = (haproxy_modsecurity_transaction *)ctx.lifecycle.transaction_id;
  assert(haproxy_modsecurity_htx_write_event(&ctx, &decision));
  assert(!ctx.lifecycle.fail_closed);
@@ -513,6 +540,58 @@ int main(void) {
  }
  assert(count == 32 && seen == 0xffffffffU);
  assert(msconnector_event_file_close(&cfg.events_file, &cfg.events_error));
+ /* Preparation errors and independently failed writes retain their phase
+  * and first cause. A foreign or unserializable event never reaches the sink. */
+ for (request_body_control = 0; request_body_control <= 5; ++request_body_control) {
+   msconnector_error_init(&cfg.events_error);
+   cfg.events_file = tmpfile(); assert(cfg.events_file);
+   concurrent_request_sink_error = &cfg.events_error;
+   struct haproxy_modsecurity_htx_filter_context checked = {0}; checked.config = &cfg;
+   strcpy(checked.lifecycle.transaction_id, "recovered");
+   haproxy_modsecurity_decision healthy = {0}; healthy.phase = 2;
+   int ok = haproxy_modsecurity_htx_write_event(&checked, &healthy);
+   if (request_body_control == 0) {
+     assert(ok && !checked.lifecycle.fail_closed);
+     rewind(cfg.events_file); assert(fgets(line, sizeof(line), cfg.events_file));
+     assert(strstr(line, "\"event\":\"phase_complete\"") && strstr(line, "\"phase\":\"request_body\""));
+     assert(strstr(line, "\"transaction_id\":\"recovered\""));
+     assert(!fgets(line, sizeof(line), cfg.events_file));
+   } else {
+     if (ok || !checked.lifecycle.fail_closed || ftell(cfg.events_file) != 0) {
+       fprintf(stderr, "request preparation control=%d ok=%d fail_closed=%d error=%d\n",
+           request_body_control, ok, checked.lifecycle.fail_closed, (int)cfg.events_error.code);
+     }
+     assert(!ok && checked.lifecycle.fail_closed && ftell(cfg.events_file) == 0);
+     assert(checked.lifecycle.error.phase == 2);
+     assert(cfg.events_error.code != MSCONNECTOR_ERROR_NONE);
+     if (request_body_control == 3 || request_body_control == 4) {
+       assert(cfg.events_error.code == MSCONNECTOR_ERROR_IO);
+     } else if (request_body_control == 5) {
+       assert(cfg.events_error.code == MSCONNECTOR_ERROR_EVENT_TOO_LARGE);
+     }
+     int calls = request_body_events;
+     assert(!haproxy_modsecurity_htx_write_event(&checked, &healthy));
+     assert(request_body_events == calls && ftell(cfg.events_file) == 0);
+   }
+   assert(fclose(cfg.events_file) == 0);
+ }
+ request_body_control = 0; concurrent_request_sink_error = NULL;
+ msconnector_error_init(&cfg.events_error);
+ cfg.events_file = tmpfile(); assert(cfg.events_file);
+ for (unsigned int i = 0; i < 32; ++i) {
+   args[i] = (struct writer_arg){&cfg, i};
+   assert(pthread_create(&threads[i], NULL, write_parallel_request_event, &args[i]) == 0);
+ }
+ for (int i = 0; i < 32; ++i) assert(pthread_join(threads[i], NULL) == 0);
+ rewind(cfg.events_file); count = 0; seen = 0;
+ while (fgets(line, sizeof(line), cfg.events_file)) {
+   char *id = strstr(line, "request-"); unsigned int index = 99;
+   assert(id && sscanf(id, "request-%u", &index) == 1 && index < 32);
+   assert((seen & (1U << index)) == 0); seen |= 1U << index; count++;
+   assert(strstr(line, "\"event\":\"phase_complete\"") && strstr(line, "\"phase\":\"request_body\""));
+ }
+ assert(count == 32 && seen == 0xffffffffU);
+ assert(msconnector_event_file_close(&cfg.events_file, &cfg.events_error));
 #endif
  assert(pthread_mutex_destroy(&cfg.events_lock) == 0);
  return 0;
@@ -606,6 +685,19 @@ int main(void) {
                 self.assertIn(old, source)
                 result = self.compile_probe(source.replace(old, new, 1))
                 self.assertNotEqual(result.returncode, 0, "invented outcome or repeated failed write survived")
+
+    def test_prepared_phase2_correlation_and_serialization_mutations_are_detected(self):
+        source = FILTER.read_text()
+        replacements = (
+            ('strcmp(event->meta.transaction_id, ctx->lifecycle.transaction_id) != 0', '0'),
+            ('!msconnector_event_write_jsonl_line(&event, line, sizeof(line), &truncated)',
+             '(msconnector_event_write_jsonl_line(&event, line, sizeof(line), &truncated), 0)'),
+        )
+        for index, (old, new) in enumerate(replacements):
+            with self.subTest(mutation=index):
+                self.assertEqual(source.count(old), 1)
+                result = self.compile_probe(source.replace(old, new, 1))
+                self.assertNotEqual(result.returncode, 0, "invalid prepared P2 event survived")
 
 # Parent default discovery uses the one admitted active-case inventory.
 if __import__("os").environ.get("ON_DEMAND_TESTS") != "1":

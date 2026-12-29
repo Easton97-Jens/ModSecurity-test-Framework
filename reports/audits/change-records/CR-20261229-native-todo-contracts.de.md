@@ -59,6 +59,14 @@ H2-Vertragsmethoden. Sechs echte Engine-P4-Snapshotmethoden bestanden. Finale
 Writer-, Metadaten-, Lint- und saubere Commitpaar-H2-Belege sind vor Lieferung
 erforderlich; ihre Ergebnisse werden an tatsächliche Quellidentitäten gebunden.
 
+Das private Commitpaar d9d0fb0 / f938ae3 bestand alle zwölf H2-Fälle samt sauberem
+Bundle, acht gepflegte Held-Response-Fälle, 37 Request-Spool-Fälle und sechs
+beibehaltene H3-Kontrollen. Die folgende Änderung der gesunden P2-Vorbereitung
+ist mit acht Physical-Writer-Methoden abgedeckt: ASan/UBSan, echte Serialisierung,
+Zurückweisung übergroßer Felder, fremde IDs, deterministische zwischenzeitliche
+Erstfehler, 32 gleichzeitige P2-Writer und negative Mutationen. Aktualisierter
+quellgebundener Build und Last-/Stabilitätsbelege bleiben getrennte Pflichten.
+
 ## Sicherheitsauswirkung
 
 Keine Namespace-, Compilerwarnungs-, Quellenzulassungs-, Standardbudget- oder
