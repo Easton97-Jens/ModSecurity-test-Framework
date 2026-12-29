@@ -3600,3 +3600,15 @@ ausführbar. Die tatsächlichen Fehlerlogs bleiben erhalten. Default-Metadatenby
 75 Selektoren/98 Fälle und der Maintenancecheck bleiben unverändert; explizite
 `rust-product-v1`-Zulassung und der echte kanonische Fixturecheck folgen nach
 Root-Checkpoint.
+
+### Veröffentlichte Envoy-Composite-Pool-Testbasis der CI (2026-12-29)
+
+Der Common-Workflow verwendet nun die veröffentlichte Parent-Testbasis
+`028f61494071637d7862c1df55f1aebba7a83b51` mit allen vier neuen Composite-Pool-
+Rustdateien. Seine zwei exakten SHA-Erwartungen der Setup-Tests entsprechen dieser
+Basis; alle fünf Setup-Tests bestehen. Der offizielle Archiv-Author aktualisiert
+die geänderte Testquelle. Fetch-, Revisions-, Sauberkeits-, Quellmodus- und
+Ausführungsprüfungen bleiben ebenso erhalten wie 320 Parent-/128 Framework-Bindungen
+und die Standardauswahl mit75 Selektoren/98 Fällen. Produktionspins, Updater-Helfer
+und MRTS sind unverändert. Die vollständige Rust-Aufnahme am finalen Checkpoint
+folgt; eine Proxy-Host- oder vollständige Profilabnahme wird damit nicht behauptet.

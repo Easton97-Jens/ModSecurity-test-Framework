@@ -3310,3 +3310,14 @@ product because 154 of 234 old Parent paths are absent. Its actual failure logs
 are retained. Default metadata bytes, 75 selectors/98 cases and its maintenance
 check remain unchanged; explicit `rust-product-v1` admission and the genuine
 canonical fixture check follow the Root checkpoint.
+
+### Published Envoy composite-pool CI fixture basis (2026-12-29)
+
+The Common workflow now uses published Parent test basis
+`028f61494071637d7862c1df55f1aebba7a83b51`, containing all four new Composite-pool
+Rust files. Its two exact setup-test SHA expectations match this basis; all five
+setup tests pass. The official archive author refreshes the changed test source.
+Fetch, revision, cleanliness, source-mode and execution checks are preserved,
+as are the 320 Parent/128 Framework bindings and default 75 selectors/98 cases.
+Production pins, the updater helper and MRTS are unchanged. Full Rust admission
+at the final checkpoint follows; no proxy-host or full-profile acceptance is claimed.
