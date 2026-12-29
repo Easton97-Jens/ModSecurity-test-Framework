@@ -82,14 +82,14 @@ CONTRACT_VALIDATED = "CONTRACT_VALIDATED"
 # plugin paths and do not cause Python or shell dispatch from evidence input.
 HAPROXY_SPOE_SPOP_ADAPTER_ID = "haproxy-spoe-spop-agent"
 HAPROXY_NATIVE_HTX_ADAPTER_ID = "haproxy-native-htx-filter"
-HAPROXY_SELECTED_ADAPTER_ID = HAPROXY_SPOE_SPOP_ADAPTER_ID
+HAPROXY_SELECTED_ADAPTER_ID = HAPROXY_NATIVE_HTX_ADAPTER_ID
 HAPROXY_COMPATIBILITY_ENTRYPOINT = "ci/runtime/run-haproxy-smoke.sh"
 HAPROXY_PROFILE_IDENTITY_MIGRATION = {
     "profile": PROFILE,
-    "legacy_adapter_id": HAPROXY_NATIVE_HTX_ADAPTER_ID,
-    "legacy_integration_mode": "native-htx-filter",
-    "replacement_adapter_id": HAPROXY_SPOE_SPOP_ADAPTER_ID,
-    "replacement_integration_mode": "spoe-spop-agent",
+    "legacy_adapter_id": HAPROXY_SPOE_SPOP_ADAPTER_ID,
+    "legacy_integration_mode": "spoe-spop-agent",
+    "replacement_adapter_id": HAPROXY_NATIVE_HTX_ADAPTER_ID,
+    "replacement_integration_mode": "native-htx-filter",
     "legacy_evidence_disposition": "reject-and-regenerate",
 }
 HAPROXY_ADAPTER_CATALOG_FIELDS = {
@@ -106,21 +106,9 @@ HAPROXY_ADAPTER_CATALOG_FIELDS = {
 }
 
 # This is a closed identity catalog, not a runtime dispatcher. The Framework
-# profile uses the SPOE/SPOP record below; the native HTX record is retained
-# unchanged for the separate Parent-owned full-lifecycle path.
+# profile has no qualified HAProxy CRS cell after SPOP retirement.
+# The native HTX record remains for its separate Parent-owned lifecycle path.
 HAPROXY_ADAPTER_CATALOG: dict[str, dict[str, Any]] = {
-    HAPROXY_SPOE_SPOP_ADAPTER_ID: {
-        "adapter_id": HAPROXY_SPOE_SPOP_ADAPTER_ID,
-        "integration_mode": "spoe-spop-agent",
-        "lifecycle_scope": "compatibility-smoke",
-        "framework_entrypoint": HAPROXY_COMPATIBILITY_ENTRYPOINT,
-        "framework_entrypoint_role": "compatibility-only",
-        "host_contract_owner": "parent",
-        "evidence_types": ("event",),
-        "parent_runtime_entrypoint": (_HAPROXY_SMOKE_ENTRYPOINT),
-        "parent_make_target": "smoke-haproxy",
-        "capability_promotion": "not-permitted",
-    },
     HAPROXY_NATIVE_HTX_ADAPTER_ID: {
         "adapter_id": HAPROXY_NATIVE_HTX_ADAPTER_ID,
         "integration_mode": "native-htx-filter",
@@ -138,7 +126,7 @@ HAPROXY_ADAPTER_CATALOG: dict[str, dict[str, Any]] = {
 }
 
 # ADAPTERS is the selected closed five-connector profile view. It must never
-# select the native HTX identity for the SPOE/SPOP compatibility entrypoint.
+# transfer retired compatibility receipts to the retained HTX identity.
 ADAPTERS: dict[str, dict[str, Any]] = {
     "apache": {
         "adapter_id": "apache-native-httpd-module",
@@ -834,25 +822,13 @@ def haproxy_adapter_identity(
 
 
 def _validate_haproxy_adapter_catalog() -> None:
-    """Keep SPOP and HTX identities explicit, unique, and non-promoting."""
+    """Keep the retained HTX identity explicit, unique, and non-promoting."""
     expected_ids = (
-        HAPROXY_SPOE_SPOP_ADAPTER_ID,
         HAPROXY_NATIVE_HTX_ADAPTER_ID,
     )
     if tuple(HAPROXY_ADAPTER_CATALOG) != expected_ids:
         raise _contract_error("HAProxy adapter catalog has an unexpected identity set")
     expected_records: Mapping[str, Mapping[str, object]] = {
-        HAPROXY_SPOE_SPOP_ADAPTER_ID: {
-            "integration_mode": "spoe-spop-agent",
-            "lifecycle_scope": "compatibility-smoke",
-            "framework_entrypoint": HAPROXY_COMPATIBILITY_ENTRYPOINT,
-            "framework_entrypoint_role": "compatibility-only",
-            "host_contract_owner": "parent",
-            "evidence_types": ("event",),
-            "parent_runtime_entrypoint": (_HAPROXY_SMOKE_ENTRYPOINT),
-            "parent_make_target": "smoke-haproxy",
-            "capability_promotion": "not-permitted",
-        },
         HAPROXY_NATIVE_HTX_ADAPTER_ID: {
             "integration_mode": "native-htx-filter",
             "lifecycle_scope": "full-lifecycle",
@@ -890,16 +866,16 @@ def _validate_haproxy_adapter_catalog() -> None:
             )
         haproxy_adapter_identity(adapter_id, adapter["integration_mode"])
 
-    if HAPROXY_SELECTED_ADAPTER_ID != HAPROXY_SPOE_SPOP_ADAPTER_ID:
-        raise _contract_error("the five-connector HAProxy selection must use SPOE/SPOP")
+    if HAPROXY_SELECTED_ADAPTER_ID != HAPROXY_NATIVE_HTX_ADAPTER_ID:
+        raise _contract_error("the retained HAProxy catalog must select native HTX")
     _exact(
         HAPROXY_PROFILE_IDENTITY_MIGRATION,
         {
             "profile": PROFILE,
-            "legacy_adapter_id": HAPROXY_NATIVE_HTX_ADAPTER_ID,
-            "legacy_integration_mode": "native-htx-filter",
-            "replacement_adapter_id": HAPROXY_SPOE_SPOP_ADAPTER_ID,
-            "replacement_integration_mode": "spoe-spop-agent",
+            "legacy_adapter_id": HAPROXY_SPOE_SPOP_ADAPTER_ID,
+            "legacy_integration_mode": "spoe-spop-agent",
+            "replacement_adapter_id": HAPROXY_NATIVE_HTX_ADAPTER_ID,
+            "replacement_integration_mode": "native-htx-filter",
             "legacy_evidence_disposition": "reject-and-regenerate",
         },
         "HAProxy profile identity migration",
@@ -922,30 +898,16 @@ def _validate_haproxy_adapter_catalog() -> None:
             f"selected HAProxy adapter.{field}",
         )
 
-    entrypoint = selected["framework_entrypoint"]
-    if not isinstance(entrypoint, str):
-        raise _contract_error("selected HAProxy framework entrypoint is invalid")
-    entrypoint_text = secure_read_text(FRAMEWORK_ROOT / entrypoint)
-    runtime_entrypoint = selected["parent_runtime_entrypoint"]
-    if not isinstance(runtime_entrypoint, str):
-        raise _contract_error("selected HAProxy Parent runtime entrypoint is invalid")
-    _exact(
-        runtime_entrypoint,
-        _HAPROXY_SMOKE_ENTRYPOINT,
-        "selected HAProxy logical runtime entrypoint",
-    )
-    dispatch = 'connector_smoke_run haproxy "$TEST_ROOT/connector_suite/adapters/haproxy/harness/run_haproxy_smoke.sh"'
-    if dispatch not in entrypoint_text:
-        raise _contract_error(
-            "HAProxy Framework entrypoint does not dispatch SPOE/SPOP"
-        )
-    if "run_haproxy_htx_runtime.sh" in entrypoint_text:
-        raise _contract_error(
-            "HAProxy Framework entrypoint must not dispatch native HTX"
-        )
+    _exact(selected["framework_entrypoint"], None, "HTX has no qualified legacy CRS entrypoint")
+    _exact(selected["framework_entrypoint_role"], "not-applicable", "HTX legacy CRS role")
+    _exact(selected["parent_runtime_entrypoint"],
+        "connectors/haproxy/harness/run_haproxy_htx_runtime.sh",
+        "retained Parent HTX runtime entrypoint")
 
 
 def _validate_adapter(connector: str) -> None:
+    if connector == "haproxy":
+        raise _contract_error("unavailable: the legacy CRS HAProxy cell retired with SPOP; separate HTX CRS qualification remains open")
     adapter = _mapping(ADAPTERS[connector], f"adapter {connector}")
     _exact_keys(
         adapter,

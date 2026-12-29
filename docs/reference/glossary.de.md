@@ -17,13 +17,13 @@ Begriff beim ersten Auftreten zusätzlich kurz lokal erklären.
 | ext_authz | Envoy-Filter/Integrationsmodus für externe Autorisierung. |
 | ext_proc | Envoy-Filter/Integrationsmodus für externe Verarbeitung. |
 | Full Lifecycle | Ein kausal verknüpfter P1–P4-Connector-Lauf mit erforderlicher Evidence und Validierung, nicht nur ein Build- oder Starter-Check. |
-| HTX | Interne HAProxy-HTTP-Repräsentation, die kompatible Filter verwenden. |
+| HTX | Interne HAProxy-HTTP-Repräsentation kompatibler Filter; `haproxy-htx` ist das einzige aktive HAProxy-Profil. |
 | Late Intervention | Eine Entscheidung nach früherer Request- oder Response-Verarbeitung; ohne kausale Phase-Evidence darf sie nicht behauptet werden. |
 | No-CRS | Testmodus, der nur lokale Fallregeln ohne OWASP CRS lädt. |
 | P1 / P2 / P3 / P4 | Request-Header, Request-Body, Response-Header und Response-Body / späte Response-Verarbeitung im Framework-Katalog. |
 | Promotion | Eine validierte Änderung von einer beobachteten Evidence-Klasse zu einem stärkeren bewiesenen Status. Promotion wird durch Richtlinien kontrolliert. |
 | QUIC | UDP-basierter sicherer Transport für HTTP/3. Bei einer Behauptung braucht er explizite Beobachtungs-Evidence. |
-| SPOE / SPOA / SPOP | HAProxy Stream Processing Offload Engine, ihr Agent und ihr Protokoll. |
+| SPOE / SPOA / SPOP | Historische HAProxy Stream Processing Offload Engine, ihr Agent und Protokoll. Das Projekt entfernte diesen Pfad am 2026-12-29; Runner/Builder/Selektoren sind nicht verfügbar. HTX bleibt aktiv, mit insgesamt neun Profilen und vollständiger Abnahme 0/9. |
 | TTFB | Time to first byte: Zeit bis das erste Response-Byte beobachtbar wird. |
 | UDS | Unix domain socket: lokaler IPC-Endpunkt, der durch einen Dateisystempfad repräsentiert wird. |
 | Upstream | Dienst oder Server hinter Proxy/Connector, der die ursprüngliche Response liefert. |

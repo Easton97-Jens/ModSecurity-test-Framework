@@ -140,14 +140,6 @@
     {
       "required": ["connector", "adapter_id", "integration_mode"],
       "properties": {
-        "connector": {"const": "haproxy"},
-        "adapter_id": {"const": "haproxy-spoe-spop-agent"},
-        "integration_mode": {"const": "spoe-spop-agent"}
-      }
-    },
-    {
-      "required": ["connector", "adapter_id", "integration_mode"],
-      "properties": {
         "connector": {"const": "envoy"},
         "adapter_id": {"const": "envoy-ext-proc-service"},
         "integration_mode": {"const": "ext_proc"}

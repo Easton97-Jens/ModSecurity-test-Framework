@@ -2,6 +2,16 @@
 
 **Sprache:** [English](README.md) | Deutsch
 
+## Aktueller HAProxy-Umfang, 2026-12-29
+
+SPOP ist aus aktiver Ausführung und Auswahl entfernt. Natives HTX bleibt eines
+von neun kanonischen Produktprofilen; vollständige Abnahme bleibt **0/9**.
+Für die erhaltene native Lane `connector_native_tests.haproxy_direct_native` nutzen.
+`haproxy_native.py` bietet gemeinsame Prüfer ohne eigenständigen Agent-Fallback.
+Alte SPOP-Belege bleiben historisch und qualifizieren kein HTX. Die alte HAProxy-
+CRS-Zelle ist bis zu einer eigenen echten HTX-CRS-Qualifikation nicht verfügbar.
+Frühere datierte Zähler unten beschreiben ausschließlich ihre damalige Auswahl.
+
 ## Aktuelle Integration der rust-Basis, 2026-12-27
 
 Das Legacy-C-Inventar wählt77 Ausführungsselektoren mit100 Fällen unter der
@@ -40,10 +50,8 @@ ON_DEMAND_TESTS=1 python connector_native_tests/run.py \
 | `envoy-bridge` | Allow, Header-Deny und URI-Deny |
 | `lighttpd-bridge` | Starter-Capability und nicht promotender Probevertrag |
 | `traefik-decision-service` | Allow, URI-Deny und Header-Deny |
-| `haproxy-spoa-starter` | Allow, lokales Deny und ungültiger Request |
 | `traefik-engine` | Protokollparsing und Eigentum des privaten Listeners |
 | `haproxy-modsecurity-binding` | Native Regeln, Request-/Body- und Lifecycle-Prüfungen |
-| `haproxy-spop-runtime` | SPOP-Framing, Queue, Fehler, Deadlines und Cleanup |
 
 `traefik-engine` benötigt zusätzlich `--socket-parent` mit einem vorhandenen
 kurzen externen Elternverzeichnis. Der Runner erzeugt dort ein eigenes privates
@@ -136,7 +144,10 @@ lassen die Probe scheitern. Tatsächliche Fallausführung ist eine eigene
 Abnahmeschicht gegenüber Guard-Tests; diese Parser-Probe qualifiziert keinen
 Connector-Lauf im Host.
 
-## Native Rust-HAProxy-SPOP-/HTX-Lane
+## Historische retirierte Rust-HAProxy-SPOP-/HTX-Lane
+
+Dieser frühere Entrypoint ist retiriert. Die folgende Checkpointbeschreibung und
+der Befehl sind historisch, keine aktive Ausführung oder aktuelle Qualifikation.
 
 `haproxy_native.py` wählt `CONNECTOR_TEST_PROFILE=haproxy-rust-spop-htx-native`.
 Sie startet echtes HAProxy mit Parents Rust-HTX-Response-Companion-Filter,

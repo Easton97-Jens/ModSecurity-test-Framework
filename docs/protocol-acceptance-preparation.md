@@ -3,11 +3,16 @@
 **Language:** English | [Deutsch](protocol-acceptance-preparation.de.md)
 
 These opt-in preparation adapters cover native NGINX H2/H3/h2c and separate
-Apache, HAProxy HTX/SPOP-companion, Envoy ext_proc, Envoy ext_authz-companion,
+Apache, HAProxy HTX, Envoy ext_proc, Envoy ext_authz-companion,
 Traefik ForwardAuth-companion and native Traefik H2 paths without changing
-the 100-case standard selection. Comprehensive
+the active standard selection. Comprehensive
 acceptance remains **NOT_RUN**. This document does not declare
 `READY_FOR_FULL_ACCEPTANCE` or promote a connector capability.
+
+Current scope after SPOP retirement, 2026-12-29: nine canonical profiles,
+HAProxy HTX retained, full-profile acceptance **0/9**. Removed SPOP builders,
+observer runners and profiles are not selectable; historical SPOP evidence is
+not HTX qualification. This preparation adds no host, MSRV or version-upgrade result.
 
 ## Scope and registration
 
@@ -147,16 +152,17 @@ limit rejection and a rule deny retain distinct causes.
 | --- | --- | --- |
 | `apache_h2_` | Apache native module | `connector_suite/adapters/apache/harness/apache_h2_acceptance.py` |
 | `haproxy_htx_h2_` | Local native HTX filter | `connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py` |
-| `haproxy_spop_htx_h2_` | SPOP request phases plus native HTX response companion | `connector_suite/adapters/haproxy/harness/haproxy_spop_h2_acceptance.py` |
 | `envoy_h2_` | Native streamed ext_proc | `connector_suite/adapters/envoy/harness/envoy_h2_acceptance.py` |
 | `envoy_ext_authz_h2_` | ext_authz plus response companion | `connector_suite/adapters/composite_harness/companion_h2_acceptance.py --adapter envoy_ext_authz_h2` |
 | `traefik_forwardauth_h2_` | ForwardAuth plus response companion | `connector_suite/adapters/composite_harness/companion_h2_acceptance.py --adapter traefik_forwardauth_h2` |
 | `traefik_native_h2_` | Native UDS middleware | `connector_suite/adapters/traefik/harness/traefik_native_h2_acceptance.py` |
 
-The original 32 IDs remain selected. The three separate profile paths add
-24 IDs; registration does not imply a successful host run. Together with the
+The following preparation totals are historical, from before SPOP retirement.
+They are not a current SPOP selection or a new host qualification.
+At that checkpoint, the original 32 IDs were selected. The three separate profile
+paths added 24 IDs; registration did not imply a successful host run. Together with the
 25 NGINX IDs and eight existing H2/H3 neighbour checks, the preparation scope
-contains 93 requested host executions and 89 distinct bare case IDs, plus three
+contained 93 requested host executions and 89 distinct bare case IDs, plus three
 separately counted Apache H1 regressions. Four NGINX names occur in both driver
 catalogs; their driver contracts and traffic variants must be stated explicitly.
 Repeated executions are not additional unique cases.
@@ -167,9 +173,8 @@ above. Apache accepts one full `--case-id`. The Native Traefik adapter requires
 adapters accept a scenario through `--case`. Envoy Strict requires
 `--late-action-policy strict --case phase4_strict`; its default selection runs
 the seven Safe-policy scenarios. Each adapter requires explicit external
-runtime and admitted binary/build inputs. The HAProxy build helpers
-`ci/provisioning/prepare-haproxy-h2-test-build.py` and
-`ci/provisioning/prepare-haproxy-spop-h2-test-build.py` build logging-only native
+runtime and admitted binary/build inputs. The HAProxy build helper
+`ci/provisioning/prepare-haproxy-h2-test-build.py` builds logging-only native
 observers from verified source copies. Production source bytes remain unchanged.
 Their manifests retain historical build identities, exact transformation and
 source/archive/library/binary hashes; reused outputs need fresh source admission.
@@ -182,12 +187,8 @@ Native access, Common rule/phase decisions and profile-specific transaction
 cleanup remain separate observations. A target must finish cleanup while the
 TLS connection is open and the peer is still held; host shutdown cannot supply
 that proof. Apache's test module observes actual mod_security request-context
-release from an APR pool cleanup. HTX observes its actual detach; SPOP additionally
-joins native handoff/claim/close using a SHA-256 handle witness without exporting
-the raw response handle. Early SPOP P1/P2 denies require zero phantom claims.
-The SPOP fixture sends explicit `Content-Length: 0` for empty H2 requests because
-its current NOTIFY ABI does not carry H2 END_STREAM; this is a visible product
-boundary, not proof of every possible H2 request-body framing.
+release from an APR pool cleanup. HTX observes its actual detach. The SPOP
+companion fixture is retired; its earlier observations remain historical.
 
 Each case checks Allow/Block, applicable request/response phase and exact rule,
 client-visible target outcome, active peer isolation, successful follow-up,

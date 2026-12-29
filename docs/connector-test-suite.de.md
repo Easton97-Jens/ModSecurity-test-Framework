@@ -2,6 +2,10 @@
 
 **Sprache:** [English](connector-test-suite.md) | Deutsch
 
+Aktueller Umfang, 2026-12-29: neun kanonische Profile, HAProxy HTX bleibt
+erhalten, vollständige Profilabnahme **0/9**. Aktuelle Auswahl-/Quellzahlen stehen
+im HTX-only-Quellenstand unten; datierte Zähler bleiben historisch.
+
 ## Integrationscheckpoint der eingehenden rust-Basis, 2026-12-27
 
 Das eingehende Legacy-C-Inventar wählte77 Ausführungsselektoren mit100 Fällen unter der
@@ -11,10 +15,10 @@ ergänzt echte Hostkontrollen und dokumentiert fünf Offline-Ausnahmen ausdrück
 Python ist auf3.15.3 festgelegt. Nach der Integration bestehen
 245 fokussierte Native-/Direktausführungs-/Quellprojektions-/Isolationskontrollen
 mit diesem tatsächlichen Interpreter. Historische Hostläufe werden dadurch nicht
-wiederholt; die zehn vollständigen Profile bleiben unabgenommen.
+wiederholt; die damals zehn vollständigen Profile blieben unabgenommen.
 
-Nach der separaten Sonar-Workflow-Bereinigung umfasst die aktuelle Legacy-Auswahl
-75 Selektoren/98 Fälle unter derselben Obergrenze. Der separate Rust-Vertrag
+Am anschließenden Sonar-Workflow-Checkpoint umfasste die Legacy-Auswahl
+75 Selektoren/98 Fälle unter derselben Obergrenze; aktuell sind es 70 Selektoren/92 Fälle. Der separate Rust-Vertrag
 unten besitzt dreizehn Kernfälle und einen On-Demand-Spezialisten; er wählt
 den Legacy-C-Katalog nicht aus.
 
@@ -99,21 +103,22 @@ authentifiziert werden.
 
 ### Beobachtetes Host-Verhalten priorisieren
 
-Das standardmäßige No-CRS-Inventar enthält je Host zwei Smoke-Fälle:
-eine erlaubte und eine blockierte Anfrage. NGINX nutzt das native H1-Modul
+Die erhaltenen No-CRS-Smoke-Auswahlen beobachten je eine erlaubte und eine
+blockierte Anfrage. Die alte HAProxy-Kompatibilitätszelle ist nach der Entfernung
+nicht verfügbar; der separate Direct-HTX-Originalfall-Caller ersetzt sie nicht automatisch. NGINX nutzt das native H1-Modul
 über den normalen isolierten Host-Runner. Das ist getrennt von der
 geschützten NGINX-Exact-Head-Suite für den Log-Callback. Im Parent-Checkout
 wählt `make test-no-crs` den No-CRS-Lauf aus,
-`make test-host-smoke` nur die sechs Smoke-Ausführungen mit Anfragen und
+`make test-host-smoke` die konfigurierten Smoke-Ausführungen mit Anfragen und
 `make runtime-smoke-nginx` nur die beiden NGINX-Fälle. Der reine Host-Lauf
 prüft nach einem Einzelfehler die verbleibenden Hosts weiter; die Regeln
 für Fehler und übersprungene Tests bleiben unverändert. Beides ist kein
 Nachweis für P2–P4 oder Produktionsreife.
 
 Die No-CRS-Auswahl enthält weiterhin reine Konfigurationsprüfungen. Diese
-schicken keine Anfragen und gelten nicht als Host-Beobachtung. Die kurzen
-Smoke-Läufe für HAProxy, Envoy, Traefik und lighttpd gelten weiterhin für
-ihre bisherigen Kompatibilitätsprofile, nicht für natives HTX, ext_proc,
+schicken keine Anfragen und gelten nicht als Host-Beobachtung. Frühere HAProxy-
+Kompatibilitätsergebnisse bleiben historisch. Die kurzen Smoke-Läufe für Envoy,
+Traefik und lighttpd gelten weiterhin für ihre bisherigen Kompatibilitätsprofile, nicht für natives HTX, ext_proc,
 native UDS oder gepatchtes lighttpd. Den getrennten nativen Lifecycle-Lauf
 startet der Parent explizit mit
 `make ON_DEMAND_TESTS=1 full-lifecycle-all-connectors` und den dort
@@ -128,11 +133,10 @@ kanonischen Nachweise und der gemeinsame Sechs-Connector-Kern geprüft.
 Nicht gewählte Katalogeinträge und historische Berichte bleiben getrennt
 und zählen nicht als Abdeckung dieses Laufs.
 
-Zwei interne Prüfungen bleiben verfügbar, laufen aber nicht mehr im
-Standard: eine synthetische HAProxy/SPOP-Beobachtung und das historische
-Konfigurations-Ledger. Im oben beschriebenen Connector-Kontext
-lassen sie sich mit `--on-demand --execution offline.haproxy-spop-observation`
-bzw. `--on-demand --execution offline.configuration-ledger` auswählen.
+Die synthetische HAProxy/SPOP-Offlinebeobachtung und ihr Selektor sind entfernt.
+Das historische Konfigurations-Ledger bleibt eine explizite Offlineprüfung
+außerhalb des Standardbudgets. Im Connector-Kontext oben wird es mit
+`--on-demand --execution offline.configuration-ledger` im Inventarrunner ausgewählt.
 Die kanonischen Discovery-, Limit-, Herkunfts-, Isolations- und
 Sicherheitsprüfungen bleiben bestehen.
 
@@ -569,3 +573,18 @@ Kindern über gRPC/H1. Die früheren reinen Quellenaussagen mit `NOT_RUN` und
 offenem Checkpoint behalten ihren historischen Cutoff. Integrierte Main-
 Quellen/Reader sind kein neuer Main-Hostlauf. Auto größer eins, HTTP-Pools,
 H2/H3, Reload- und Lastabnahme bleiben offen; Main-/Vollprofilabnahme bleibt 0/10.
+
+## Quellenstand nach SPOP-Entfernung, 2026-12-29
+
+SPOP ist aus aktiver Ausführung und Auswahl entfernt; natives HAProxy-HTX bleibt
+eines von neun kanonischen Profilen. Vollständige Abnahme bleibt **0/9**. Die alte
+HAProxy-CRS-Zelle ist bis zu einer eigenen echten HTX-CRS-Qualifikation nicht
+verfügbar. Alte SPOP-Ergebnisse oder Defaultfälle werden nicht übertragen.
+
+Das aktive Legacy-Inventar wählt70 Zeilen /92 Fälle mit1015 Offlinezeilen
+/2364 Fällen. Die Fallobergrenze bleibt100. Der getrennte Rust-Vertrag behält
+13 Kernzeilen plus eine Offline-Überlaufzeile. Sein Quellabschluss umfasst311
+Parentpfade plus124 Frameworkbindungen,435 Indizes je Zeile.16 originale native
+extrahierte Definitionen bleiben erhalten;53 SPOP-Definitionen sind entfernt.
+Dies sind Auswahl-/Quellfakten, keine Hostbelege. Frühere datierte Checkpoints
+behalten ihre damaligen Zähler, Quellpaare und Beleggrenzen.

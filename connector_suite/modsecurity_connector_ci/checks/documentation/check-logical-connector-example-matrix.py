@@ -22,16 +22,8 @@ PHASE4_MODE_TEMPLATE = "phase4_mode={variant}"
 REQUEST_BODY_MODE_STREAMING = "request_body_mode=streaming"
 RESPONSE_BODY_MODE_STREAMING = "response_body_mode=streaming"
 RUNTIME_CONFIG = "msconnector-runtime.conf"
-RESPONSE_COMPANION_MARKERS = {
-    "haproxy-spoe-spop": ("response-companion=native-htx", "response-companion-socket"),
-    "envoy-ext-authz": ("response_observer", RESPONSE_BODY_MODE_STREAMING),
-    "traefik-forwardauth": ("modsecurityResponseObserver", "socketPath"),
-}
-EXPECTED_PROFILES = frozenset({
-    "apache", "nginx", "haproxy-htx", "haproxy-spoe-spop", "envoy-ext-authz",
-    "envoy-ext-proc", "traefik-forwardauth", "traefik-native-uds", "lighttpd-stock",
-    "lighttpd-patched",
-})
+RESPONSE_COMPANION_MARKERS = {'envoy-ext-authz': ('response_observer', RESPONSE_BODY_MODE_STREAMING), 'traefik-forwardauth': ('modsecurityResponseObserver', 'socketPath')}
+EXPECTED_PROFILES = frozenset({'apache', 'nginx', 'haproxy-htx', 'envoy-ext-authz', 'envoy-ext-proc', 'traefik-forwardauth', 'traefik-native-uds', 'lighttpd-stock', 'lighttpd-patched'})
 
 
 def _files(directory: str, names: tuple[str, ...]) -> tuple[tuple[str, ...], ...]:
@@ -41,41 +33,7 @@ def _files(directory: str, names: tuple[str, ...]) -> tuple[tuple[str, ...], ...
 # Each tuple is (logical profile, per-variant files, required source-backed
 # materialization keys).  Tokens may be distributed over the files in a
 # variant; this models a real host config plus its engine/companion config.
-MATRIX = {
-    "apache": (_files("examples/apache", ("httpd.conf",)),
-                ("modsecurity_phase4_mode {variant}",)),
-    "nginx": (_files("examples/nginx", ("nginx.conf",)),
-               ("modsecurity_phase4_mode {variant}", "modsecurity_rules_file")),
-    "haproxy-htx": (_files("examples/haproxy", ("haproxy-htx.cfg",)),
-                    ("filter modsecurity-htx", "phase4-mode {variant}")),
-    "haproxy-spoe-spop": (_files("examples/haproxy/spoe-spop", ("haproxy.cfg", "spoa-agent.conf", "spoe.cfg")),
-                          ("filter spoe engine modsecurity", "response-companion=native-htx",
-                           "response-companion-socket", "response-companion-uid", "response-companion-gid",
-                          "phase4-mode {variant}")),
-    "envoy-ext-authz": (_files("examples/envoy/ext-authz", ("envoy.yaml.in", RUNTIME_CONFIG)),
-                        ("ext_authz", "response_observer", "request_body_mode=buffered",
-                         RESPONSE_BODY_MODE_STREAMING, PHASE4_MODE_TEMPLATE)),
-    "envoy-ext-proc": (_files("examples/envoy/ext-proc", ("envoy.yaml.in", "service.json", RUNTIME_CONFIG)),
-                       # Request-body hold transition: the per-variant
-                       # request-body mode is validated for cross-file
-                       # consistency instead of pinning `streaming`, so the
-                       # blocking variants may select the buffered hold
-                       # before and after the Parent flip.
-                       ("processing_mode", RESPONSE_BODY_MODE_STREAMING,
-                        PHASE4_MODE_TEMPLATE)),
-    "traefik-forwardauth": (_files("examples/traefik/forwardauth", ("traefik-static.yaml", "traefik-dynamic.yaml", "traefik-engine-service.conf")),
-                            ("forwardBody: true", "maxBodySize", "modsecurityResponseObserver", "socketPath",
-                             "request_body_mode=buffered", RESPONSE_BODY_MODE_STREAMING, PHASE4_MODE_TEMPLATE)),
-    "traefik-native-uds": (_files("examples/traefik/native-uds", ("traefik-static.yaml", "traefik-dynamic.yaml", "traefik-engine-service.conf")),
-                           ("modsecurityNative", "engineMode: uds", REQUEST_BODY_MODE_STREAMING,
-                            RESPONSE_BODY_MODE_STREAMING, PHASE4_MODE_TEMPLATE)),
-    "lighttpd-stock": (_files("examples/lighttpd/stock", ("lighttpd-backend.conf", "stock-sidecar.args", RUNTIME_CONFIG)),
-                       ("--listen", "--upstream", REQUEST_BODY_MODE_STREAMING, RESPONSE_BODY_MODE_STREAMING,
-                        PHASE4_MODE_TEMPLATE)),
-    "lighttpd-patched": (_files("examples/lighttpd/patched", ("lighttpd.conf", RUNTIME_CONFIG)),
-                         ("mod_msconnector", REQUEST_BODY_MODE_STREAMING, RESPONSE_BODY_MODE_STREAMING,
-                          PHASE4_MODE_TEMPLATE)),
-}
+MATRIX = {'apache': (_files('examples/apache', ('httpd.conf',)), ('modsecurity_phase4_mode {variant}',)), 'nginx': (_files('examples/nginx', ('nginx.conf',)), ('modsecurity_phase4_mode {variant}', 'modsecurity_rules_file')), 'haproxy-htx': (_files('examples/haproxy', ('haproxy-htx.cfg',)), ('filter modsecurity-htx', 'phase4-mode {variant}')), 'envoy-ext-authz': (_files('examples/envoy/ext-authz', ('envoy.yaml.in', RUNTIME_CONFIG)), ('ext_authz', 'response_observer', 'request_body_mode=buffered', RESPONSE_BODY_MODE_STREAMING, PHASE4_MODE_TEMPLATE)), 'envoy-ext-proc': (_files('examples/envoy/ext-proc', ('envoy.yaml.in', 'service.json', RUNTIME_CONFIG)), ('processing_mode', RESPONSE_BODY_MODE_STREAMING, PHASE4_MODE_TEMPLATE)), 'traefik-forwardauth': (_files('examples/traefik/forwardauth', ('traefik-static.yaml', 'traefik-dynamic.yaml', 'traefik-engine-service.conf')), ('forwardBody: true', 'maxBodySize', 'modsecurityResponseObserver', 'socketPath', 'request_body_mode=buffered', RESPONSE_BODY_MODE_STREAMING, PHASE4_MODE_TEMPLATE)), 'traefik-native-uds': (_files('examples/traefik/native-uds', ('traefik-static.yaml', 'traefik-dynamic.yaml', 'traefik-engine-service.conf')), ('modsecurityNative', 'engineMode: uds', REQUEST_BODY_MODE_STREAMING, RESPONSE_BODY_MODE_STREAMING, PHASE4_MODE_TEMPLATE)), 'lighttpd-stock': (_files('examples/lighttpd/stock', ('lighttpd-backend.conf', 'stock-sidecar.args', RUNTIME_CONFIG)), ('--listen', '--upstream', REQUEST_BODY_MODE_STREAMING, RESPONSE_BODY_MODE_STREAMING, PHASE4_MODE_TEMPLATE)), 'lighttpd-patched': (_files('examples/lighttpd/patched', ('lighttpd.conf', RUNTIME_CONFIG)), ('mod_msconnector', REQUEST_BODY_MODE_STREAMING, RESPONSE_BODY_MODE_STREAMING, PHASE4_MODE_TEMPLATE))}
 
 
 def _variant_files(root: Path, relative: tuple[str, ...]) -> tuple[Path, ...]:

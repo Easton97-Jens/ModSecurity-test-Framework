@@ -15,7 +15,7 @@ REPO_ROOT="$CONNECTOR_ROOT"
 ci_validate_https_runtime_url_config || exit 77
 
 runtime_component_require_locked_profile \
-    haproxy-spoe-spop \
+    haproxy-htx \
     "HAPROXY_VERSION=$HAPROXY_VERSION" \
     "HAPROXY_SOURCE_URL=$HAPROXY_SOURCE_URL" \
     "HAPROXY_SHA256=$HAPROXY_SHA256" || {

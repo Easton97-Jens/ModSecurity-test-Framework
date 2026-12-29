@@ -1,38 +1,32 @@
-"""On-demand actual Rust HAProxy HTX / SPOP / private MRC1 / native SDK lane.
+"""Shared source, event, physical-client and lifecycle guards for native HTX.
 
-This current-identity HTTP/1 fixture does not qualify pure native HTX, H2/H3,
-CPU workers, hard-hang isolation, complete CLI/configuration parity or load.
+Host execution is selected explicitly by haproxy_direct_native. This module
+provides no standalone agent, response observer or authorization fallback.
 """
 from __future__ import annotations
 
 import argparse
-from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import json
 import os
 from pathlib import Path
 import re
-import select
 import signal
 import socket
 import subprocess
 import struct
-import sys
-import tempfile
 import threading
 import time
 
 from connector_native_tests import rust_invoke
 from connector_native_tests.native_common import (
-    NativeLane, NativeLaneError, _artifact, _loaded_artifacts, _private_file,
+    NativeLane, NativeLaneError, _artifact,
 )
 from modsecurity_connector_ci.lib import active_test_inventory as active
 from modsecurity_test_framework.event_integrity import event_integrity_hash
 
-PROFILE = "haproxy-rust-spop-htx-native"
+PROFILE = "haproxy-rust-htx-direct-native"
 PREFIX = b"first:"
 TAIL = b"native-phase-4"
 ORDINARY = b"ordinary-response\n"
@@ -101,13 +95,13 @@ def verify_physical(observed, *, status=200, body=None, late=False, incomplete=F
 
 
 def verify_events(rows, *, run_id, host_pid, expected,
-                  integration_mode="spoe-spop-agent", transaction_pattern=None,
+                  integration_mode="native-htx-filter", transaction_pattern=None,
                   connector="haproxy"):
     groups = {}
     previous = 0
     for row in rows:
         identity = row.get("transaction_id", "")
-        if not re.fullmatch(transaction_pattern or rf"hpx-{host_pid}-[0-9]+", identity) or \
+        if not re.fullmatch(transaction_pattern or r"haproxy-htx-[0-9]+", identity) or \
                 row.get("connector") != connector or \
                 row.get("integration_mode") != integration_mode or row.get("run_id") != run_id:
             raise NativeLaneError("original native event provenance differs")
@@ -184,99 +178,6 @@ class Barrier:
         self.finish = threading.Event()
 
 
-class TransparentRelay:
-    """Bounded private byte relay; no MRC1 decoder, engine or fabricated reply.
-
-    The fixture pauses forwarding only after the actual HTTP client receives
-    native-inspected prefix bytes. EOF still closes the original upstream peer.
-    """
-    def __init__(self, path, upstream):
-        self.path, self.upstream = path, upstream
-        self.stall = threading.Event()
-        self.stopped = threading.Event()
-        self.lock = threading.Lock()
-        self.pairs = set()
-        self.threads = []
-        self.suppressed_bytes = 0
-        self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.listener.bind(str(path))
-        path.chmod(0o600)
-        info = path.lstat()
-        self.identity = (info.st_dev, info.st_ino)
-        self.listener.listen(8)
-        self.listener.settimeout(.1)
-        self.thread = threading.Thread(target=self.accept, name="haproxy-native-relay")
-        self.thread.start()
-
-    def accept(self):
-        while not self.stopped.is_set():
-            try:
-                client, _ = self.listener.accept()
-            except socket.timeout:
-                continue
-            except OSError:
-                return
-            with self.lock:
-                if len(self.pairs) >= 16:
-                    client.close()
-                    continue
-                self.pairs.add(client)
-            worker = threading.Thread(target=self.forward, args=(client,), name="haproxy-native-relay-peer")
-            self.threads.append(worker)
-            worker.start()
-
-    def forward(self, client):
-        upstream = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        try:
-            upstream.settimeout(1)
-            upstream.connect(str(self.upstream))
-            client.settimeout(1)
-            with self.lock:
-                self.pairs.add(upstream)
-            while not self.stopped.is_set():
-                readable, _, _ = select.select([client, upstream], [], [], .1)
-                for source in readable:
-                    data = source.recv(65536)
-                    if not data:
-                        return
-                    if self.stall.is_set():
-                        with self.lock:
-                            self.suppressed_bytes += len(data)
-                    else:
-                        (upstream if source is client else client).sendall(data)
-        except OSError:
-            # The real host deadline, peer close and shutdown paths can close
-            # either side. Native event/client checks determine their outcome.
-            pass
-        finally:
-            client.close()
-            upstream.close()
-            with self.lock:
-                self.pairs.discard(client)
-                self.pairs.discard(upstream)
-
-    def close(self):
-        self.stopped.set()
-        self.listener.close()
-        with self.lock:
-            peers = list(self.pairs)
-        for peer in peers:
-            try:
-                peer.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
-        self.thread.join(timeout=3)
-        for worker in self.threads:
-            worker.join(timeout=3)
-        if self.thread.is_alive() or any(worker.is_alive() for worker in self.threads):
-            raise NativeLaneError("private relay thread survived cleanup")
-        if self.path.exists():
-            info = self.path.lstat()
-            if (info.st_dev, info.st_ino) != self.identity:
-                raise NativeLaneError("private relay socket identity changed")
-            self.path.unlink()
-        return {"threads_gone": True, "socket_removed": not self.path.exists(),
-            "suppressed_bytes": self.suppressed_bytes}
 
 
 class Origin(ThreadingHTTPServer):
@@ -451,7 +352,6 @@ class Lane(NativeLane):
     def __init__(self, args, *, profile=PROFILE, prefix="haproxy-native-"):
         super().__init__(args, profile=profile, prefix=prefix, stop_signal=signal.SIGUSR1)
         self.children = []
-        self.relays = []
         self.native_pids = {}
         self.origin = None
         self.origin_thread = None
@@ -531,306 +431,8 @@ class Lane(NativeLane):
             time.sleep(.01)
         raise NativeLaneError(f"{name} readiness deadline")
 
-    def configuration_guards(self):
-        uid, gid = os.geteuid(), os.getegid()
-        options = f"response-companion-socket {self.socket_root}/configuration.sock response-companion-uid {uid} response-companion-gid {gid} phase4-mode safe"
-        prefix = "global\n    nbthread 1\ndefaults\n    mode http\n    timeout connect 1s\n    timeout client 2s\n    timeout server 2s\nfrontend config_guard\n    bind 127.0.0.1:19099\n    filter modsecurity-htx "
-        suffix = "\n    default_backend application\nbackend application\n    server app 127.0.0.1:19100\n"
-        cases = {"valid": (options, True),
-            "strict": (options.replace("phase4-mode safe", "phase4-mode strict"), False),
-            "direct-engine": (options + " rules-file /private/rules.conf", False),
-            "duplicate-uid": (options + f" response-companion-uid {uid}", False),
-            "signed-uid": (options.replace(f"response-companion-uid {uid}", f"response-companion-uid +{uid}"), False),
-            "zero-timeout": (options + " response-companion-timeout-ms 0", False)}
-        self.receipt["configuration_checks"] = []
-        for name, (value, success) in cases.items():
-            path = self.directory / f"guard-{name}.cfg"
-            _private_file(path, prefix + value + suffix)
-            self.input(path)
-            command = [str(self.host), "-c", "-f", str(path)]
-            with rust_invoke._open_log(self.directory / f"guard-{name}.stdout") as out:
-                with rust_invoke._open_log(self.directory / f"guard-{name}.stderr") as err:
-                    result = active._run_child(command, self.context.connector, self.environment, out, timeout=10, stderr=err)
-            self.receipt["configuration_checks"].append({"name": name, "exit_code": result, "expected_success": success})
-            if (result == 0) is not success:
-                raise NativeLaneError("actual native configuration control failed")
-            self.bindings()
 
-    def scenario(self, mode, *, native_limit=False, stop_agent=False, peer_timeout=False, disconnect=None):
-        label = disconnect + "-safe" if disconnect else "timeout-safe" if peer_timeout else "signal-safe" if stop_agent else "limit-safe" if native_limit else mode
-        abort_on_close = "    option abortonclose\n" if disconnect == "client" else ""
-        directory = self.directory / label
-        directory.mkdir(mode=0o700)
-        socket_path = self.socket_root / (label + ".sock")
-        events = directory / "events.jsonl"
-        rules = RULES.replace("SecResponseBodyLimit 1048576", "SecResponseBodyLimit 8") if native_limit else RULES
-        _private_file(directory / "rules.conf", rules)
-        _private_file(directory / "runtime.conf", f"enabled=on\nrules_file={directory}/rules.conf\nevent_path={events}\nrequest_body_mode=streaming\nresponse_body_mode=streaming\nphase4_mode={mode}\nresponse_companion_ttl=5000\nlate_intervention_timeout=4000\n")
-        self.input(directory / "rules.conf")
-        self.input(directory / "runtime.conf")
-        spop, front = free_port(), free_port()
-        environment = dict(self.environment, MSCONNECTOR_HAPROXY_SPOP_RUN_ID=self.directory.name)
-        agent_name = label + "-agent"
-        agent = self.launch(agent_name, [self.binary, "--config", directory / "runtime.conf",
-            "--listen", f"127.0.0.1:{spop}", "--companion-socket", socket_path,
-            "--io-timeout-ms", "1000"], environment)
-        self.ready(agent, spop, agent_name, service=True)
-        agent_pid = self.native_pid(agent, self.binary)
-        if socket_path.lstat().st_mode & 0o777 != 0o600:
-            raise NativeLaneError("actual agent or private socket differs")
-        mapped = _loaded_artifacts(agent_pid, self.receipt["artifacts"])
-        relay = None
-        filter_socket = socket_path
-        if peer_timeout:
-            filter_socket = self.socket_root / (label + "-relay.sock")
-            relay = TransparentRelay(filter_socket, socket_path)
-            self.relays.append(relay)
-        spoe = directory / "spoe.cfg"
-        _private_file(spoe, f'''[modsecurity]
-spoe-agent modsecurity-agent
-    groups request-check
-    option var-prefix modsec
-    register-var-names blocked action status redirect_url rule_id phase error response_handle
-    max-frame-size 65532
-    option continue-on-error
-    timeout hello 1s
-    timeout idle 10s
-    timeout processing 2s
-    use-backend be_spoa
-spoe-group request-check
-    messages check-request
-spoe-message check-request
-    args request_id=unique-id client_ip=src client_port=src_port server_ip=dst server_port=dst_port method=method path=path uri=url host=req.hdr(host) headers_bin=req.hdrs_bin headers=req.hdrs body=req.body body_len=req.body_size http_version=req.ver
-''')
-        self.input(spoe)
-        config = directory / "haproxy.cfg"
-        _private_file(config, f'''global
-    nbthread 1
-    tune.bufsize 65536
-    log stdout format raw local0
-defaults
-    mode http
-    log global
-    timeout connect 1s
-    timeout client 5s
-    timeout server 5s
-frontend rust_front
-    bind 127.0.0.1:{front}
-    unique-id-format hpx-%pid-%rt
-    log-format "rust-case=%[var(txn.rust_case)] transaction=%ID status=%ST termination=%tsc"
-    option http-buffer-request
-    filter spoe engine modsecurity config {spoe}
-    filter modsecurity-htx response-companion-socket {filter_socket} response-companion-uid {os.geteuid()} response-companion-gid {os.getegid()} response-companion-timeout-ms 1000 phase4-mode {mode}
-    http-request set-var(txn.rust_case) req.hdr(X-Rust-Case)
-    http-request send-spoe-group modsecurity request-check
-    http-request deny status 500 if !{{ var(txn.modsec.blocked) -m found }}
-    http-request deny status 403 if {{ var(txn.modsec.blocked) -m bool }}
-    default_backend application
-backend application
-{abort_on_close}    server app 127.0.0.1:{self.origin.server_port}
-backend be_spoa
-    mode spop
-    timeout connect 1s
-    timeout server 10s
-    server agent 127.0.0.1:{spop}
-''')
-        self.input(config)
-        self.stage(label + "-config", [self.host, "-c", "-f", config])
-        host_name = label + "-host"
-        host = self.launch(host_name, [self.host, "-db", "-f", config])
-        self.ready(host, front, host_name)
-        host_pid = self.native_pid(host, self.host)
-        late_path = "/client-cancel" if disconnect == "client" else "/upstream-close" if disconnect == "upstream" else "/late"
-        cases = [("late", late_path, b"", None, "GET", 200,
-            None if stop_agent or peer_timeout or disconnect else "abort_connection" if native_limit else "log_only", None, True)]
-        if not native_limit and not stop_agent and not peer_timeout and not disconnect:
-            cases = [
-                ("allow", "/allow", b"", None, "GET", 200, None, None, False),
-                ("p1", "/allow", b"", 1, "GET", 403, None, "884001", False),
-                ("p2", "/allow", b"stage=2", None, "POST", 403, None, "884002", False),
-                ("p3", "/p3", b"", None, "GET", 403, "deny", "884003", False),
-                ("redirect", "/redirect", b"", None, "GET", 302, "redirect", "884006", False),
-                *cases,
-                ("head", "/allow", b"", None, "HEAD", 200, None, None, False),
-                ("bodyless204", "/204", b"", None, "GET", 204, None, None, False),
-                ("bodyless304", "/304", b"", None, "GET", 304, None, None, False),
-                ("interim", "/interim", b"", None, "GET", 200, None, None, False),
-                ("interim-p3", "/interim-p3", b"", None, "GET", 403, "deny", "884003", False),
-                ("interim-late", "/interim-late", b"", None, "GET", 200, "log_only", "884004", True),
-                ("interim-coalesced", "/interim-coalesced", b"", None, "GET", 200, None, None, False),
-            ]
-        expectations = {}
-        checks = []
-        for short, path, body, stage, method, status, action, rule, late in cases:
-            name = label + "-" + short
-            barrier = Barrier() if late else None
-            if barrier:
-                self.origin.barriers[name] = barrier
-            midstream = []
-            def terminate_agent():
-                midstream.append(self.stop(agent_name, agent, signal.SIGTERM))
-            after_prefix = terminate_agent if stop_agent else relay.stall.set if relay else None
-            observed = exchange(front, name, path, body=body, stage=stage, method=method,
-                barrier=barrier, after_prefix=after_prefix, client_cancel=disconnect == "client")
-            if disconnect == "client":
-                deadline = time.monotonic() + 2
-                found = False
-                while time.monotonic() < deadline:
-                    if events.exists():
-                        with events.open("rb") as source:
-                            raw = source.read(1024 * 1024 + 1)
-                        if len(raw) > 1024 * 1024:
-                            raise NativeLaneError("native cancel evidence exceeds its bound")
-                        found = any(json.loads(line).get("event") == "client_cancel"
-                            for line in raw.splitlines(keepends=True) if line.endswith(b"\n"))
-                        if found:
-                            break
-                    time.sleep(.01)
-                barrier.finish.set()
-                if not found:
-                    raise NativeLaneError("actual client reset was not observed on its original native owner")
-            if relay:
-                relay.stall.clear()
-                if relay.suppressed_bytes == 0:
-                    raise NativeLaneError("peer-timeout fixture suppressed no actual IPC bytes")
-            incomplete = bool(native_limit or stop_agent or peer_timeout or disconnect) and late
-            self.receipt["http_observations"].append({"case": name, "body_length": len(observed["body"]),
-                **{key: observed[key] for key in ("status", "message_framing_complete", "first_byte_before_eos", "first_prefix_bytes")}})
-            expected_body = PREFIX + TAIL if late else (b"" if method == "HEAD" or status in (204, 304)
-                else (ORDINARY if action is None and status == 200 else None))
-            verify_physical(observed, status=status, body=expected_body, late=late, incomplete=incomplete,
-                location="https://example.test/next" if short == "redirect" else None)
-            phases = ["request_headers"]
-            if short != "p1": phases.append("request_body")
-            if short not in ("p1", "p2"): phases.append("response_headers")
-            if short not in ("p1", "p2", "p3", "interim-p3", "redirect"): phases.append("response_body")
-            expectations[name] = {"name": name, "phases": phases, "action": action,
-                "rule": rule if not late else (None if native_limit or stop_agent or peer_timeout or disconnect else "884004"),
-                "visible": 0 if incomplete else status, "http_status": status,
-                "error": "client_cancel" if disconnect == "client" else "upstream_disconnect" if disconnect == "upstream" else "body_limit" if native_limit and late else "connector_error" if stop_agent or peer_timeout else None,
-                "unfinished_response": bool(stop_agent or peer_timeout or disconnect), "midstream_teardown": midstream,
-                "response_bytes": len(PREFIX) if stop_agent or peer_timeout or disconnect
-                    else len(expected_body) if expected_body is not None and "response_body" in phases else None}
-            checks.append({"name": name, "status": observed["status"],
-                "body_length": len(observed["body"]),
-                **{key: observed[key] for key in ("message_framing_complete", "first_byte_before_eos", "first_prefix_bytes")}})
-        if not native_limit and not stop_agent and not peer_timeout and not disconnect:
-            def parallel(index):
-                name = label + f"-parallel-{index}"
-                return name, exchange(front, name, "/allow")
-            with ThreadPoolExecutor(max_workers=4) as executor:
-                parallel_results = list(executor.map(parallel, range(4)))
-            for name, observed in parallel_results:
-                verify_physical(observed, body=ORDINARY)
-                expectations[name] = {"name": name, "phases": ["request_headers", "request_body", "response_headers", "response_body"], "action": None, "rule": None, "visible": 200, "http_status": 200, "response_bytes": len(ORDINARY)}
-                checks.append({"name": name, "status": 200, "body_length": len(ORDINARY), "message_framing_complete": True})
-        if not stop_agent:
-            # A follow-up after late stop demonstrates admission/context recovery.
-            follow = label + "-follow"
-            observed = exchange(front, follow, "/health")
-            if observed["status"] != 200 or observed["body"] != b"ok" or not observed["message_framing_complete"]:
-                raise NativeLaneError("actual native follow-up failed")
-            expectations[follow] = {"name": follow, "phases": ["request_headers", "request_body", "response_headers", "response_body"], "action": None, "rule": None, "visible": 200, "http_status": 200, "response_bytes": 2}
-            checks.append({"name": follow, "status": 200, "body_length": 2, "message_framing_complete": True})
-        teardown = [self.stop(host_name, host, signal.SIGUSR1), self.stop(agent_name, agent, signal.SIGTERM)]
-        relay_cleanup = relay.close() if relay else None
-        if socket_path.exists():
-            raise NativeLaneError("private agent socket survived graceful shutdown")
-        associations = {}
-        log = (self.directory / f"{host_name}.stdout").read_text()
-        for name, identity, status in re.findall(r"rust-case=([a-z0-9-]+) transaction=(hpx-[0-9]+-[0-9]+) status=([0-9]+)", log):
-            if name in associations:
-                raise NativeLaneError("actual host log repeats request association")
-            associations[name] = (identity, int(status))
-        if set(associations) != set(expectations):
-            raise NativeLaneError("actual host case-to-transaction association is incomplete")
-        if any(associations[name][1] != case["http_status"] for name, case in expectations.items()):
-            raise NativeLaneError("actual host status differs from associated client observation")
-        expected = {associations[name][0]: case for name, case in expectations.items()}
-        raw = events.read_bytes()
-        if len(raw) > 1024 * 1024 or not raw.endswith(b"\n") or \
-                events.lstat().st_mode & 0o077:
-            raise NativeLaneError("native event file is not bounded/private/complete")
-        rows = [json.loads(line) for line in raw.splitlines()]
-        native = verify_events(rows, run_id=self.directory.name, host_pid=host_pid, expected=expected)
-        self.receipt["scenarios"].append({"name": label, "checks": checks,
-            "native_transactions": native, "original_event_count": len(rows),
-            "loaded_sdk": mapped, "teardown": teardown, "socket_removed": True,
-            "native_host_pid": host_pid, "native_agent_pid": agent_pid,
-            "host_wrapper_pid": host.pid, "agent_wrapper_pid": agent.pid,
-            "relay_cleanup": relay_cleanup})
-        self.bindings()
 
-    def execute(self):
-        review_path = self.input(self.args.haproxy_build_review)
-        if _artifact(review_path)["sha256"] != self.args.haproxy_build_review_sha256 or review_path.stat().st_size > 65536:
-            raise NativeLaneError("selected native build review differs or exceeds bound")
-        review = json.loads(review_path.read_text())
-        root = self.context.connector
-        contract_path = self.input(root / "connectors/haproxy/htx-overlay/version-contract.json")
-        builder = self.input(root / "modsecurity-connectors/haproxy/tools/build-native.py")
-        contract = json.loads(contract_path.read_text())
-        verify_review(review, self.binding, contract, _artifact(builder)["sha256"])
-        if review.get("cargo_lock_sha256") != sha256((root / "Cargo.lock").read_bytes()) or \
-                review.get("version_contract_sha256") != _artifact(contract_path)["sha256"]:
-            raise NativeLaneError("native host lock or version contract differs")
-        for name in ("haproxy", "rust_staticlib"):
-            record = review["artifacts"][name]
-            if _artifact(Path(record["path"])) != record:
-                raise NativeLaneError("reviewed native artifact differs")
-            self.input(Path(record["path"]))
-            self.receipt["artifacts"][name] = record
-        self.host = Path(review["artifacts"]["haproxy"]["path"])
-        self.stage("host-version", [self.host, "-vv"])
-        if not (self.directory / "host-version.stdout").read_text().startswith(f"HAProxy version {contract['version']}"):
-            raise NativeLaneError("actual HAProxy version differs")
-        self.stage("rust-compiler", ["rustc", "--version", "--verbose"])
-        compiler = (self.directory / "rust-compiler.stdout").read_text().strip()
-        if compiler != review["rust_compiler"]:
-            raise NativeLaneError("selected filter compiler differs from current invocation")
-        self.receipt.update(rust_compiler=compiler, host_build_review_sha256=_artifact(review_path)["sha256"])
-        self.stage("service-build", ["cargo", "build", "--locked", "-p", "modsecurity-connector-haproxy", "--bin", "haproxy_modsecurity_spoa"], timeout=300)
-        self.binary = (rust_invoke._cargo_target_dir(self.context) / "debug/haproxy_modsecurity_spoa").resolve(strict=True)
-        self.receipt["artifacts"]["module"] = _artifact(self.binary)
-        self.input(self.binary)
-        library = (Path(self.environment["MODSECURITY_LIB_DIR"]) / "libmodsecurity.so").resolve(strict=True)
-        self.receipt["artifacts"]["libmodsecurity"] = _artifact(library)
-        self.input(library)
-        self.stage("sdk-identity", ["cargo", "test", "--locked", "-p", "modsecurity-rs", "--test", "engine_lifecycle", "engine_is_libmodsecurity_3_0_18_or_newer", "--", "--exact", "--nocapture"], timeout=180)
-        diagnostic = (self.directory / "sdk-identity.stderr").read_text()
-        match = re.search(r"LIBMODSECURITY_RUNTIME_VERSION=([0-9]+\.[0-9]+\.[0-9]+)", diagnostic)
-        if match is None or match[1] != self.args.modsecurity_version:
-            raise NativeLaneError("actual modsecurity-rs SDK version differs")
-        self.receipt["sdk_identity_probe_version"] = match[1]
-        temporary = Path(os.environ["TMP_ROOT"]).resolve(strict=True)
-        active.validate_output_root(root, temporary)
-        self.socket_root = Path(tempfile.mkdtemp(prefix="hpx-", dir=temporary))
-        self.stage("host-context", [sys.executable, "-P", "-m", "modsecurity_connector_ci.runtime.common.hostruntime_preflight",
-            "--execution-context-only", "--connector", "haproxy", "--profile", PROFILE,
-            "--runtime-root", self.directory, "--output-dir", self.directory / "preflight",
-            "--uds-root", self.socket_root, "--uds-path", self.socket_root / "safe.sock"])
-        self.configuration_guards()
-        self.origin = Origin()
-        self.origin_thread = threading.Thread(target=self.origin.serve_forever, name="haproxy-native-origin")
-        self.origin_thread.start()
-        self.scenario("off")
-        self.scenario("safe")
-        self.scenario("safe", native_limit=True)
-        self.scenario("safe", stop_agent=True)
-        self.scenario("safe", peer_timeout=True)
-        self.scenario("safe", disconnect="client")
-        self.scenario("safe", disconnect="upstream")
-        if self.origin.errors:
-            raise NativeLaneError("actual fixture origin reported an error")
-        forwarded = Counter(row["case"] for row in self.origin.observed)
-        expected = Counter(check["name"] for scenario in self.receipt["scenarios"]
-            for check in scenario["checks"] if not check["name"].endswith(("-p1", "-p2")))
-        if forwarded != expected or any(row["original_request_id"] != "original-header" for row in self.origin.observed):
-            raise NativeLaneError("actual upstream requests/unchanged original headers differ")
-        self.receipt.update(status="PASS", http_count=sum(len(s["checks"]) for s in self.receipt["scenarios"]),
-            transaction_count=sum(len(s["native_transactions"]) for s in self.receipt["scenarios"]),
-            original_event_count=sum(s["original_event_count"] for s in self.receipt["scenarios"]))
-        return 0
 
     def cleanup(self):
         results = []
@@ -842,8 +444,6 @@ backend be_spoa
                 except (OSError, ValueError, subprocess.SubprocessError):
                     active._terminate_process_group(process)
                     results.append({"name": name, "forced": True})
-        for relay in self.relays:
-            relay.close()
         if self.origin is not None:
             for barrier in self.origin.barriers.values():
                 barrier.release.set()
@@ -867,12 +467,14 @@ backend be_spoa
             raise NativeLaneError("actual native resources survived or required forced cleanup")
 
 
-def main(argv=None, *, lane_factory=Lane):
+def main(argv=None, *, lane_factory=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--haproxy-build-review", type=Path, required=True)
     parser.add_argument("--haproxy-build-review-sha256", required=True)
     parser.add_argument("--modsecurity-version", required=True)
     args = parser.parse_args(argv)
+    if lane_factory is None:
+        parser.error("select the explicit haproxy_direct_native caller")
     lane = None
     code = 1
     previous = signal.signal(signal.SIGTERM, active._termination_requested)

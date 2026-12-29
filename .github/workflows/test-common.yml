@@ -121,7 +121,7 @@ jobs:
             tests.connector_adapter.test_direct_command_execution \
             tests.connector_adapter.test_direct_isolation_projection \
             tests.connector_adapter.test_envoy_direct_isolation \
-            tests.connector_adapter.test_haproxy_command_projection \
+            tests.connector_adapter.test_haproxy_htx_retirement \
             tests.connector_adapter.test_haproxy_native_lane \
             tests.connector_adapter.test_lighttpd_patched_native_lane \
             tests.connector_adapter.test_lighttpd_stock_native_lane
@@ -130,7 +130,7 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/connector_suite
           ON_DEMAND_TESTS: "1"
-          RUST_GUARD_PARENT_SHA: 028f61494071637d7862c1df55f1aebba7a83b51
+          RUST_GUARD_PARENT_SHA: ee4b14d4cf24c88e77db7bf98bdde952d56c8255
         run: |
           set -euo pipefail
           umask 077

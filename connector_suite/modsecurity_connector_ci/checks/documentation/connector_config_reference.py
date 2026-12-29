@@ -10,7 +10,6 @@ kept separate and carry their checked-in example as the source anchor.
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root
 from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_index, RUNTIME, runtime_file_defining
 
 from collections import defaultdict
 from dataclasses import dataclass
@@ -655,160 +654,16 @@ def extract_nginx(root: Path) -> list[dict[str, Any]]:
     return result
 
 
-def _haproxy_spop_option_details(
-    key: str, companion_keys: set[str]
-) -> tuple[str, str, str, str, str]:
-    value_type = "string/path"
-    allowed = "parser-supported compatibility value"
-    if key in {"port", "expected-status", "response-body-timeout", "spoe-timeout", "worker-count", "max-transactions", "response-companion-uid", "response-companion-gid"}:
-        value_type, allowed = "integer", "decimal integer"
-    elif key in {"debug", "enable-response-headers", "response-phases"}:
-        value_type, allowed = VALUE_TYPE_BOOLEAN, "on/off-style compatibility boolean"
-    elif key in {"mode", "fail-mode", "runtime-mode"}:
-        value_type = "compatibility policy string"
-    elif key == "response-companion":
-        value_type, allowed = VALUE_TYPE_ENUM, ALLOWED_VALUES_RESPONSE_COMPANION
-    elif key == "response-companion-socket":
-        value_type, allowed = VALUE_TYPE_PATH, "private UNIX-domain socket path"
-    effect = "SPOP compatibility-agent configuration; it is not a native HTX filter option."
-    if key in {"response-body-timeout", "response-phases", "enable-response-headers"}:
-        effect = "Compatibility response control. The selected SPOE messages do not supply a response body, so this is not native P4 support."
-    if key in companion_keys:
-        effect = "SPOP owner configuration for the required native-HTX MRC1 response companion. native-htx publishes one bounded opaque handle for HTX P3/P4 processing."
-    phase_relevance = "Compatibility request/response-header path only; no native response-body lifecycle claim."
-    security_relevance = "Compatibility logs, ports, rules, and fail policy require operator review; do not promote this path to the selected native core."
-    if key in companion_keys:
-        phase_relevance = "native-htx is the required P3/P4 companion for the logical HAProxy SPOE/SPOP profile; none rejects response-phase activation because raw SPOE/SPOP has no response EOS."
-        security_relevance = "The companion must use an explicit private UDS socket, matching service UID/GID, bounded protocol frames, and fail-closed opaque-handle correlation."
-    if key == "spoe-timeout":
-        allowed = "positive decimal milliseconds, 1..60000"
-        effect = "Bounds each SPOE/SPOP engine transaction; zero, negative, malformed, and over-limit values fail configuration parsing."
-    elif key == "worker-count":
-        allowed = "decimal integer, 2..64; worker-count * max-transactions <= 65536"
-        effect = "Bounds isolated concurrent SPOE/SPOP peer handlers; at least two workers keep a slow handshake from monopolising the accept loop."
-    elif key == "max-transactions":
-        allowed = "decimal integer, 1..4096; worker-count * max-transactions <= 65536"
-        effect = "Bounds transaction slots admitted by the SPOE/SPOP compatibility agent, including the combined worker/transaction cap."
-    elif key == "response-body-timeout":
-        allowed = "unsigned decimal milliseconds, 0..60000; must be 0 with response-companion=none"
-        effect = "Compatibility response control timeout; raw SPOE/SPOP does not carry a response body, so it is not a native P4 stream-idle limit."
-    return value_type, allowed, effect, phase_relevance, security_relevance
 
 
 def extract_haproxy(root: Path) -> list[dict[str, Any]]:
-    source = "connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c"
+    source = 'connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c'
     text = _read(root, source)
-    required = (HAPROXY_FILTER_NAME, "rules-file", "phase4-mode")
-    if any(token not in text for token in required):
-        raise ValueError("HAProxy HTX parser surface is incomplete")
-    common = {
-        "contexts": "The selected and checked-in native use is a HAProxy frontend. The local parser does not assert additional host scopes.",
-        "inheritance": "No connector-local inheritance callback is registered; each filter declaration owns one filter configuration.",
-        "merge_behavior": "No connector-local merge; filter arguments initialise a per-filter common configuration.",
-        "example": "examples/haproxy/safe/haproxy-htx.cfg",
-    }
-    result = [
-        _option("haproxy", f"filter {HAPROXY_FILTER_NAME}", "host_connector_directive", source,
-                "haproxy_modsecurity_htx_filter_keywords / haproxy_modsecurity_htx_filter_parse",
-                syntax="filter modsecurity-htx rules-file <path> [phase4-mode off|safe|strict]",
-                value_type="HAProxy filter declaration", allowed_values="one required rules-file argument; optional phase4-mode",
-                default="not applicable; a filter is active only when declared", default_source="native HTX keyword parser",
-                required=True, contexts=common["contexts"], inheritance=common["inheritance"], merge_behavior=common["merge_behavior"],
-                validation="The patched HAProxy parser rejects missing/unknown arguments; validate with haproxy -c -f <config>.",
-                phase_relevance="P1–P4 native HTX callbacks are attached only when this filter is declared.",
-                security_relevance="A stock HAProxy binary does not provide this keyword; do not silently substitute SPOE.",
-                runtime_effect="Registers the repository's native HTX filter and creates the config passed to the lifecycle callbacks.",
-                example_file=common["example"], description="Native HTX full-lifecycle filter declaration."),
-        _option("haproxy", "rules-file", "host_connector_directive", source,
-                "haproxy_modsecurity_htx_filter_parse / msc_rules_add_file",
-                syntax="rules-file <path>", value_type="path", allowed_values="one readable rules/configuration path",
-                default="none; required", default_source="native HTX parser requires rules-file",
-                required=True, contexts=common["contexts"], inheritance=common["inheritance"], merge_behavior=common["merge_behavior"],
-                validation="Missing argument or rule-load failure fails native filter initialisation.",
-                phase_relevance="Rules can evaluate P1–P4 through the declared HTX filter.",
-                security_relevance="Protect policy-file ownership and permissions.", runtime_effect="Loads rules with msc_rules_add_file during filter initialisation.",
-                example_file=common["example"], description="Required native HTX rule-file argument."),
-        _option("haproxy", "phase4-mode", "host_connector_directive", source,
-                "haproxy_modsecurity_htx_filter_parse / msconnector_parse_phase4_mode",
-                syntax="phase4-mode off | safe | strict", value_type="enum", allowed_values=ALLOWED_VALUES_PHASE4_MODE,
-                default=VALUE_OFF, default_source=DEFAULT_SOURCE_PHASE4_MODE,
-                required=False, contexts=common["contexts"], inheritance=common["inheritance"], merge_behavior=common["merge_behavior"],
-                validation="Unknown mode fails parsing. The selected host uses haproxy -c -f <config>.",
-                phase_relevance="P4 only. off preserves native HTX intervention handling; safe uses the non-disruptive late path; strict requests the supported host abort path.",
-                security_relevance="strict records an abort policy request but the native HTX path currently records host action not_attempted; it is not an abort guarantee.",
-                runtime_effect="Initialises common_config.phase4_mode for the filter.", example_file=common["example"], description="Native HTX late-P4 policy argument."),
-        _option("haproxy", "filter spoe", "compatibility", "examples/haproxy/compatibility-spoe/haproxy-request-only.cfg",
-                "compatibility-spoe example", syntax="filter spoe engine <name> config <file>", value_type="compatibility filter", allowed_values="HAProxy SPOE syntax only",
-                default="not part of the native HTX path", default_source=DEFAULT_SOURCE_COMPATIBILITY_EXAMPLE, required=False,
-                contexts="Compatibility frontend only", inheritance="not documented as native inheritance", merge_behavior="not part of native HTX merge", validation="Separate compatibility smoke/configuration only.",
-                phase_relevance="Compatibility request path; it is not a native HTX P3/P4 configuration.", security_relevance="Do not promote this historical path as the selected native core.",
-                runtime_effect="Routes to the separate SPOE/SPOP compatibility service.", example_file="examples/haproxy/compatibility-spoe/haproxy-request-only.cfg", description="Compatibility-only SPOE filter.", compatibility_only=True),
-    ]
-    # The SPOP runtime may keep its config parser in a private part or module.
-    # The parser body starts at the first config_set* helper definition.
-    compatibility_path = runtime_file_defining(root / RUNTIME, "int config_set(")
-    compatibility_source = compatibility_path.relative_to(root).as_posix()
-    compatibility_text = compatibility_path.read_text(encoding="utf-8")
-    parser_body = compatibility_text[definition_index(compatibility_text, "int config_set"):compatibility_text.index("static char *trim_in_place")]
-    retired_keys = {"request-body-limit", "response-body-limit", "body-limit-action"}
-    rejection = re.search(
-        r'if\s*\(strcmp\(key, "request-body-limit"\) == 0\s*\|\|\s*'
-        r'strcmp\(key, "response-body-limit"\) == 0\s*\|\|\s*'
-        r'strcmp\(key, "body-limit-action"\) == 0\)\s*\{(?P<body>[^{}]*)\}',
-        parser_body,
-    )
-    if (rejection is None or "fprintf(stderr," not in rejection["body"]
-            or "removed" not in rejection["body"] or "return -1;" not in rejection["body"]):
-        raise ValueError("HAProxy SPOP must explicitly reject retired connector body policy")
-    accepted_parser_body = parser_body[:rejection.start()] + parser_body[rejection.end():]
-    raw_compatibility_keys = list(dict.fromkeys(re.findall(r'"([a-z][a-z-]+)"', accepted_parser_body)))
-    if retired_keys.intersection(raw_compatibility_keys):
-        raise ValueError("HAProxy SPOP retains an accepting retired body-policy branch")
-    expected_compatibility_keys = {
-        "listen", "host", "port", "ready-file", "pid-file", "port-file", "log-file", "decision-log", "audit-log", "modsecurity-conf", "crs-root", "rules-file", "rules-dir", "mode", "fail-mode", "runtime-mode", "variant", "case", "response-companion", "response-companion-socket", "response-companion-uid", "response-companion-gid", "expected-status", "response-body-timeout", "spoe-timeout", "worker-count", "max-transactions", "debug", "enable-response-headers", "response-phases",
-    }
-    parser_literals = {"true", "yes", "on", "false", VALUE_OFF, "no"}
-    unexpected = set(raw_compatibility_keys) - expected_compatibility_keys - parser_literals
-    compatibility_keys = [key for key in raw_compatibility_keys if key in expected_compatibility_keys]
-    if set(compatibility_keys) != expected_compatibility_keys or unexpected:
-        raise ValueError(f"HAProxy SPOP parser/schema drift: missing={sorted(expected_compatibility_keys - set(compatibility_keys))}, unexpected={sorted(unexpected)}")
-    defaults = {
-        "host": "127.0.0.1", "mode": "block", "fail-mode": "closed", "runtime-mode": "production", "variant": "-", "log-file": "-",
-        "response-companion": "none", "response-body-timeout": "0", "spoe-timeout": "2000", "worker-count": "8", "max-transactions": "4096", "response-phases": "false",
-    }
-    for key in compatibility_keys:
-        companion_keys = {
-            "response-companion",
-            "response-companion-socket",
-            "response-companion-uid",
-            "response-companion-gid",
-        }
-        value_type, allowed, effect, phase_relevance, security_relevance = _haproxy_spop_option_details(key, companion_keys)
-        result.append(_option(
-            "haproxy", f"spoe-agent:{key}", "compatibility", compatibility_source, f"config_set(key={key})",
-            syntax=f"{key}=<value>", value_type=value_type, allowed_values=allowed,
-            default=defaults.get(key, "unset unless configured"), default_source="config_init() where stated; otherwise zero/empty initialization",
-            required=False, contexts="SPOE/SPOP compatibility agent key=value file", inheritance="No native HTX inheritance; one compatibility-agent config file.",
-            merge_behavior="No merge; config_set applies one parsed value.", validation=(
-                "spoe-timeout accepts only decimal milliseconds in 1..60000; worker-count accepts 2..64; "
-                "max-transactions accepts 1..4096; worker-count * max-transactions must not exceed 65536; "
-                "response-body-timeout accepts unsigned decimal milliseconds in 0..60000 and must be 0 with response-companion=none; "
-                "unknown keys and malformed values fail compatibility-agent configuration parsing."
-                if key in {"spoe-timeout", "worker-count", "max-transactions", "response-body-timeout"}
-                else "Unknown keys fail compatibility-agent configuration parsing."
-            ),
-            phase_relevance=phase_relevance,
-            security_relevance=security_relevance,
-            runtime_effect=effect, example_file="examples/haproxy/compatibility-spoe/modsecurity-agent.conf", description=effect,
-            compatibility_only=key not in companion_keys,
-        ))
-    result.append(_option(
-        "haproxy", "legacy-phase4-strict-abort", "compatibility", "examples/haproxy/compatibility-spoe/legacy-phase4-strict-abort.cfg", "disabled historical example",
-        syntax="legacy / disabled example", value_type="historical configuration", allowed_values="not an active selected option", default="not available", default_source="legacy example header", required=False,
-        contexts="Historical compatibility documentation only", inheritance=NOT_APPLICABLE, merge_behavior=NOT_APPLICABLE, validation="Do not use for native validation.",
-        phase_relevance="No selected response-body P4 path.", security_relevance="Never use as P4 or strict-abort evidence.", runtime_effect="Retained solely to explain retired compatibility material.",
-        example_file="examples/haproxy/compatibility-spoe/legacy-phase4-strict-abort.cfg", description="Disabled historical compatibility material.", implemented=False, compatibility_only=True, deprecated=True,
-    ))
+    required = (HAPROXY_FILTER_NAME, 'rules-file', 'phase4-mode')
+    if any((token not in text for token in required)):
+        raise ValueError('HAProxy HTX parser surface is incomplete')
+    common = {'contexts': 'The selected and checked-in native use is a HAProxy frontend. The local parser does not assert additional host scopes.', 'inheritance': 'No connector-local inheritance callback is registered; each filter declaration owns one filter configuration.', 'merge_behavior': 'No connector-local merge; filter arguments initialise a per-filter common configuration.', 'example': 'examples/haproxy/safe/haproxy-htx.cfg'}
+    result = [_option('haproxy', f'filter {HAPROXY_FILTER_NAME}', 'host_connector_directive', source, 'haproxy_modsecurity_htx_filter_keywords / haproxy_modsecurity_htx_filter_parse', syntax='filter modsecurity-htx rules-file <path> [phase4-mode off|safe|strict]', value_type='HAProxy filter declaration', allowed_values='one required rules-file argument; optional phase4-mode', default='not applicable; a filter is active only when declared', default_source='native HTX keyword parser', required=True, contexts=common['contexts'], inheritance=common['inheritance'], merge_behavior=common['merge_behavior'], validation='The patched HAProxy parser rejects missing/unknown arguments; validate with haproxy -c -f <config>.', phase_relevance='P1–P4 native HTX callbacks are attached only when this filter is declared.', security_relevance='A stock HAProxy binary does not provide this keyword; do not silently substitute SPOE.', runtime_effect="Registers the repository's native HTX filter and creates the config passed to the lifecycle callbacks.", example_file=common['example'], description='Native HTX full-lifecycle filter declaration.'), _option('haproxy', 'rules-file', 'host_connector_directive', source, 'haproxy_modsecurity_htx_filter_parse / msc_rules_add_file', syntax='rules-file <path>', value_type='path', allowed_values='one readable rules/configuration path', default='none; required', default_source='native HTX parser requires rules-file', required=True, contexts=common['contexts'], inheritance=common['inheritance'], merge_behavior=common['merge_behavior'], validation='Missing argument or rule-load failure fails native filter initialisation.', phase_relevance='Rules can evaluate P1–P4 through the declared HTX filter.', security_relevance='Protect policy-file ownership and permissions.', runtime_effect='Loads rules with msc_rules_add_file during filter initialisation.', example_file=common['example'], description='Required native HTX rule-file argument.'), _option('haproxy', 'phase4-mode', 'host_connector_directive', source, 'haproxy_modsecurity_htx_filter_parse / msconnector_parse_phase4_mode', syntax='phase4-mode off | safe | strict', value_type='enum', allowed_values=ALLOWED_VALUES_PHASE4_MODE, default=VALUE_OFF, default_source=DEFAULT_SOURCE_PHASE4_MODE, required=False, contexts=common['contexts'], inheritance=common['inheritance'], merge_behavior=common['merge_behavior'], validation='Unknown mode fails parsing. The selected host uses haproxy -c -f <config>.', phase_relevance='P4 only. off preserves native HTX intervention handling; safe uses the non-disruptive late path; strict requests the supported host abort path.', security_relevance='strict records an abort policy request but the native HTX path currently records host action not_attempted; it is not an abort guarantee.', runtime_effect='Initialises common_config.phase4_mode for the filter.', example_file=common['example'], description='Native HTX late-P4 policy argument.')]
     return result
 
 

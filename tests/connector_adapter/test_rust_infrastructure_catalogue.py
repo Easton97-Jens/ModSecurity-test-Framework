@@ -200,11 +200,11 @@ class RustInfrastructureCatalogueTests(unittest.TestCase):
         self.assertEqual(
             self.rust["connector_source_paths"], self.registry["source_policy"]["paths"]
         )
-        self.assertEqual(len(self.rust["connector_source_paths"]), 320)
-        self.assertEqual(len(self.rust["source_bindings"]), 128)
+        self.assertEqual(len(self.rust["connector_source_paths"]), 311)
+        self.assertEqual(len(self.rust["source_bindings"]), 124)
         for row in self.rust["executions"] + self.rust["offline_unit_exceptions"]:
             with self.subTest(execution=row["id"]):
-                self.assertEqual(row["sources"], list(range(448)))
+                self.assertEqual(row["sources"], list(range(435)))
         self.assertTrue(
             {
                 "modsecurity-connectors/apache/src/engine.rs",
@@ -242,12 +242,12 @@ class RustInfrastructureCatalogueTests(unittest.TestCase):
                 "modsecurity-connectors/traefik/wasm-mse1-handoff/src/transport.rs",
             }.issubset(self.rust["connector_source_paths"])
         )
-        self.assertEqual(len(self.legacy["executions"]), 75)
+        self.assertEqual(len(self.legacy["executions"]), 70)
         self.assertEqual(
-            sum(len(row["cases"]) for row in self.legacy["executions"]), 98
+            sum(len(row["cases"]) for row in self.legacy["executions"]), 92
         )
-        self.assertEqual(len(self.legacy["source_bindings"]), 523)
-        self.assertEqual(len(self.legacy["connector_source_paths"]), 234)
+        self.assertEqual(len(self.legacy["source_bindings"]), 494)
+        self.assertEqual(len(self.legacy["connector_source_paths"]), 79)
         self.assertEqual(active.HARD_CASE_LIMIT, 100)
         self.assertNotIn("supply.newer-go-preserved", self.rows)
         self.assertEqual(

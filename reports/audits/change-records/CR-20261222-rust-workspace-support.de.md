@@ -3925,3 +3925,74 @@ Daraus folgt kein zusätzlicher Apache-Host-PASS und keine Vollabnahme. Beide
 Fehlläufe und Targets bleiben erhalten, mit ungezwungenem Cleanup und ohne
 eigenen Restprozess. Kein neuer Lauf und keine gelockerte Byteassertion
 werden hieraus abgeleitet.
+
+
+### HAProxy SPOP entfernt und HTX erhalten, 2026-12-29
+
+Der Nutzer hat das aktive HAProxy-SPOP-/SPOA-Produkt ausdrücklich entfernt. Die
+Migration umfasst nun neun Profile mit vollständiger Abnahme **0/9**; der Entfall
+ist keine bestandene SPOP-Abnahme. Die Parent-Komponente
+`f677af4b8a6df810ac7f789e1912c1f7f3979cda` ist separat veröffentlicht und entfernt
+32 exklusive Dateien/zwei Binaries bei erhaltenen Registry-IDs, HTX und gemeinsamen
+Core-/MRC1-Verträgen. Ihr frischer Stable-Direct-HTX-Build sowie13 native Featuretests
+und strenges Clippy bestehen; neue tatsächliche Host-/MSRV-Ergebnisse bleiben separat.
+
+Framework entfernt63 exklusive aktive Quell-/Konfigurations-/Test-/Schemapfade und
+ergänzt ein funktionales Retirement-Guard-Modul. Der gemeinsame Native-Helfer bleibt:
+Direct-/Original-Caller sind bytegleich, alle17 Native-Testmethoden-ASTs und die
+vollständige Original-Testdatei mit11 Methoden unverändert. Die Factoryauswahl ist
+explizit; entfernte Profile und Receipts werden abgewiesen. Das H2-Bundle wählt
+ausschließlich den echten HTX-Adapter. Alte geschlossene HAProxy-No-CRS-/CRS-Einstiege
+melden unavailable vor Ergebnisproduktion oder Hoststart. Alte SPOP-Ergebnisse
+werden weder in HTX umbenannt noch in die Standardauswahl übertragen.
+
+Die aktuelle Auswahl enthält70 Ausführungen/92 Fälle sowie1015 Offline-Ausnahmezeilen
+mit2364 Fällen. Das Strukturremapping erhält13 Rust-Corezeilen plus eine Offlinezeile
+gegen311 Parentpfade und124 Frameworkbindungen (435 Indizes). Die Standardauswahl
+konsumiert494 Frameworkbindungen/79 Parentpfade. Native Extraktion erhält16 Definitionen
+mit Originalrevision/-Digests und entfernt53 SPOP-only-Definitionen. Dies sind Auswahl-/
+Quellzahlen, keine ausgeführten Host-Fallzahlen. Offizielle Binding-/Archivautoren und
+aktuelle Quellaufnahme warten zum Zeitpunkt dieses Eintrags noch auf den finalen Checkpoint.
+
+Beobachtete Quellprüfungen:50 Shared-/Retirement-/Collector-Units und45 gezielte H2-/
+CI-Quell-Units bestehen. Die reine Native-Rezept-Mitgliedschaft besteht1/1 gegen84
+verbleibende Eingaben, nachdem der Frameworkindex fünf exklusive C-Löschungen enthält.
+Der Workflow behält alle Action-/Token-/Gate-Einstellungen und27 unveränderte Funktions-
+ASTs; nur retirierte Captureeingaben ändern sich. Drei Produkt-/Rezept-Pythondateien
+sind Ruff-clean; ein breiterer expliziter Dateilauf behält74 alte Stilbefunde ohne neue.
+Daraus folgt keine Scanner-/Compilerkampagne.
+
+Nur die SPOP-Registrierungsrow entfällt aus Runtime-Lock und Generator; sämtliche HTX-/
+anderen Versions-, URL- und Digestwerte bleiben unverändert. Die funktionale CI-Testbasis
+wechselt von028 zur publizierten Parentf677 samt bestehenden Setupassertions. Produktpins,
+geschützte Updaterlogik und Workflowtests, Parent-Gitlink und MRTS bleiben unverändert.
+Bestehende Historie, Raw-Ergebnisse und quellgebundene Fehlläufe bleiben historisch.
+Finale Autorenprüfungen, Quellaufnahme, Hostprüfungen, MSRV und Integration in die beiden
+Entwurfs-PRs mit Ziel rust bleiben an diesem Zwischenstand ausdrücklich offen.
+
+
+### Beobachteter HTX-Retirement-Zwischenstand und offene gemischte Testvektoren
+
+Offizielle Default-/Rust-Bindingautoren und Archivprüfungen bestehen. Die vier
+repository-eigenen Dokumentationsziele bestehen nach Korrektur zweier Parent-
+Guideanker; auch der separate exakte Parent-CI-Bilingualchecker besteht bei
+unveränderten Kontrollen. Letzter reiner Parent-Dokumentationstip ist
+`ee4b14d4cf24c88e77db7bf98bdde952d56c8255`; seine Rust-/Builder-/Lockbytes sind
+identisch zum tatsächlichen HTX-Build. Zusätzlich bestehen17 Infrastruktur-
+methoden,5 CI-Setupmethoden und9 Retirementguards. Der letzte Guard erhält die
+bisherige Pflicht expliziter HAProxy-Adapter-/Integrationsidentität, nachdem
+der Katalog den zweiten Pfad verliert.
+
+Alle26 geänderten Pythondateien parsen. Default-Ruff besteht für21;75 Diagnosen
+in den übrigen5 stimmen mit exakten konservierten Baselinequellzeilen überein
+(vorher82), ohne neue Regelunterdrückung oder Undefined-Name-Befunde. Die frühere
+engere74-Diagnosen-Beobachtung bleibt oben als eigene Dateiauswahl erhalten.
+
+Dies bleibt ein Zwischenstand:13 gemischte Legacy-/OnDemand-Testmodule enthalten
+noch alte positive SPOP-Vektoren oder Source-Presence-Erwartungen. Sie werden
+gezielt abgeglichen; ihre Prüfungen für andere Profile/HTX/Phasen/Owner/Cleanup
+bleiben erforderlich. Sie gelten nicht als bestandene vollständige Testsuite;
+native Host-/aktuelle Quellaufnahme bleiben bis zum finalen Quellcheckpoint offen.
+Main-Parentf329 besteht separat beide Rust-CI-Jobs mit allen19 nativen gRPC-
+Methoden einschließlich des zuvor fehlgeschlagenen Kapazitäts-Recoveryfalls.
+Das ist CI-Nachweis für den eigenen Quellenhead. Vollständige Abnahme bleibt0/9.
