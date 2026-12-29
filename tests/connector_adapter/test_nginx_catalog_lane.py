@@ -95,7 +95,9 @@ def original_rows(selected, pid=123):
     template = json.loads((FRAMEWORK / "connector_suite/adapters/composite_harness/fixtures/h2-strict-metadata.json").read_text())["common"][0]
     result = []
     for index, case in enumerate(selected, 1):
-        action = "rate_limit" if case.expect["status"] == 429 else "deny"
+        # NG Common events retain the original Deny kind, including HTTP429.
+        # Host-dispatch status classification is a separate contract layer.
+        action = case.expect["intervention"]
         for sequence, event in enumerate(("engine_decision", "phase1_intervention", "transaction_cleanup"), 1):
             cleanup, outcome = event == "transaction_cleanup", event == "phase1_intervention"
             result.append(dict(template, connector="nginx", integration_mode="native-nginx-http-module",
@@ -196,7 +198,7 @@ class NginxOriginalEventTests(unittest.TestCase):
         self.assertEqual(readiness, 0)
         self.assertEqual(self.rows[3]["previous_event_hash"], self.rows[2]["event_hash"])
         self.assertEqual(self.rows[3]["sequence"], 1)
-        self.assertEqual(original[1]["events"][1]["requested_action"], "rate_limit")
+        self.assertEqual(original[1]["events"][1]["requested_action"], "deny")
         self.assertEqual(original[1]["events"][1]["actual_action"], "deny")
 
     def test_unknown_owner_run_or_access_pid_cannot_bind_original(self):
@@ -211,7 +213,7 @@ class NginxOriginalEventTests(unittest.TestCase):
     def test_method_uri_rule_or_actual_429_action_drift_fails_even_with_recomputed_hash(self):
         for index, field, value in ((0, "uri", "/changed"), (0, "method", "POST"), (0, "rule_id", "999"),
                                     (4, "actual_action", "rate_limit"), (4, "visible_http_status", 403),
-                                    (3, "requested_action", "deny")):
+                                    (3, "requested_action", "rate_limit")):
             with self.subTest(field=field, value=value):
                 rows = deepcopy(self.rows)
                 rows[index][field] = value
@@ -671,3 +673,35 @@ class NginxCatalogueProjectionPreparationTests(unittest.TestCase):
                     self.assertEqual(observed["stages"], ["host-version", "module-producer", "module-loader", "preflight"])
                 finally:
                     os.umask(previous_umask)
+
+
+class NginxRequestedDenyContractTests(unittest.TestCase):
+    def test_original_429_deny_request_is_preserved_in_engine_and_host_events(self):
+        selected = catalog.selection(list(CASES), FRAMEWORK)
+        self.assertEqual(selected[1].expect["intervention"], "deny")
+        self.assertEqual(selected[1].expect["status"], 429)
+        rows = original_rows(selected)
+        self.assertEqual([row["requested_action"] for row in rows[3:5]], ["deny", "deny"])
+        try:
+            originals, readiness = catalog.original_events(selected, rows, access_rows(selected),
+                run_id="original-unit", workers={123})
+        except NativeLaneError as error:
+            self.fail("original NG Deny events at429 must be accepted: " + str(error))
+        self.assertEqual((len(originals), readiness), (2, 0))
+        self.assertEqual([row["rule_id"] for row in originals[1]["events"][:2]], ["1100002", "1100002"])
+        self.assertEqual([row["http_status"] for row in originals[1]["events"][:2]], [429, 429])
+        self.assertEqual(originals[1]["events"][1]["actual_action"], "deny")
+
+    def test_rehashed_429_rate_limit_request_is_rejected_at_each_original_event(self):
+        selected = catalog.selection(list(CASES), FRAMEWORK)
+        for indices in ((3,), (4,), (3, 4)):
+            with self.subTest(mutated_event_indices=indices):
+                rows = original_rows(selected)
+                for index in indices:
+                    rows[index]["requested_action"] = "rate_limit"
+                rows = rehash(rows)
+                groups = catalog.native_common._validate_events(rows, "original-unit", {123})
+                self.assertEqual(len(groups), 2)
+                with self.assertRaises(NativeLaneError):
+                    catalog.original_events(selected, rows, access_rows(selected),
+                        run_id="original-unit", workers={123})

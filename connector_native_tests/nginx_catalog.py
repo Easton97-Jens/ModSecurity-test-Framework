@@ -239,10 +239,10 @@ def original_events(selected, rows, access, *, run_id, workers):
                 "original phase1 event sequence/request differs")
         require(all(events[0].get(key) == value for key, value in {
             "phase": "request_headers", "rule_id": str(case.expect["rule_id"]),
-            "http_status": case.expect["status"], "requested_action": "rate_limit" if case.expect["status"] == 429 else "deny"}.items()),
+            "http_status": case.expect["status"], "requested_action": "deny"}.items()),
             "original engine rule/phase/status differs")
         require(all(events[1].get(key) == value for key, value in {
-            "phase": "request_headers", "requested_action": "rate_limit" if case.expect["status"] == 429 else "deny", "actual_action": "deny",
+            "phase": "request_headers", "requested_action": "deny", "actual_action": "deny",
             "transport_result": "http_status", "visible_http_status": case.expect["status"],
             "connection_aborted": False, "client_disconnected": False, "upstream_disconnected": False}.items()),
             "original NGINX deny host action differs")

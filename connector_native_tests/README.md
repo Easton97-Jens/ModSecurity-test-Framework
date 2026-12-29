@@ -1403,3 +1403,72 @@ existing native SDK uses system PCRE; complete dependency/configuration closure,
 unbuffered paths, disruptive physical actions and full profiles remain open.
 No COMMIT/HostOutcome is inferred. The old zero-native SDK mode is unchanged.
 Full-profile acceptance remains 0/10.
+
+
+### Original NGINX HTTP/1 cases: requested Deny correction (2026-12-29)
+
+The earlier catalogue wording that the original429 rule should request
+`rate_limit` is superseded by this correction. The actual Rust emitter preserves
+`DecisionKind::Deny`: both `engine_decision` and `phase1_intervention` request
+`deny`, including HTTP429, and the host event retains `actual_action=deny`.
+The separate host-dispatch classification of status429 does not change that
+original engine action. The unchanged original YAML intervention and rule1100002
+are deny. Only the two expected `requested_action` fields in this explicit
+two-case caller are corrected; no generic RateLimit, Rust, Core or SDK code
+changes. The original403/429 inputs, headers, rules, preamble, audit IDs1100001/2,
+phase, status, PID/owner joins, FNV chains, event counts and normal-P5 guards
+remain strict. The previous explicit public-directory chmod fix remains.
+
+The retained execution history has three distinct results:
+
+- The first public invocation was `BLOCKED77` at worker-read preflight, with
+  zero NGINX masters, original HTTP requests or native transactions.
+- The first Root Canonical invocation failed because child umask0077 made
+  cloned public fixture files0600. A small real clone reproduced0077/0600 and
+ 0022/0644 with identical bytes; the subsequent Canonical v2 under0022 passed
+  without a product or test-guard change. Both results remain retained.
+- The separately authorized1.31.11/Rust1.100.1 retest passed preflight and sent
+  the two original requests. It retained complete403/154-byte and429/170-byte
+  bodies, both original body/audit assertions, six FNV-valid events and two
+  normal P5 cleanups. It still ended `FAIL` on the incorrect caller expectation.
+  No origin counter was retained in that failure summary, so `Origin0` and a
+  lane `PASS` are unproved. The other three cohorts remain `NOT_RUN`.
+
+The actual retest producers remain Parent
+`38f93835b7ebf167b64beaf0a78b402f2693831b` / Framework
+`c6cc483a7daaa454d7333c72d6df1535a070c643`; these later source-only changes do not
+qualify a new host run. The43-file raw manifest has SHA256
+`40db5cdbadde1889fd3ab1359b768d53c9d5a238cc692a2712984b6e8af190d0`;
+the independent diagnosis has SHA256
+`b70a91f7bfba84cf838b42e4bdd5d973f5f40f47da9e618f2922e29eb701a301`.
+Master exit and owned process/projection/port cleanup passed in the retained
+failing run. No native product bug or successful lane is inferred.
+
+Two new source tests first fail on the unchanged caller: true original429 Deny
+events are rejected, while changing both action fields to `rate_limit` with a
+valid recomputed FNV chain is wrongly accepted. Identical new test-method bytes
+then pass after the two-field fix, including negative checks of each event and
+both events together. The synthetic helper now uses the original deny
+intervention; two existing assertions follow that correction, while48 other
+old test methods remain byte-identical. All52 focused source methods, Ruff,
+syntax/import and official inventory/archive checks pass. The official author
+refreshes only the real caller digest.126 Framework plus311 Root inputs still
+give437 references in each of14 unchanged Rust rows:13 core and1 offline.
+Default75 selectors/98 cases remain unchanged. The official archive now retains
+10209 definitions in767 sources.
+
+All eight readers retain their earlier bytes as history. Historical source
+snapshots, both public failures, earlier private failures, both Canonical
+results,128 old H3 raw files,28 old H3 failure files,6034 sealed targets and
+519/504 original stock source members remain retained. Rust source fingerprint
+`13d404008b8c63cacbb929d60170abf32d2518a7d64dd8ec68bd0983a3074098` and the
+original ELF/compiler/SDK identities remain unchanged. This source-only step
+performs no native/public-CLI/HTTP, Cargo/build or Canonical execution.
+
+- [x] Two-field caller correction with genuine same-test RED/GREEN evidence and
+  strict negative rehashed-action checks.
+- [ ] Independent source review, new source checkpoint and genuine Canonical,
+  then a separately authorized single retest.
+- [ ] Original-case matrix and full H1/profile acceptance; full migration remains
+  0/10. No production, heap or coverage qualification follows; coverage remains
+  `NOT_RUN` because the owned tool is absent.

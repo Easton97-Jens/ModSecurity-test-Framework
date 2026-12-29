@@ -1511,3 +1511,81 @@ Abhängigkeits-/Konfigurationshülle, ungepufferte Pfade, disruptive physische
 Aktionen und vollständige Profile bleiben offen. COMMIT/HostOutcome wird nicht
 abgeleitet. Der alte Null-Native-SDK-Modus bleibt gleich. Vollständige
 Profilabnahme bleibt 0/10.
+
+
+### Originale NGINX-HTTP/1-Fälle: Korrektur der angeforderten Deny-Aktion (2026-12-29)
+
+Die frühere Katalogaussage, die originale429-Regel müsse `rate_limit` anfordern,
+wird durch diese Korrektur ersetzt. Der tatsächliche Rust-Emitter erhält
+`DecisionKind::Deny`: Sowohl `engine_decision` als auch `phase1_intervention`
+fordern `deny` an, auch bei HTTP429; das Hostereignis behält
+`actual_action=deny`. Die getrennte Host-Dispatch-Klassifikation von Status429
+ändert diese originale Engine-Aktion nicht. Die unveränderte originale
+YAML-Intervention und Regel1100002 lauten deny. Ausschließlich die beiden
+erwarteten `requested_action`-Felder dieses ausdrücklich auf zwei Fälle
+begrenzten Callers werden korrigiert; generischer RateLimit-, Rust-, Core- und
+SDK-Code bleibt unverändert. Originale403/429-Eingaben, Header, Regeln, Präambel,
+Audit-IDs1100001/2, Phase, Status, PID/Owner-Zuordnung, FNV-Ketten, Ereigniszahlen
+und normale P5-Prüfungen bleiben streng. Die vorherige explizite chmod-Korrektur
+des öffentlichen Verzeichnisses bleibt erhalten.
+
+Die erhaltene Ausführungshistorie enthält drei getrennte Ergebnisse:
+
+- Der erste öffentliche Aufruf war bei der Worker-Lesevorprüfung `BLOCKED77`,
+  mit null NGINX-Mastern, originalen HTTP-Anfragen und nativen Transaktionen.
+- Der erste Root-Canonical-Aufruf scheiterte, weil die Kind-Umask0077 geklonte
+  öffentliche Fixturedateien auf0600 setzte. Ein kleiner realer Clone belegte
+ 0077/0600 und0022/0644 bei identischen Bytes; der anschließende Canonical v2
+  unter0022 bestand ohne Änderung an Produkt oder Testprüfung. Beide Ergebnisse
+  bleiben erhalten.
+- Der separat freigegebene Wiederholungslauf1.31.11/Rust1.100.1 bestand die
+  Vorprüfung und sendete beide originalen Anfragen. Er erhielt vollständige
+ 403/154-Byte- und429/170-Byte-Bodys, beide originalen Body-/Auditprüfungen, sechs
+  FNV-gültige Ereignisse und zwei normale P5-Bereinigungen. Er endete trotzdem
+  wegen der falschen Caller-Erwartung mit `FAIL`. In dieser Fehlerzusammenfassung
+  wurde kein Origin-Zähler erhalten; `Origin0` und ein Lane-`PASS` sind deshalb
+  unbelegt. Die anderen drei Kohorten bleiben `NOT_RUN`.
+
+Die tatsächlichen Produzenten dieses Wiederholungslaufs bleiben Parent
+`38f93835b7ebf167b64beaf0a78b402f2693831b` / Framework
+`c6cc483a7daaa454d7333c72d6df1535a070c643`; diese späteren reinen Quelländerungen
+qualifizieren keinen neuen Hostlauf. Das Rohmanifest mit43 Dateien hat SHA256
+`40db5cdbadde1889fd3ab1359b768d53c9d5a238cc692a2712984b6e8af190d0`;
+die unabhängige Diagnose hat SHA256
+`b70a91f7bfba84cf838b42e4bdd5d973f5f40f47da9e618f2922e29eb701a301`.
+Master-Ende und Bereinigung eigener Prozesse, Projektionen und Ports bestanden
+im erhaltenen fehlgeschlagenen Lauf. Daraus folgen weder ein nativer
+Produktfehler noch eine erfolgreiche Lane.
+
+Zwei neue Quelltests scheitern zuerst am unveränderten Caller: Echte originale
+429-Deny-Ereignisse werden verworfen, während die Änderung beider Aktionsfelder
+auf `rate_limit` mit gültig neu berechneter FNV-Kette fälschlich akzeptiert wird.
+Identische neue Testmethoden-Bytes bestehen nach dem Zweifeldfix, einschließlich
+Negativprüfungen jedes Ereignisses und beider Ereignisse zusammen. Der
+synthetische Helfer nutzt jetzt die originale deny-Intervention; zwei bestehende
+Assertions folgen dieser Korrektur, während48 andere alte Testmethoden
+byteidentisch bleiben. Alle52 gezielten Quellmethoden, Ruff, Syntax/Import sowie
+offizielle Inventar-/Archivprüfungen bestehen. Der offizielle Autor aktualisiert
+ausschließlich den tatsächlichen Caller-Digest.126 Framework- plus311
+Root-Eingaben ergeben weiterhin437 Referenzen je14 unveränderter Rust-Zeilen:
+13 Core und1 Offline. Standard75 Selektoren/98 Fälle bleiben unverändert. Das
+offizielle Archiv erhält jetzt10209 Definitionen in767 Quellen.
+
+Alle acht Reader behalten ihre vorherigen Bytes als Historie. Historische
+Quellsnapshots, beide öffentlichen Fehlerläufe, frühere private Fehler, beide
+Canonical-Ergebnisse,128 alte H3-Rohdateien,28 alte H3-Fehlerdateien,6034
+versiegelte Targets und519/504 originale Stock-Quellmitglieder bleiben erhalten.
+Rust-Quellfingerprint
+`13d404008b8c63cacbb929d60170abf32d2518a7d64dd8ec68bd0983a3074098` und die
+originalen ELF-/Compiler-/SDK-Identitäten bleiben unverändert. Dieser reine
+Quellschritt führt keine Native-/öffentliche CLI-/HTTP-, Cargo-/Build- oder
+Canonical-Ausführung durch.
+
+- [x] Zweifeldkorrektur des Callers mit echtem RED/GREEN-Nachweis identischer
+  neuer Tests und strengen Negativprüfungen neu gehashter Aktionen.
+- [ ] Unabhängiger Quellreview, neuer Quellcheckpoint und echter Canonical-Lauf,
+  danach ein separat freigegebener einzelner Wiederholungslauf.
+- [ ] Originalfallmatrix und vollständige H1-/Profilabnahme; die vollständige
+  Migration bleibt bei0/10. Daraus folgen keine Produktions-, Heap- oder
+  Coverage-Qualifikation; Coverage bleibt wegen des fehlenden eigenen Werkzeugs
+  `NOT_RUN`.
