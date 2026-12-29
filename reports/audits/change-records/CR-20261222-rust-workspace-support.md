@@ -2456,3 +2456,104 @@ paths, 14 execution/control rows, existing IDs/selectors and quotas stay intact.
 Ruff check/format, Python syntax, binding/archive checks, native documentation
 and both repository diff checks pass. These source receipts supersede the
 earlier preparation candidate without changing the retained runtime FAIL.
+
+### Four native NGINX H3 cohorts (2026-12-29)
+
+The bounded `nginx-rust-native-h3` result belongs to runtime producer Parent
+`be9a4b144c297ddb9baaf6a9e0305df4d6934b61` / Framework
+`693762adbee28d6df357afccbd3c3d0a6917fcad`, with unchanged native SDK 3.0.19
+through modsecurity-rs. All four selected stock-host/physical-compiler cohorts
+pass the synthetic H3 fixture, including its separate P3 redirect request.
+
+| Stock NGINX | Physical Rust | HTTP requests | Original native transactions | Common events | Normal cleanups |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1.31.11 | 1.100.1 | 20 | 19 | 91 | 19 |
+| 1.31.11 | 1.90.0 | 20 | 19 | 91 | 19 |
+| 1.30.9 | 1.100.1 | 20 | 19 | 91 | 19 |
+| 1.30.9 | 1.90.0 | 20 | 19 | 91 | 19 |
+| Total | Four cohorts | 80 | 76 | 364 | 76 |
+
+Eight verified TLS 1.3/ALPN h3 connections use actual UDP and retain eight
+original Strict/default-Off `StreamReset` events with code `0x102`. Sixteen
+initial/reloaded workers have captured kernel UID/GID 65534; eight distinct
+workers actually own native transactions. These counts describe observed
+workers and executing owners separately. Each original transaction has one
+normal cleanup. Common hash predecessors continue per worker, while transaction
+sequences remain separate; all 364 original event hashes are independently
+recomputed.
+
+All four cohorts observe P3 deny HTTP 403 with a complete 17-byte body and FIN,
+HEAD HTTP 200 with zero body bytes and FIN, and P3 redirect HTTP 307 with the
+fixed 164-byte stock entity, FIN and exact Location
+`https://redirect.invalid/keep%2Fbytes`. Safe returns the full 13-byte body;
+Strict/default-Off reset their request streams, while the unaffected stream,
+post-reset follow-up and traffic after reload pass. Trusted URI/stream/worker
+access records retain association with the original native transaction IDs.
+The client reset is a separate wire observation, not a new native reset event.
+
+The four Rust module productions have `fresh=false` in their actual Cargo
+records. Four Root build reviews bind physical compiler/ELF metadata, selected
+HTTP/3 ABI inputs, host/module/SDK artifacts and recorded live mappings. The
+existing Mainline stock host is explicitly reused read-only. Original stock
+source files remain byte-identical to their archives: 519 for 1.31.11 and 504
+for 1.30.9. This result does not rerun or requalify historical H1/H2 receipts.
+
+Independent read-only review passes at cutoff 2026-12-29T05:49:12.488446Z,
+receipt SHA256
+`8f6d068a9c28a1cdef2ce2a975202ecbd777b45835e8f47a508393fd30eb7978`.
+It reads all 128 runtime files, 774431 bytes, from evidence manifest SHA256
+`82c3b21e1a02608bbef9b4ca490c55b9d563caf14252a7b04b76e4c6c7514c71`.
+At that review cutoff all 17 bound source inputs match. The older 28-file
+runtime FAIL and 6034 sealed target files retain their exact paths, hashes,
+sizes and modes. Three separate setup refusals retain exits 2, 1 and 77, each
+with zero native hosts and zero HTTP requests. All 20 recorded host PIDs, four
+process groups and 12 UDP ports are absent; masters exit zero without forced
+termination, and private keys and worker projections are removed.
+
+Stored response lengths and SHA256 are compared against fixed source fixtures;
+separate raw response-body files and packet traces are unavailable. This is a
+bounded synthetic H3 result. Full protocol/version/configuration/fault/load,
+legacy/C differential and profile acceptance remain required; full migration
+acceptance stays 0/10. No VM identity, whole-heap bound or coverage percentage
+is established. Later Reader commits are not new host qualifications.
+
+Runtime binding details: Parent Rust source fingerprint
+`13d404008b8c63cacbb929d60170abf32d2518a7d64dd8ec68bd0983a3074098`;
+Framework native source fingerprint
+`fdfa3cabc43f392ff7fa183c9b0fd04a2109a8c761787f4e42d5b780dc4d8160`.
+The recorded selected-Framework development combination has
+`connector_worktree_dirty=true` and `framework_worktree_dirty=false`; it is not
+a clean canonical-pair claim. Four same-context positive root-master/worker/path
+preflights precede native host traffic.
+
+| Stock NGINX | Physical Rust | Runtime summary SHA256 | Root build-review SHA256 |
+| --- | --- | --- | --- |
+| 1.31.11 | 1.100.1 | `1801b67ff791b2bda121705c89f57a721b4831700067c4ea1e75147f29444f99` | `d785665a791caff7efa9c14f3083302e875c1655f63b7c6a335d2e5a24cdc282` |
+| 1.31.11 | 1.90.0 | `22356ea51f6006d977d0e82b18306d1b8ae9c5176d7ba042d0f64e3aebec6465` | `9848c9bea93ed773618460fb97ec8d7b5f74eadf1490169285b654637bf7c2c0` |
+| 1.30.9 | 1.100.1 | `107033047b96a6cb15621a7dc27ef9847988c799b23ef272dd343be9eb1ff392` | `d9bea36e2d2cd6d085232b06996e26f06645812f93e3ae62f67d1252ada8cc7e` |
+| 1.30.9 | 1.90.0 | `0eb76e9b224064b48b30eefbf28eef532f324b08261667f3444d28bc885a5ebf` | `62d13ff841cd80e0049ae67aad8cd7b6507b092d1a2136a78aa61ad1489a5132` |
+
+The final producer receipt SHA256 is
+`06364d93b2671e525b73b6f21b2a8b2caf7b33cbeaa13457378fde137549c39b`,
+with producer cutoff 2026-12-29T05:36:53.886779Z. The independent review manifest
+SHA256 is
+`172863b8d0bb8278af29410893cacce73072bd7d8d56ef1aeb989d7b89529021`.
+It verifies 60 artifact/compiler/SDK/ABI/input hash bindings and the actual
+compiler, Cargo, module-producer and loader logs. The 6034 historical target
+files comprise 2247, 2121 and 1666 files in the three original sealed roots;
+none is reused as a newly produced module.
+
+The first setup refusal is Exit 2 for missing `ON_DEMAND_TESTS=1`; the second
+is Exit 1 for missing `CONNECTOR_TEST_OUTPUT_ROOT`; the third is a separate
+pre-host preflight Exit 77. The private launcher supplies the prescribed
+environment and `umask 0022` before the four successful host runs. Original
+refusal outputs and the old runtime FAIL remain unchanged. The earlier Root
+reader's incorrect assumption of a zero predecessor for each transaction was
+corrected to the existing per-worker Common contract, without a product change.
+
+The 17-input runtime source comparison belongs to the independent review cutoff
+above, including then-current Reader documents. This follow-up changes exactly
+the eight authorized Reader files; runtime code, source fingerprints, SDK,
+client lock, catalogue, archive and protected pins stay unchanged. It starts
+no new Rust build, host, unit test, scanner or trace. All other acceptance
+criteria and prior H1/H2/source/failed-run histories remain in force.
