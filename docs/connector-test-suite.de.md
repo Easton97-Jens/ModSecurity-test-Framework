@@ -514,3 +514,42 @@ Schnittmenge mit den vier Quelldateien; Default-Bytes und 75 Selektoren /
 MRTS bleiben unverändert. Siehe die
 [nativen Callerhinweise](../connector_native_tests/README.de.md) und den bestehenden
 [Rust-Workspace-Change-Record](../reports/audits/change-records/CR-20261222-rust-workspace-support.de.md).
+
+## Apache: Quellregistrierung des synthetischen Empty-P4 vor Commit
+
+Nur der native Apache-Caller bietet `--empty-p4-precommit`. Die Auswahl
+ergänzt einen synthetischen HEAD-Check `p4-empty-precommit` auf leerem
+`/p4-empty` mit Phase4-Regel 992006; bisherige 47 Defaults bleiben unverändert,
+Opt-in hat 48 Prüfungen. Bestehende Katalogcaller verwerfen diese native
+Option. YAML, Originalrequest/-regel/-erwartung und Quellselektor ändern
+sich nicht.
+
+Das künftige echte native Gate verlangt eine ursprüngliche native ID,
+tatsächlich null gesehene/inspizierte Bytes mit EOS true und allen drei
+Commitment-Feldern false in Decision und behandelter Phase4-Aktion,
+Deny/sichtbare 403 ohne Abbruch, normale P5-/Common-/FNV-/Owner-Belege sowie
+den unveränderten exakten Client-/Accessbyte-Join. Leere Clientbytes oder
+HEAD-Semantik allein qualifizieren das Gate nicht. Auf Parent `4664114b` / Framework `fe22adf1`
+plus eingefrorenem Zwei-Dateien-Kandidaten ist es **NOT_RUN / NO_GO**.
+Die getrennte Rust-Quellkorrektur in Parent `4664114b` ist kein Hostbeleg; das alte
+Original-P3-Paar `028f6149` / `fe22adf1` behält HTTP 403 und seinen 263/239-Join-FAIL. Der
+synthetische Fall beweist keine Ursache/Korrektur dieses alten Ergebnisses.
+
+Bestehende23-Unit-/Ruff-/AST-Quellbelege bleiben ohne Wiederholung der Units
+erhalten. Offizielle Metadatenautoren verzeichnen 10279 verfügbare
+Definitionen/769 Quellen, sieben neue Apache-Native-Definitionen und zwei
+Testquellhash-Aktualisierungen. Verfügbarkeit ist keine Ausführung.
+Quellmitgliedschaft bleibt bei 320 Parent +128 Framework, alle 14 Rust-Zeilen × 448
+Quellindizes, 13 core + eine offline. Alle 523 Default-Bindings lösen sich
+ohne Schnittmenge zu geänderten Quellen/Workflow/CI-Test auf; Default 75
+Selektoren/98 Fälle und Bytes bleiben unverändert.
+
+Nur der bestehende unveränderliche Parent-Test-Fixture-SHA der CI wechselt
+von 028 auf 466, synchron mit zwei bestehenden funktionalen Setup-Testliteralen.
+Fetch-/Identitäts-/Cleanliness-/Quellmodus-Gates bleiben vollständig erhalten;
+geschützte Helfer, Produktpins, Parent-Gitlink und MRTS ändern sich nicht.
+Root muss 466 vor Frame-Delivery veröffentlichen und echte aktuelle Aufnahme/
+Canonical nach neuem Checkpoint ausführen. In dieser Metadatenphase laufen
+keine Aufnahme am Dirty-Checkpoint, Canonical, nativen Builds, Netzaktionen
+oder Scans. Siehe [native Opt-in-Hinweise](../connector_native_tests/README.de.md#apache-empty-p4-vor-commit-optional-reiner-quellcheckpoint).
+Vollprofilabnahme bleibt 0/10; keine 80-Prozent-Coverage wird behauptet.

@@ -232,6 +232,33 @@ SecRule REQUEST_HEADERS:X-Rust-Redirect "@streq yes" "id:992005,phase:1,redirect
 """
 
 
+def verify_empty_p4_precommit(groups):
+    selected = [(identity, events) for identity, events in groups.items()
+                if any(row.get("uri") == "/p4-empty" for row in events)]
+    if len(selected) != 1:
+        raise NativeLaneError("Apache empty P4 requires exactly one native transaction")
+    identity, events = selected[0]
+    decisions = [row for row in events if row.get("event") == "engine_decision"]
+    actions = [row for row in events if row.get("event") == "phase4_intervention"]
+    if len(decisions) != 1 or len(actions) != 1 or {
+            (row.get("method"), row.get("uri")) for row in events
+            if row.get("event") != "transaction_cleanup"} != {("HEAD", "/p4-empty")}:
+        raise NativeLaneError("Apache empty P4 lacks its original HEAD decision and handled action")
+    required = {"rule_id": "992006", "phase": "response_body", "http_status": 403,
+                "requested_action": "deny", "body_bytes_seen": 0, "body_bytes_inspected": 0}
+    for row in decisions + actions:
+        if any(row.get(key) != value for key, value in required.items()) or \
+                row.get("eos_seen") is not True or any(row.get(key) is not False
+                for key in ("headers_sent", "body_started", "response_committed")):
+            raise NativeLaneError("Apache empty P4 lacks actual zero-byte precommit EOS evidence")
+    action = actions[0]
+    if action.get("actual_action") != "deny" or action.get("visible_http_status") != 403 or \
+            action.get("transport_result") != "http_status" or action.get("connection_aborted") is not False:
+        raise NativeLaneError("Apache empty P4 did not complete its handled HTTP denial")
+    return dict(required, transaction_id=identity, eos_seen=True, headers_sent=False,
+                body_started=False, response_committed=False, actual_action="deny")
+
+
 def quote(path):
     value = str(path)
     if not path.is_absolute() or any(c in value for c in '\\"$;{}\r\n\0'):
@@ -275,6 +302,7 @@ class Echo(BaseHTTPRequestHandler):
 class Lane(NativeLane):
     def __init__(self, args):
         self.mpm = getattr(args, "mpm", "prefork")
+        self.empty_p4_precommit = getattr(args, "empty_p4_precommit", False)
         super().__init__(args, profile=profile(self.mpm), prefix="apache-native-", stop_signal=signal.SIGWINCH)
         self.receipt["mpm"] = {"selected": self.mpm, "configured_processes": 2,
                                "configured_request_threads_per_child": 1 if self.mpm == "prefork" else 2}
@@ -320,11 +348,16 @@ class Lane(NativeLane):
                 "evidence_kind": "configuration_syntax", "runtime_status": "NOT_RUN"})
 
     def write_primary_rules(self, path, *, state, worker, group):
-        _private_file(path, RULES)
+        rules = RULES
+        if getattr(self, "empty_p4_precommit", False):
+            rules += 'SecRule REQUEST_URI "@streq /p4-empty" "id:992006,phase:4,deny,status:403"\n'
+        _private_file(path, rules)
 
     def populate_document_root(self, docroot):
         """Allow explicit callers to add files before the unchanged host preflight."""
-        return None
+        if getattr(self, "empty_p4_precommit", False):
+            (docroot / "p4-empty").write_bytes(b"")
+            (docroot / "p4-empty").chmod(0o444)
 
     def backend_handler(self):
         return Echo
@@ -557,6 +590,8 @@ modsecurity_event_run_id {self.directory.name}
         self.check("p4-strict", _request(port, "/stream", headers={"Host": "strict.example.test"}), body=b"rust-phase-4\n", truncated=True)
         self.check("p4-mode-off-inspects", _request(port, "/stream", headers={"Host": "off-mode.example.test"}), body=b"rust-phase-4\n", truncated=True)
         self.check("head", _request(port, method="HEAD"), body=b"")
+        if getattr(self, "empty_p4_precommit", False):
+            self.check("p4-empty-precommit", _request(port, "/p4-empty", method="HEAD"), status=403, body=b"")
         self.check("disabled-vhost", _request(port, headers={"Host": "disabled.example.test", "X-Rust-Phase": "1"}), body=b"ordinary-response\n")
         self.check("redirect", _request(port, headers={"X-Rust-Redirect": "yes"}), status=307, location="https://redirect.invalid/keep%2Fbytes")
         self.check("directory-allow", _request(port, "/scoped/allow"), body=b"ordinary-response\n")
@@ -660,6 +695,8 @@ modsecurity_event_run_id {self.directory.name}
         decisions = [row for row in rows if row.get("event") == "engine_decision"]
         expected = {"992001": 3, "992002": 2, "992003": 1, "992004": 5, "992005": 1,
                     "992101": 5, "992102": 1, "992103": 1, "992201": 1}
+        if getattr(self, "empty_p4_precommit", False):
+            expected["992006"] = 1
         observed_rules = {rule: sum(row.get("rule_id") == rule for row in decisions) for rule in expected}
         if observed_rules != expected or len(decisions) != sum(expected.values()):
             raise NativeLaneError("Apache engine rule outcomes differ from actual selected cases")
@@ -674,7 +711,7 @@ modsecurity_event_run_id {self.directory.name}
         directory_required = dict(required, body_bytes_seen=18, body_bytes_inspected=18)
         if len(directory_p4) != 1 or any(directory_p4[0].get(key) != value for key, value in directory_required.items()):
             raise NativeLaneError("Apache scoped P4 lacks inherited inspection or EOS/commit evidence")
-        if len(actions) != 6 or len(safe) != 3 or len(aborted) != 3:
+        if len(actions) != 6 + int(getattr(self, "empty_p4_precommit", False)) or len(safe) != 3 or len(aborted) != 3:
             raise NativeLaneError("Apache late outcomes differ from Safe/Strict/Off HTTP cases")
         if any(row.get("visible_http_status") != 200 or row.get("transport_result") != "log_only" for row in safe):
             raise NativeLaneError("Apache Safe evidence lacks accepted continuation")
@@ -682,16 +719,24 @@ modsecurity_event_run_id {self.directory.name}
             raise NativeLaneError("Apache abort evidence invents an HTTP status or lacks a transport flag")
         self.receipt["thread_ownership"] = validate_access(self.directory / "requests.log", groups,
             workers, self.receipt["checks"], self.mpm)
+        if getattr(self, "empty_p4_precommit", False):
+            proof = verify_empty_p4_precommit(groups)
+            checks = [check for check in self.receipt["checks"] if check["name"] == "p4-empty-precommit"]
+            if len(checks) != 1 or checks[0]["transaction_id"] != proof["transaction_id"]:
+                raise NativeLaneError("Apache empty P4 native decision differs from the actual client")
+            self.receipt["empty_p4_precommit"] = proof
         self.receipt["event_evidence"] = {"artifacts": event_artifacts, "events": len(rows), "transactions": len(groups), "cleanups": len(groups), "integrity": "verified_common_projection_and_links", "prepared_destinations": 2}
         self.receipt["runtime_inputs"] = {str(path): digest for path, digest in self.inputs.items()}
         self.receipt["status"] = "PASS"
 
 
-def argument_parser():
+def argument_parser(*, native_regressions=False):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apache-prefix", type=Path, required=True)
     parser.add_argument("--worker-parent", type=Path, required=True)
     parser.add_argument("--mpm", choices=("prefork", "worker", "event"), default="prefork")
+    if native_regressions:
+        parser.add_argument("--empty-p4-precommit", action="store_true", help="add the synthetic zero-prefix P4 HEAD denial")
     return parser
 
 
@@ -739,7 +784,7 @@ def run_lane(args, *, lane_factory=None):
 
 
 def main(argv=None):
-    return run_lane(argument_parser().parse_args(argv))
+    return run_lane(argument_parser(native_regressions=True).parse_args(argv))
 
 
 if __name__ == "__main__":

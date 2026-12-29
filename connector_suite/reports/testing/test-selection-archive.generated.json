@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10272,
+  "on_demand_definition_count": 10279,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14110,7 +14110,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_rust_git_materialization_preserves_private_roots_and_source_modes"
       ],
       "source": "framework/tests/ci_security/test_native_guard_setup.py",
-      "source_sha256": "c18dc3c319973d11ebf6371e7eef25109acb8825ed0dbaeca3bce9b4d21cfa68"
+      "source_sha256": "99d06ea1c2184481a7c07c92d2f39d7409abcab05f9e16f3783a0c956937cc41"
     },
     {
       "contains_selected_definitions": [],
@@ -14479,10 +14479,17 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_unknown_freeform_native_error_is_not_exported_as_diagnostic_detail",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_retains_actual_reload_drain_guard_and_original_previous_pids",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_retains_actual_reload_credential_guard_and_original_observation",
-        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_threaded_spare_capacity_requires_the_two_verified_idle_workers"
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_threaded_spare_capacity_requires_the_two_verified_idle_workers",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.EmptyP4PrecommitTests.test_selected_execute_adds_one_head_denial_and_preserves_every_standard_check",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.EmptyP4PrecommitTests.test_selected_materialization_keeps_original_rules_and_adds_only_empty_fixture",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.EmptyP4PrecommitTests.test_public_native_flag_is_explicit_and_does_not_enter_the_catalogue_parser",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.EmptyP4PrecommitTests.test_finalizer_accepts_real_zero_byte_precommit_contract_and_preserves_default",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.EmptyP4PrecommitTests.test_finalizer_rejects_rehashed_committed_nonempty_or_wrong_phase_decisions",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.EmptyP4PrecommitTests.test_finalizer_rejects_rehashed_aborted_or_unconfirmed_handled_action",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.EmptyP4PrecommitTests.test_finalizer_preserves_extra_transaction_and_exact_client_access_guards"
       ],
       "source": "framework/tests/connector_adapter/test_apache_native_lane.py",
-      "source_sha256": "633501270ae51079e2c383f1a7e2e4afcc497c8b388a144d9f6196fb4d5e866d"
+      "source_sha256": "3065f8cc6d311e05cd3799c61f0c6f772f98799e9e118915ae5ae11361f0f020"
     },
     {
       "contains_selected_definitions": [],

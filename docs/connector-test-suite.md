@@ -482,3 +482,40 @@ and 75 selectors / 98 cases stay unchanged. Product pins, updater helpers,
 Parent gitlink and MRTS stay unchanged. See the
 [native caller notes](../connector_native_tests/README.md) and the existing
 [Rust Workspace Change Record](../reports/audits/change-records/CR-20261222-rust-workspace-support.md).
+
+## Apache synthetic Empty-P4 precommit source registration
+
+The native Apache caller alone exposes `--empty-p4-precommit`. Selection adds
+one synthetic `p4-empty-precommit` HEAD check on empty `/p4-empty` with
+phase4 rule 992006; the previous 47 defaults remain unchanged and opt-in has 48
+checks. Existing catalog callers refuse this native-only option. No YAML,
+original request/rule/expectation or source selector is changed.
+
+The future actual-native gate requires one original native ID, actual
+zero seen/inspected bytes with EOS true and all three commitment fields false
+in its decision and handled phase4 action, deny/visible 403 without abort,
+normal P5/Common/FNV/owner proof and the unchanged exact client/access-byte
+join. Empty client bytes or HEAD semantics alone cannot qualify this gate.
+At Parent `4664114b` / Framework `fe22adf1` plus the frozen two-file candidate it is
+**NOT_RUN / NO_GO**. Parent `4664114b`'s separate Rust source correction is not
+host evidence; the old originalP3 pair `028f6149` / `fe22adf1` keeps HTTP 403 and its 263/239 join
+FAIL. The synthetic case proves no cause or correction for that old result.
+
+The existing 23-unit/Ruff/AST source proof is retained without rerunning
+those units. Official metadata authors record 10279 available definitions/
+769 sources, seven added Apache native definitions and two test-source
+hash updates. Availability is not execution. Source membership stays
+320 Parent + 128 Framework, all 14 Rust rows × 448 source indices, 13 core +
+one offline. All 523 Default bindings resolve with zero intersection to
+the changed sources/workflow/CI test; Default 75 selectors/98 cases and bytes
+are unchanged.
+
+CI's existing immutable Parent test-fixture SHA alone changes 028 to 466,
+with the two existing functional setup-test literals synchronized. Existing
+fetch/identity/cleanliness/source-mode gates remain intact; protected
+helpers, product pins, Parent gitlink and MRTS are unchanged. Root must
+publish 466 before Frame delivery and perform genuine current admission/
+Canonical after a new checkpoint. No dirty-checkpoint admission, Canonical,
+native build, network or scan runs in this metadata phase. See the
+[native opt-in notes](../connector_native_tests/README.md#apache-empty-p4-precommit-opt-in-source-only-checkpoint).
+Full-profile acceptance remains 0/10; no 80-percent coverage claim is made.

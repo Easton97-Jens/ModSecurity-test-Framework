@@ -2224,3 +2224,54 @@ created. Overall full-profile acceptance remains 0/10. See the
 [existing original case](../tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml),
 [Apache source checks](../tests/connector_adapter/test_apache_catalog_lane.py)
 and [Shared catalog contract](catalog_cases.py).
+
+## Apache Empty-P4 precommit opt-in: source-only checkpoint
+
+The explicit `apache_native` CLI adds `--empty-p4-precommit`; it leaves all
+47 default checks unchanged and adds only `p4-empty-precommit` for 48 checks
+when selected. The catalog parser does not expose this flag. The synthetic
+fixture is an empty static `/p4-empty` file and a HEAD request; rule 992006
+requests phase-4 denial with HTTP 403. Original YAML cases/rules and existing
+MPM, owner, Common/FNV, normal-P5 and exact client/access-byte guards remain
+unchanged. This is a separate synthetic regression, not another original
+P4 singleton or a replacement for the original P3 catalog run.
+
+After a separate native GO, the command template is:
+
+```text
+python -m connector_native_tests.apache_native \
+  --apache-prefix /absolute/path/to/apache-2.4.72/prefix \
+  --worker-parent /absolute/path/to/worker-parent \
+  --mpm prefork --empty-p4-precommit
+```
+
+Use the existing explicit checkout/revision, physical compiler/SDK and
+[host execution context](../docs/host-execution-context.md). This template
+does not start or authorize a build or host. The actual host gate requires
+exactly one original native transaction with both decision and handled
+phase4 action for rule 992006: zero bytes seen/inspected, `eos_seen=true`,
+and `headers_sent`, `body_started`, `response_committed` all false. The action
+must be a handled deny/403 without connection abort, followed by unchanged
+normal P5/FNV/owner and exact access/client byte checks. HEAD or an empty
+client body alone proves neither EOS nor precommit behavior. Native status
+is **NOT_RUN / NO_GO** at this source checkpoint.
+
+Source-ready `2c69979e...` already records 23 passing units (16 unchanged old
+methods + seven new methods), genuine semantic RED/GREEN and Ruff/AST; those
+23 methods are not rerun by this metadata phase. The official Rust author
+refreshes only the existing Apache native caller digest; no source path is
+added. The live archive records 10279 available definitions / 769 sources,
+seven added unit definitions and two changed test-source hashes including
+the CI fixture-basis expectations. Registry 320 Parent / 128 Framework and
+14 Rust rows × 448 source indices (13 core + one offline) remain unchanged.
+Default bytes remain 75 selectors/98 cases/523 bindings with zero physical
+intersection to the changed source/workflow/CI-test paths.
+
+Parent `4664114b` contains Root's separate Rust response source correction;
+that source result does not establish a native fix. The historical original
+P3 pair Parent `028f6149` / Framework `fe22adf1` retains HTTP 403 with a failed 263/239 byte
+join and overall public-CLI FAIL. Its causality is not proved by this synthetic
+regression. CI uses Parent `4664114b` only as its fixed test-fixture basis; Root
+publishes that Parent before Frame CI. No product pin, gitlink, updater,
+MRTS, default selector, full profile or coverage claim changes. Full-profile
+acceptance remains 0/10.

@@ -2394,3 +2394,57 @@ Vollprofil, Last oder Coverage. Die vollständige Profilabnahme bleibt 0/10.
 Siehe den [bestehenden Originalfall](../tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml),
 [Apache-Quellprüfungen](../tests/connector_adapter/test_apache_catalog_lane.py)
 und den [Shared-Katalogvertrag](catalog_cases.py).
+
+## Apache-Empty-P4 vor Commit, optional: reiner Quellcheckpoint
+
+Die explizite `apache_native`-CLI ergänzt `--empty-p4-precommit`; alle 47
+Defaultprüfungen bleiben unverändert, nur bei Auswahl kommt
+`p4-empty-precommit` als 48. Prüfung hinzu. Der Katalogparser bietet das Flag
+nicht an. Die synthetische Fixture ist eine leere statische Datei
+`/p4-empty` mit HEAD-Request; Regel 992006 fordert Phase-4-Denial mit HTTP 403.
+Original-YAML/-Regeln und bestehende MPM-, Owner-, Common-/FNV-, normale
+P5- und exakte Client-/Accessbyte-Guards bleiben unverändert. Das ist eine
+getrennte synthetische Regression, kein weiterer Original-P4-Singleton und
+kein Ersatz für den Original-P3-Kataloglauf.
+
+Nach einem separaten nativen GO lautet die Befehlsvorlage:
+
+```text
+python -m connector_native_tests.apache_native \
+  --apache-prefix /absolute/path/to/apache-2.4.72/prefix \
+  --worker-parent /absolute/path/to/worker-parent \
+  --mpm prefork --empty-p4-precommit
+```
+
+Es gelten der bestehende explizite Checkout-/Revisions-, physische Compiler-/
+SDK- und [Host-Ausführungskontext](../docs/host-execution-context.md). Die
+Vorlage startet oder erlaubt keinen Build/Host. Das echte Hostgate fordert
+genau eine ursprüngliche native Transaktion mit Decision und behandelter
+Phase4-Aktion für Regel 992006: null gesehene/inspizierte Bytes,
+`eos_seen=true` sowie `headers_sent`, `body_started`, `response_committed`
+alle false. Die Aktion muss behandeltes Deny/403 ohne Verbindungsabbruch
+sein; danach gelten unveränderte normale P5-/FNV-/Owner- und exakte Access-/
+Clientbyte-Prüfungen. HEAD oder leerer Clientbody allein beweisen weder EOS
+noch Verhalten vor Commit. Nativer Status dieses Quellcheckpoints ist
+**NOT_RUN / NO_GO**.
+
+Source-ready `2c69979e...` enthält bereits 23 bestandene Units (16 alte
+Methoden unverändert + sieben neue), echtes semantisches RED/GREEN und
+Ruff/AST; diese 23 Methoden werden in der Metadatenphase nicht wiederholt.
+Der offizielle Rust-Autor aktualisiert nur den bestehenden Apache-Native-
+Caller-Digest; kein Quellpfad kommt hinzu. Das live erzeugte Archiv enthält
+10279 verfügbare Definitionen/769 Quellen, sieben neue Unitdefinitionen und
+zwei geänderte Testquellhashes einschließlich CI-Testbasis-Erwartungen.
+Registry 320 Parent / 128 Framework sowie 14 Rust-Zeilen × 448 Quellindizes
+(13 core + eine offline) bleiben unverändert. Default-Bytes bleiben bei 75
+Selektoren/98 Fälle/523 Bindings ohne physische Schnittmenge zu geänderten
+Quell-/Workflow-/CI-Testpfaden.
+
+Parent `4664114b` enthält Roots getrennte Rust-Response-Quellkorrektur;
+dieser Quellbefund belegt keinen nativen Fix. Das historische Original-P3-
+Paar Parent `028f6149` / Framework `fe22adf1` behält HTTP 403 mit fehlgeschlagenem 263/239-
+Bytejoin und insgesamt öffentlichem CLI-FAIL. Dessen Ursache ist durch diese
+synthetische Regression nicht bewiesen. CI nutzt Parent `4664114b` nur als feste
+Test-Fixturebasis; Root veröffentlicht den Parent vor Frame-CI. Produktpins,
+Gitlink, Updater, MRTS, Default-Selektoren, Vollprofil- oder Coverageanspruch
+ändern sich nicht. Vollprofilabnahme bleibt 0/10.

@@ -3838,3 +3838,63 @@ Root-Review, ein neuer unveränderlicher Checkpoint, echter aktueller
 Canonical und ein separat finanziertes natives GO mit frischem Target
 bleiben erforderlich. Parent-/Main-Reader, geschützte Pins/Updater-Helfer,
 Gitlink und MRTS bleiben unverändert. Vollprofilabnahme bleibt 0/10.
+
+### Apache-Empty-P4 vor Commit und CI-Testbasis (2026-12-29)
+
+Eingefrorene `apache_native.py` und ihre Quelltests ergänzen nur die explizite
+native Option `--empty-p4-precommit`: synthetisches HEAD `/p4-empty`, leere
+statische Datei, Phase4-Regel 992006 und Prüfung `p4-empty-precommit`. Alle47
+Defaultprüfungen bleiben unverändert; Opt-in erwartet 48. Katalogparser
+behalten ihre Ablehnung. Der echte Host muss null gesehene/inspizierte Bytes,
+tatsächliches EOS true, `headers_sent=false`, `body_started=false`,
+`response_committed=false`, behandeltes Deny/sichtbare 403 ohne Abbruch,
+ursprüngliche native ID/Common/FNV, normale P5- und exakte Client-/Accessbyte-
+Belege liefern. HEAD oder null Clientbody-Länge allein genügt nicht.
+Nativer Status ist **NOT_RUN / NO_GO**.
+
+Source-ready `2c69979e9c19a9c8b2e96ed5c72842376b444596c28ad6f030a3c14d92c72d6a`
+erhält echtes Live-Caller-/Finalizer-RED und korrigiertes Fixture-RED/GREEN,
+23 bestandene Quellunits mit allen 16 alten Methoden byte-identisch sowie
+Ruff/AST. Der SHA des vollständigen 23-PASS-Logs lautet
+`f2a892b8c5a83b1e3fd317b9f4b9a9b945818b7d1266fc6cd8ec289f1379ce0c`.
+Ein initialer Fixture-Erwartungsfehler bleibt getrennt erhalten. Diese23 Units
+werden hier nicht wiederholt; Coverage ist NOT_RUN ohne Prozentanspruch.
+Quellcutoffs sind Parent `4664114b7b1dd2ce3603644700c7623f1edeea13` / Framework
+`fe22adf195507e2bd825a74a88595aff89a7fc50` plus deklarierter Quellkandidat.
+
+Parent `4664114b` enthält Roots getrennte Rust-Response-Quellkorrektur. Sie belegt
+keinen nativen Fix oder die Ursache des historischen Original-P3-Ergebnisses
+auf `028f6149` / `fe22adf1`: Client403/Originalprüfungen bestanden, aber strikter 263/239-
+Bytejoin und öffentliche CLI bleiben FAIL. Ursprüngliche Roh-/GO-/Quell-/
+Artefaktbelege bleiben unverändert und werden nicht umetikettiert.
+
+Der offizielle Rust-Bindungsautor aktualisiert genau den bestehenden
+Apache-Native-Caller-Digest ohne neuen Pfad. Der unveränderte offizielle
+Archivgenerator verzeichnet 10279 verfügbare Definitionen / 769 Quellen:
+sieben neue Apache-Unitdefinitionen; nur Apache-Native- und CI-Setup-Test-
+Quellhashes ändern sich. Alte Definitionen und alle übrigen Archivfelder
+bleiben erhalten. Die Registry bleibt bei 320 Parent-Pfade / 128 Framework-
+Bindings, 14 Rust-Zeilen × 448 Quellindizes (13 core + eine offline); alle
+alten IDs/Selektoren/Mitglieder bleiben erhalten. Alle 523 Default-Bindings
+lösen sich vor dem Schreiben ohne physische Schnittmenge auf; Default-Bytes
+und 75 Selektoren/98 Fälle bleiben unverändert. Vollständige bisherige
+NativeREADME-/Suite-/Change-Record-Präfixe und Modi bleiben erhalten.
+
+Nur `RUST_GUARD_PARENT_SHA` im bestehenden Workflow wechselt von 028 auf 466
+als CI-Test-Fixturebasis. Zwei bestehende Literale in
+`test_native_guard_setup.py` folgen ohne Änderung der Assertions oder Gates.
+Mit Workflow 466 und altem Test 028 erzeugten drei betroffene Methoden
+tatsächlich neun Stale-SHA-Assertionfehler (sieben Reject-Unterfälle
+eingeschlossen), keinen Produkt-/Nativefehler. Nach zwei Literaländerungen
+bestanden alle fünf lokalen CI-Setup-Methoden und 17 bestehenden
+Infrastrukturmethoden. Bestehendes actionlint und offizielle Rust-/Default-/
+Archivchecks bestanden; Dokumentationschecks haben tatsächliche Receipts.
+Kein neuer Workflow/Helfer, Produktpin, Updater, Gitlink, MRTS oder Auswahl
+wird geändert. Root veröffentlicht 466 vor Frame-CI-Delivery.
+
+Hier laufen keine Wiederholung der 23 Units, echte Produktaufnahme am
+Dirty-Checkpoint, Canonical/Clone, Cargo, nativen Hosts, Netzaktionen,
+Scanner oder Traces. Root besitzt neuen Checkpoint, echte aktuelle Aufnahme/
+Canonical und separat finanziertes natives GO. Vollprofilabnahme bleibt 0/10.
+Siehe [native Opt-in-Hinweise](../../../connector_native_tests/README.de.md) und
+[Suite-Quellgrenze](../../../docs/connector-test-suite.de.md).

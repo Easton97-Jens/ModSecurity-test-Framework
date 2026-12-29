@@ -3529,3 +3529,60 @@ runtime GO or PASS. Root review, a new immutable checkpoint, genuine current
 Canonical and a separately funded fresh-target native GO remain required.
 Parent/Main readers, protected pins/updater helpers, gitlink and MRTS stay
 unchanged. Full-profile acceptance remains 0/10.
+
+### Apache Empty-P4 precommit opt-in and CI fixture basis (2026-12-29)
+
+Frozen `apache_native.py` and its source tests add only the explicit native
+`--empty-p4-precommit` option: synthetic HEAD `/p4-empty`, empty static file,
+phase4 rule 992006 and `p4-empty-precommit` check. Existing47 default checks
+remain unchanged; opt-in expects 48. Catalog parsers retain their refusal.
+The actual host must supply zero seen/inspected bytes, actual EOS true,
+`headers_sent=false`, `body_started=false`, `response_committed=false`, a
+handled deny/visible 403 without abort, original native ID/Common/FNV, normal
+P5 and exact client/access-byte evidence. HEAD or zero client-body length
+alone is insufficient. Native status is **NOT_RUN / NO_GO**.
+
+Source-ready `2c69979e9c19a9c8b2e96ed5c72842376b444596c28ad6f030a3c14d92c72d6a`
+retains genuine live-caller/finalizer RED and corrected-fixture RED/GREEN,
+23 passing source units with all 16 old methods byte-identical, and Ruff/AST.
+The complete 23-PASS log SHA is
+`f2a892b8c5a83b1e3fd317b9f4b9a9b945818b7d1266fc6cd8ec289f1379ce0c`.
+An initial fixture-expectation failure remains separate. These23 units are
+not rerun here; coverage is NOT_RUN with no percentage claim. Source cutoffs
+are Parent `4664114b7b1dd2ce3603644700c7623f1edeea13` / Framework
+`fe22adf195507e2bd825a74a88595aff89a7fc50` plus this declared source candidate.
+
+Parent `4664114b` holds Root's separate Rust response source correction. It does
+not demonstrate a native fix or establish the cause of the historical
+originalP3 result on `028f6149` / `fe22adf1`: client403/original assertions pass but the
+strict 263/239 byte join and public CLI remain FAIL. That original raw/GO/
+source/artifact evidence remains unchanged and is not relabelled.
+
+The official Rust binding author refreshes exactly the existing Apache
+native caller digest, with no new path. The unchanged official archive
+generator records 10279 available definitions / 769 sources: seven added
+Apache unit definitions; only Apache-native and CI setup-test source hashes
+change. Old definitions and all other archive fields remain. Registry stays
+320 Parent paths / 128 Framework bindings, 14 Rust rows × 448 source indices
+(13 core + one offline); all old IDs/selectors/memberships remain. All 523
+Default bindings resolve before writing with zero physical intersection;
+Default bytes and 75 selectors/98 cases remain unchanged. Complete prior
+NativeREADME/Suite/Change Record prefixes and modes are preserved.
+
+Only `RUST_GUARD_PARENT_SHA` in the existing workflow changes 028 to 466 as
+a CI test-fixture basis. Two existing literals in `test_native_guard_setup.py`
+follow the same basis without changing assertions or gates. With workflow 466
+and old test 028, three affected methods genuinely produced nine stale-SHA
+assertion failures (seven rejection subcases included), not a product/native
+failure. After the two literal changes, all five local CI setup methods and
+17 existing infrastructure methods passed. Existing actionlint and the
+official Rust/Default/archive checks passed; documentation checks have their
+actual receipts. No new workflow/helper, product pin, updater, gitlink, MRTS
+or selection is changed. Root publishes 466 before Frame CI delivery.
+
+This phase runs no 23-unit repeat, genuine dirty-checkpoint product admission,
+Canonical/clone, Cargo, native host, network, scanner or trace. Root owns
+the new checkpoint, genuine current admission/Canonical and separately
+funded native GO. Full-profile acceptance remains 0/10. See the
+[native opt-in notes](../../../connector_native_tests/README.md) and
+[suite source boundary](../../../docs/connector-test-suite.md).
