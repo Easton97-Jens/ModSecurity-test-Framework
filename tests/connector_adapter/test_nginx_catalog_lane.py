@@ -597,3 +597,77 @@ class NginxCatalogueFinalObservationTests(unittest.TestCase):
             lane.origin.observed.append(dict(method="GET", path="/no-crs/deny"))
             with self.assertRaisesRegex(NativeLaneError, "origin"):
                 lane.verify_final()
+
+
+class NginxCatalogueProjectionPreparationTests(unittest.TestCase):
+    def test_real_execute_projection_retains_worker_read_mode_and_private_paths_under_umask(self):
+        class PreflightBoundary(Exception):
+            pass
+        for requested_umask in (0o077, 0o022):
+            with self.subTest(umask=oct(requested_umask)), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                runtime, workers = root / "runtime", root / "workers"
+                runtime.mkdir(mode=0o700)
+                workers.mkdir(mode=0o700)
+                sdk = root / "metadata-only-sdk"
+                sdk.write_bytes(b"synthetic metadata fixture; never loaded")
+                sdk.chmod(0o600)
+                lane = object.__new__(catalog.Lane)
+                lane.directory, lane.context = runtime, SimpleNamespace(tests=FRAMEWORK)
+                lane.args = SimpleNamespace(nginx_version="1.31.11", rust_version="1.100.1", worker_parent=workers)
+                lane.selected = catalog.selection(list(CASES), FRAMEWORK)
+                lane.inputs, lane.receipt = {}, {"artifacts": {
+                    "nginx": {"path": str(root / "never-executed-nginx")},
+                    "module": {"path": str(root / "never-loaded-module")},
+                    "libmodsecurity": {"path": str(sdk)}}}
+                observed = {"stages": []}
+                def stage(name, command, timeout=60):
+                    observed["stages"].append(name)
+                    if name == "preflight":
+                        observed["preflight"] = command
+                        raise PreflightBoundary()
+                    outputs = {"host-version": "nginx/1.31.11\n",
+                        "module-producer": "rustc version 1.100.1 (synthetic metadata)\n",
+                        "module-loader": "libmodsecurity.so.3 => " + str(sdk) + " (synthetic metadata)\n"}
+                    if name not in outputs:
+                        raise AssertionError("host execution reached beyond preflight boundary")
+                    catalog.native_common._private_file(runtime / (name + ".stdout"), outputs[name])
+                    catalog.native_common._private_file(runtime / (name + ".stderr"), "")
+                lane.stage = stage
+                origin = SimpleNamespace(server_port=54322)
+                reservation = mock.MagicMock()
+                reservation.__enter__.return_value = reservation
+                reservation.getsockname.return_value = ("127.0.0.1", 54321)
+                previous_umask = os.umask(requested_umask)
+                try:
+                    with (
+                        mock.patch.object(catalog, "Origin", return_value=origin),
+                        mock.patch.object(catalog.threading, "Thread"),
+                        mock.patch.object(catalog.socket, "socket", return_value=reservation),
+                        mock.patch.object(catalog.subprocess, "Popen") as host,
+                    ):
+                        with self.assertRaises(PreflightBoundary):
+                            lane.execute()
+                        host.assert_not_called()
+                    actual_umask = os.umask(requested_umask)
+                    self.assertEqual(actual_umask, requested_umask)
+                    docroot, state = lane.worker_root / "www", lane.worker_root / "state"
+                    self.assertEqual(oct(docroot.stat().st_mode & 0o777), "0o755")
+                    self.assertEqual(lane.worker_root.stat().st_mode & 0o777, 0o755)
+                    self.assertEqual((docroot / "allow").read_bytes(), b"ordinary-response\n")
+                    self.assertEqual((docroot / "allow").stat().st_mode & 0o777, 0o444)
+                    self.assertEqual(state.stat().st_mode & 0o777, 0o700)
+                    self.assertEqual((state.stat().st_uid, state.stat().st_gid), (65534, 65534))
+                    self.assertEqual(runtime.stat().st_mode & 0o777, 0o700)
+                    self.assertEqual((runtime / "audit").stat().st_mode & 0o777, 0o700)
+                    for name in ("rules.conf", "nginx.conf", "audit.log", "events.jsonl"):
+                        self.assertEqual((runtime / name).stat().st_mode & 0o777, 0o600)
+                        self.assertIn(str(runtime / name), observed["preflight"])
+                    self.assertIn(str(docroot / "allow"), observed["preflight"])
+                    self.assertIn(str(state), observed["preflight"])
+                    self.assertIn("--require-root-master", observed["preflight"])
+                    self.assertIn("--require-chown", observed["preflight"])
+                    self.assertEqual(observed["preflight"].count("--worker-deny"), 4)
+                    self.assertEqual(observed["stages"], ["host-version", "module-producer", "module-loader", "preflight"])
+                finally:
+                    os.umask(previous_umask)

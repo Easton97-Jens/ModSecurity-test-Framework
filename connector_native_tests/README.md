@@ -1047,6 +1047,56 @@ This checkpoint performs no native build, host, H1/H2/H3 rerun or full-profile
 promotion. All existing history and open criteria remain; later Reader commits
 are not new runtime qualifications.
 
+### Retained H1 preflight block and fixture permission fix (2026-12-29)
+
+The first public original-case CLI at Parent `bb9ad70d9ea4b1885654b0455a562bcedcbb738f`
+and Framework `aa535c7c1458bb5b581a79aa49f313b9a70a1c45`, selecting NGINX1.31.11
+and Rust1.100.1, returns1 after the fresh execution-context preflight returns77:
+`worker_read_denied` for the harmless `allow` fixture. Root identity, mapped
+UID/GID65534, identity transition, capabilities, chown, state write, all four
+private-path deny checks and the port probe pass. Host-version, ELF-producer
+and SDK-loader metadata stages also pass. No NGINX master/worker, original HTTP
+request or native transaction starts. The origin fixture thread and worker
+projection are removed, the CLI process group is gone and both observed ports
+have no listener. The remaining three cohorts are `NOT_RUN`; there is no retry.
+The retained public failure receipt has SHA256
+`0d600b0de2fbbfbbd12018c4ef1b6f3b54aa4d8214babe5a0a65da0dd4702c33`.
+
+The source keeps `umask0077`, but `mkdir0755` alone creates `www0700` under that
+mask. The removed runtime projection cannot be measured after cleanup; this
+cause is derived from the source and actual launcher mask. A new source test
+runs the real `execute` filesystem preparation under0077 and0022 and intercepts
+the unchanged preflight before any host start. Its real pre-fix0077 assertion
+observes0700 instead of0755. Exactly one statement, `docroot.chmod(0o755)`, now
+sets the declared public static directory mode after mkdir. It contains only
+`allow` with bytes `ordinary-response\n` and mode0444. State remains0700 owned
+by65534:65534; the runtime/audit directories remain0700, rules/config/audit/events
+remain0600 and the global mask and every preflight/isolation check remain exact.
+External command metadata, networking, the origin thread and host launch are
+intercepted in this source-only test; projection preparation is real.
+
+The identical RED/GREEN test bytes pass both masks. All32 prior catalogue and17
+infrastructure method bodies remain byte-identical; the complete focused suite
+now passes50 methods. The official author refreshes only the real caller digest;
+126 Framework plus311 Root inputs still give437 references in all14 unchanged
+executions, with13 core/1 offline and default75 selectors/98 cases unchanged.
+The official archive now retains10207 definitions in767 sources.
+
+The historical13-file source snapshots, first preflight block, earlier private
+mode-comparison failure,128 old H3 raw files,28 old H3 failure files,6034 sealed
+target files and519/504 original stock source members remain retained. Rust
+source fingerprint `13d404008b8c63cacbb929d60170abf32d2518a7d64dd8ec68bd0983a3074098`
+and the original ELF/compiler/SDK identities stay unchanged. The new caller and
+12-file source checkpoint receive fresh source hashes; older snapshots are
+historical provenance, not substituted current sources.
+
+- [x] One-line fixture permission fix and source-only RED/GREEN regression.
+- [ ] Independent source review, source checkpoint/Canonical and a separately
+  authorized single retest. This source fix performs no native or HTTP run.
+- [ ] Original-case matrix and full H1/profile acceptance; full migration remains
+  0/10. No Rust/SDK or C fix, production qualification or coverage percentage
+  follows; coverage remains `NOT_RUN` because the owned tool is absent.
+
 ## Native NGINX TLS HTTP/2 lane
 
 `connector_native_tests.nginx_h2` is an explicit `nginx-rust-native-h2` profile.

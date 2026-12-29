@@ -2577,3 +2577,60 @@ erzwungener Abbau kann nicht bestehen.
 Dieser Quellenstand führt keinen nativen Build, Host, H1-/H2-/H3-Wiederholungslauf
 oder Vollprofilaufstieg aus. Sämtliche Historie und offenen Kriterien bleiben
 erhalten; spätere Readercommits sind keine neue Runtimequalifikation.
+
+### Erhaltener H1-Preflightblocker und Fixture-Pfadrechtefix (2026-12-29)
+
+Der erste öffentliche Originalfall-CLI-Aufruf auf Parent
+`bb9ad70d9ea4b1885654b0455a562bcedcbb738f` und Framework
+`aa535c7c1458bb5b581a79aa49f313b9a70a1c45` mit NGINX1.31.11 und Rust1.100.1
+liefert1, nachdem der frische Ausführungskontext-Preflight77 liefert:
+`worker_read_denied` für die harmlose `allow`-Fixture. Root-Identität, gemappte
+UID/GID65534, Identitätswechsel, Capabilities, chown, State-Schreiben, alle vier
+Deny-Prüfungen privater Pfade und Portprobe bestehen. Hostversions-,
+ELF-Producer- und SDK-Loader-Metadatenschritte bestehen ebenfalls. Kein
+NGINX-Master/-Worker, originaler HTTP-Request oder native Transaktion startet.
+Origin-Fixturethread und Workerprojektion werden entfernt, die CLI-Prozessgruppe
+ist beendet und beide beobachteten Ports haben keinen Listener. Die restlichen
+drei Kohorten sind `NOT_RUN`; es gibt keine Wiederholung. Der erhaltene
+öffentliche Fehlerbeleg hat SHA256
+`0d600b0de2fbbfbbd12018c4ef1b6f3b54aa4d8214babe5a0a65da0dd4702c33`.
+
+Die Quelle behält `umask0077`, aber `mkdir0755` allein erzeugt darunter
+`www0700`. Die entfernte Runtimeprojektion kann nach dem Cleanup nicht mehr
+gemessen werden; diese Ursache folgt aus Quelle und tatsächlicher Launchermaske.
+Ein neuer Quelltest führt die echte Dateisystemvorbereitung von `execute` unter
+0077 und0022 aus und fängt den unveränderten Preflight vor jedem Hoststart ab.
+Seine echte0077-Assertion vor dem Fix beobachtet0700 statt0755. Genau eine
+Anweisung, `docroot.chmod(0o755)`, setzt jetzt nach mkdir den vereinbarten
+öffentlichen statischen Verzeichnismodus. Es enthält nur `allow` mit den Bytes
+`ordinary-response\n` und Modus0444. State bleibt0700 mit Eigentümer65534:65534;
+Runtime-/Auditverzeichnisse bleiben0700, Regeln/Konfiguration/Audit/Events0600.
+Globale Maske und jede Preflight-/Isolationsprüfung bleiben exakt erhalten.
+Externe Befehlsmetadaten, Netzwerk, Originthread und Hoststart sind in diesem
+reinen Quelltest abgefangen; die Projektionsvorbereitung ist echt.
+
+Identische RED-/GREEN-Testbytes bestehen mit beiden Masken. Alle32 bisherigen
+Katalog- und17 Infrastrukturmethoden bleiben byteidentisch; die vollständige
+gezielte Suite besteht jetzt50 Methoden. Der offizielle Autor aktualisiert nur
+den tatsächlichen Callerdigest:126 Framework- plus311 Root-Eingaben ergeben
+weiter437 Verweise in allen14 unveränderten Ausführungen mit13 Core/1 Offline
+und unveränderten Default75-Selektoren/98-Fällen. Das offizielle Archiv erhält
+jetzt10207 Definitionen in767 Quellen.
+
+Historische13-Dateien-Quellsnapshots, erster Preflightblocker, früherer privater
+Modusvergleichsfehler,128 alte H3-Rawdateien,28 alte H3-Fehlerdateien,6034
+versiegelte Targetdateien und519/504 originale Stockquellmitglieder bleiben
+erhalten. Rust-Quellenfingerprint
+`13d404008b8c63cacbb929d60170abf32d2518a7d64dd8ec68bd0983a3074098`
+und originale ELF-/Compiler-/SDK-Identitäten bleiben unverändert. Neuer Caller
+und12-Dateien-Quellenstand erhalten frische Quellhashes; ältere Snapshots bleiben
+historische Provenienz und ersetzen keine aktuellen Quellen.
+
+- [x] Einzeiliger Fixture-Pfadrechtefix und reiner RED-/GREEN-Quellregressionstest.
+- [ ] Unabhängiger Quellreview, Sourcecheckpoint/Canonical und getrennt
+  freigegebener einzelner Wiederholungstest. Dieser Quellenfix führt keinen
+  nativen oder HTTP-Lauf aus.
+- [ ] Originalfallmatrix und vollständige H1-/Profilabnahme; die Gesamtmigration
+  bleibt0/10. Daraus folgen kein Rust-/SDK- oder C-Fix, Produktionsnachweis oder
+  Coverageprozentsatz; Coverage bleibt wegen des fehlenden eigenen Werkzeugs
+  `NOT_RUN`.

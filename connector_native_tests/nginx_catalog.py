@@ -376,6 +376,7 @@ http {{
         self.worker_root.chmod(0o755)
         docroot, state = self.worker_root / "www", self.worker_root / "state"
         docroot.mkdir(mode=0o755)
+        docroot.chmod(0o755)
         state.mkdir(mode=0o700)
         os.chown(state, worker.pw_uid, group.gr_gid)
         (docroot / "allow").write_bytes(b"ordinary-response\n")

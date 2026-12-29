@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10206,
+  "on_demand_definition_count": 10207,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14856,10 +14856,11 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueControllerTests.test_forced_teardown_is_failure_even_if_process_group_is_gone",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueControllerTests.test_current_caller_source_or_immutable_input_drift_is_rechecked",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueControllerTests.test_origin_shutdown_failure_still_closes_server_and_removes_owned_projection",
-        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueFinalObservationTests.test_complete_private_original_evidence_passes_only_after_actual_audit_and_body_assertions"
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueFinalObservationTests.test_complete_private_original_evidence_passes_only_after_actual_audit_and_body_assertions",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueProjectionPreparationTests.test_real_execute_projection_retains_worker_read_mode_and_private_paths_under_umask"
       ],
       "source": "framework/tests/connector_adapter/test_nginx_catalog_lane.py",
-      "source_sha256": "95903bdcc1bc8902d4e3a09f71696b2d815794ae943c54be23ed1572fff94757"
+      "source_sha256": "c37510169cc2b4153ae023c5046cb99e6f6d33a6a91f1db6d540ce960470fce2"
     },
     {
       "contains_selected_definitions": [],
