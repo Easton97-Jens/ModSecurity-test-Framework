@@ -2120,9 +2120,10 @@ The old f8 canonical result is not relabelled. Root owns normal publication
 and new-head CI; recorded Framework42 and MRTS488 are unchanged. Whole-profile
 acceptance remains 0/10.
 
-### Apache worker observation diagnostics: source-only candidate
+### Apache worker observation diagnostics: historical four-code checkpoint
 
-The Apache lane retains a private `worker_observation_failure` only for four
+At Framework `197b44d3`, the Apache lane retained a private
+`worker_observation_failure` only for four
 closed failure codes: `worker_process_group_mismatch`,
 `worker_thread_credentials_mismatch`, `worker_process_count_mismatch` and
 `worker_process_credentials_mismatch`. Available observations are limited to
@@ -2141,13 +2142,56 @@ controls, two syntax-only MPM controls and all existing deadlines remain.
 There is no polling, new readiness request, timeout extension, shared-helper
 change or Native SDK/Parent implementation change.
 
-Two focused regressions first fail through actual `run_lane` and the original
+At that checkpoint, two focused regressions first failed through actual
+`run_lane` and the original
 worker-observation paths because the detail is absent; the same tests and all
-29 existing guards then pass, together with four further diagnostic guards:
+29 existing guards then passed, together with four further diagnostic guards:
 35 guard methods in total. The selected Framework environment has no installed
 `coverage.py`; coverage is NOT_RUN, with no project-wide 80% claim or tool
 installation. The original Parent `567686a6` / Framework `c3315939` cohort 17
-failure remains unchanged and unclassified. This candidate does not prove a
-startup race or a native fix. No Rust build, Apache host retry or new canonical
-acceptance has run for this diagnostic candidate; Root owns the subsequent
-source checkpoint, review and separately gated diagnostic host run.
+failure remains unchanged and unclassified. That checkpoint did not prove a
+startup race or a native fix. At its source-only cutoff, no Rust build, Apache
+host retry or new canonical acceptance had run for that candidate. Root later
+reviewed and checkpointed these four codes at Framework `197b44d3`; the
+separately authorized host result is recorded below.
+
+### Apache reload rejection diagnostics: source-only candidate
+
+After independent review and genuine canonical acceptance, one fresh Prefork /
+physical Rust 1.90.0 / legacy47 invocation on Parent `567686a6` and Framework
+`197b44d3` failed after 44 successful initial/parallel HTTP checks. Initial
+worker credentials and live module/SDK mappings were retained. The host log
+records a graceful restart, but none of the three reload HTTP checks, the
+reload-worker snapshot or the second mapping snapshot was retained. The generic
+`NativeLaneError` does not identify whether the existing drain-deadline guard
+or the reloaded UID/GID guard rejected. Neither that separate diagnostic FAIL
+nor the original cohort-17 FAIL is retrospectively classified. Planned status
+remains 16 PASS / 1 FAIL / 7 NOT_RUN; the diagnostic invocation is separate.
+
+The current source candidate extends the four historical codes with
+`worker_reload_drain_timeout` for the existing graceful-drain rejection and
+`worker_reload_credentials_mismatch` for the existing reloaded-credential
+rejection: six closed codes in total. Exactly those two existing raises now
+retain the worker snapshot already read in that loop iteration and the original
+previous worker PID set. Optional `previous_worker_pids` is limited to eight
+numeric values; existing master/worker/TID, UID/GID and worker-record bounds
+remain. The code names identify the actual rejected guard; no elapsed-time
+measurement or cause is invented. There is no new clock or `/proc` read, retry,
+polling, deadline, readiness request or acceptance change. `NativeLaneError`,
+FAIL/exit 1, cleanup, six invalid controls and two syntax-only controls remain.
+
+Two new tests reach the actual `Lane.execute` rejection sites inside actual
+`run_lane`, with earlier HTTP/checks isolated. Both first fail assertions for
+missing diagnostic detail, then pass with identical test bytes. All 35 existing
+guard methods remain unchanged and pass: 37 methods in total. The complete
+`execute` AST is identical after normalizing only the two error factories.
+The generated archive adds two on-demand definitions; default selection, case
+IDs, legacy47, source counts and selector indices stay unchanged. Coverage is
+NOT_RUN because the selected existing environment lacks `coverage.py`; no tool
+installation or project-wide percentage is claimed.
+
+This six-code extension has no new native host invocation, Rust build or
+canonical acceptance. Shared helpers, Parent, Core and the SDK are unchanged.
+Independent source review, a genuine Framework checkpoint/canonical freeze and
+a separately authorized host invocation are still required. No runtime fix or
+startup-race cause is claimed; complete Apache/profile acceptance remains open.

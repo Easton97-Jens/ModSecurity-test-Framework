@@ -2304,9 +2304,10 @@ wiederholt. Das alte kanonische f8-Ergebnis wird nicht umetikettiert. Root
 besitzt normale Veröffentlichung und CI am neuen Head; aufgezeichneter
 Framework42 und MRTS488 bleiben gleich. Vollständige Profilabnahme bleibt 0/10.
 
-### Apache-Worker-Beobachtungsdiagnose: reiner Quellkandidat
+### Apache-Worker-Beobachtungsdiagnose: historischer Vier-Code-Checkpoint
 
-Die Apache-Lane erhält ein privates `worker_observation_failure` nur für vier
+Am Framework-Checkpoint `197b44d3` erhielt die Apache-Lane ein privates
+`worker_observation_failure` nur für vier
 geschlossene Fehlercodes: `worker_process_group_mismatch`,
 `worker_thread_credentials_mismatch`, `worker_process_count_mismatch` und
 `worker_process_credentials_mismatch`. Verfügbare Beobachtungen sind auf
@@ -2327,14 +2328,62 @@ Kontrollen und alle bestehenden Fristen bleiben erhalten. Es gibt kein Polling,
 keine neue Readiness-Anfrage, keine Fristverlängerung, keine Änderung gemeinsamer
 Helper oder der Native-SDK-/Parent-Implementierung.
 
-Zwei fokussierte Regressionen scheitern zunächst im tatsächlichen `run_lane`
+Am damaligen Checkpoint scheiterten zwei fokussierte Regressionen zunächst
+im tatsächlichen `run_lane`
 und den ursprünglichen Worker-Beobachtungspfaden am fehlenden Detail; dieselben
-Tests und alle 29 bestehenden Guards bestehen danach zusammen mit vier weiteren
+Tests und alle 29 bestehenden Guards bestanden danach zusammen mit vier weiteren
 Diagnoseguards: insgesamt 35 Guardmethoden. Die gewählte Framework-Umgebung hat
 kein installiertes `coverage.py`; Coverage bleibt NOT_RUN, ohne projektweite
 80%-Behauptung oder Werkzeuginstallation. Der ursprüngliche Fehler aus Kohorte
 17 auf Parent `567686a6` / Framework `c3315939` bleibt unverändert und
-unklassifiziert. Dieser Kandidat beweist weder einen Startup-Race noch einen
-nativen Fix. Für den Diagnosekandidaten liefen kein Rust-Build, kein erneuter
-Apache-Hoststart und keine neue kanonische Abnahme; Root besitzt den folgenden
-Quellcheckpoint, Review und separat zugelassenen diagnostischen Hostlauf.
+unklassifiziert. Dieser Checkpoint bewies weder einen Startup-Race noch einen
+nativen Fix. An seinem reinen Quellstichtag waren kein Rust-Build, kein erneuter
+Apache-Hoststart und keine neue kanonische Abnahme für diesen Kandidaten gelaufen.
+Root prüfte die vier Codes später unabhängig und erstellte den Framework-
+Checkpoint `197b44d3`; das separat freigegebene Hostergebnis steht nachfolgend.
+
+### Apache-Reload-Ablehnungsdiagnose: reiner Quellkandidat
+
+Nach unabhängigem Review und echter kanonischer Abnahme scheiterte ein frischer
+Prefork-/physischer Rust-1.90.0-/legacy47-Aufruf auf Parent `567686a6` und
+Framework `197b44d3` nach 44 erfolgreichen anfänglichen/parallelen HTTP-Prüfungen.
+Anfängliche Worker-Credentials und tatsächliche Modul-/SDK-Mappings sind erhalten.
+Der Hostlog verzeichnet einen Graceful Restart; keine der drei Reload-HTTP-
+Prüfungen, kein Reload-Worker-Snapshot und kein zweiter Mapping-Snapshot sind
+erhalten. Der generische `NativeLaneError` unterscheidet nicht zwischen der
+bestehenden Drain-Fristprüfung und der Prüfung der neu geladenen UID/GID. Weder
+dieser separate Diagnose-FAIL noch der ursprüngliche Kohorte-17-FAIL wird
+nachträglich klassifiziert. Der Plan bleibt bei 16 PASS / 1 FAIL / 7 NOT_RUN;
+der Diagnoseaufruf zählt separat.
+
+Der aktuelle Quellkandidat ergänzt die vier historischen Codes um
+`worker_reload_drain_timeout` für die bestehende Graceful-Drain-Ablehnung und
+`worker_reload_credentials_mismatch` für die bestehende Ablehnung neu geladener
+Credentials: insgesamt sechs geschlossene Codes. Genau diese beiden bestehenden
+Raises erhalten nun den in derselben Schleifeniteration bereits gelesenen
+Worker-Snapshot und die ursprüngliche vorherige Worker-PID-Menge. Das optionale
+`previous_worker_pids` ist auf acht numerische Werte begrenzt; bisherige Master-/
+Worker-/TID-, UID-/GID- und Worker-Datensatzgrenzen bleiben erhalten. Die Codes
+benennen den tatsächlich ablehnenden Guard; eine Laufzeitmessung oder Ursache
+wird nicht erfunden. Es gibt keine neue Uhr- oder `/proc`-Nachlese, keinen Retry,
+keine Polling-, Frist-, Readiness- oder Aufnahmeänderung. `NativeLaneError`,
+FAIL/Exit 1, Cleanup, sechs ungültige Kontrollen und zwei reine Syntaxkontrollen
+bleiben erhalten.
+
+Zwei neue Tests erreichen die tatsächlichen Ablehnungsstellen in `Lane.execute`
+innerhalb des echten `run_lane`, mit isolierten vorherigen HTTP-/Check-Schritten.
+Beide scheitern zunächst als Assertions am fehlenden Diagnosedetail und bestehen
+danach mit unveränderten Testbytes. Alle 35 bisherigen Guardmethoden bleiben
+unverändert und bestehen: insgesamt 37 Methoden. Der gesamte `execute`-AST ist
+nach Normalisierung nur der zwei Fehlerfabriken identisch. Das generierte Archiv
+ergänzt zwei On-Demand-Definitionen; Defaultauswahl, Fall-IDs, legacy47,
+Quellanzahlen und Selektorindizes bleiben gleich. Coverage bleibt NOT_RUN, weil
+der gewählten bestehenden Umgebung `coverage.py` fehlt; keine Installation oder
+projektweite Prozentangabe wird behauptet.
+
+Für diese Sechs-Code-Erweiterung liefen kein neuer nativer Hostaufruf, kein
+Rust-Build und keine kanonische Abnahme. Gemeinsame Helper, Parent, Core und SDK
+bleiben unverändert. Unabhängiges Quellreview, echter Framework-Checkpoint mit
+kanonischem Quellen-Freeze und ein separat freigegebener Hostaufruf bleiben
+erforderlich. Weder Runtimefix noch Startup-Race-Ursache wird behauptet; die
+vollständige Apache-/Profilabnahme bleibt offen.

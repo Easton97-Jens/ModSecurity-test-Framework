@@ -74,6 +74,8 @@ _WORKER_FAILURE_MESSAGES = {
     "worker_thread_credentials_mismatch": "Apache child thread credentials differ from its verified worker",
     "worker_process_count_mismatch": "actual Apache workers differ from preflight",
     "worker_process_credentials_mismatch": "actual Apache workers differ from preflight",
+    "worker_reload_drain_timeout": "Apache graceful reload did not drain its workers",
+    "worker_reload_credentials_mismatch": "reloaded Apache workers differ from preflight",
 }
 
 
@@ -87,7 +89,7 @@ def _kernel_numbers(values, limit):
     return [value for value in values[:limit] if _kernel_number(value) is not None]
 
 
-def _worker_error(code, master, *, workers=None, failed_thread=None):
+def _worker_error(code, master, *, workers=None, failed_thread=None, previous_worker_pids=None):
     # These are already-read numeric observations, never a later reconstruction.
     detail = {"code": code, "master_pid": _kernel_number(master),
               "snapshot_available": workers is not None}
@@ -104,6 +106,8 @@ def _worker_error(code, master, *, workers=None, failed_thread=None):
             "tid": _kernel_number(failed_thread.get("tid")),
             "Uid": _kernel_numbers(failed_thread.get("Uid"), 4),
             "Gid": _kernel_numbers(failed_thread.get("Gid"), 4)}
+    if previous_worker_pids is not None:
+        detail["previous_worker_pids"] = _kernel_numbers(previous_worker_pids, 8)
     error = NativeLaneError(_WORKER_FAILURE_MESSAGES[code])
     error._apache_worker_failure = detail
     return error
@@ -587,10 +591,12 @@ modsecurity_event_run_id {self.directory.name}
             if len(observed) == 2 and not ({row["pid"] for row in observed} & previous):
                 break
             if time.monotonic() > ready:
-                raise NativeLaneError("Apache graceful reload did not drain its workers")
+                raise _worker_error("worker_reload_drain_timeout", self.process.pid,
+                    workers=observed, previous_worker_pids=sorted(previous))
             time.sleep(0.05)
         if any(row.get("Uid") != [worker.pw_uid] * 4 or row.get("Gid") != [group.gr_gid] * 4 for row in observed):
-            raise NativeLaneError("reloaded Apache workers differ from preflight")
+            raise _worker_error("worker_reload_credentials_mismatch", self.process.pid,
+                workers=observed, previous_worker_pids=sorted(previous))
         self.receipt["reload_workers"] = observed
         self.receipt["loaded_artifacts"].append(_loaded_artifacts(self.process.pid, self.receipt["artifacts"]))
         self.check("reload-allow", _request(port), body=b"ordinary-response\n")

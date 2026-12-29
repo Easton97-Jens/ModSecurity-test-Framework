@@ -244,6 +244,82 @@ class ApacheNativeGuardTests(unittest.TestCase):
         self.assertNotIn(marker, raw)
         self.assertNotIn("worker_observation_failure", summary)
 
+    def run_reload_failure(self, observed, *, ticks):
+        from contextlib import redirect_stdout
+        import io
+
+        with tempfile.TemporaryDirectory() as directory:
+            lane = object.__new__(native.Lane)
+            lane.directory = Path(directory)
+            lane.receipt = {"status": "NOT_RUN", "checks": [], "cleanup": {}}
+            initial = [{"pid": pid, "Uid": [65534] * 4, "Gid": [65534] * 4}
+                       for pid in (201, 301)]
+            lane.prepare_runtime = mock.Mock(return_value=(8123, {}, initial,
+                SimpleNamespace(pw_uid=65534), SimpleNamespace(gr_gid=65534)))
+            lane.process = SimpleNamespace(pid=123)
+            lane.check = mock.Mock()
+            def cleanup():
+                lane.receipt["cleanup"]["complete"] = True
+            lane.cleanup = mock.Mock(side_effect=cleanup)
+            lane.verify_final = mock.Mock(side_effect=AssertionError("failed lane must not finalize"))
+            (lane.directory / "httpd-errors.log").write_text(
+                "Rust Apache .htaccess policies are unsupported\n")
+            with redirect_stdout(io.StringIO()), \
+                    mock.patch.object(native, "_request", return_value={}), \
+                    mock.patch.object(native.http.client, "HTTPConnection"), \
+                    mock.patch.object(native.os, "kill") as kill, \
+                    mock.patch.object(native, "observe_workers", return_value=observed) as sample, \
+                    mock.patch.object(native.time, "monotonic", side_effect=ticks) as clock, \
+                    mock.patch.object(native.time, "sleep") as sleep:
+                code = native.run_lane(SimpleNamespace(), lane_factory=lambda _args: lane)
+            raw = (lane.directory / "summary.json").read_text()
+            summary = json.loads(raw)
+            self.assertEqual(code, 1)
+            self.assertEqual(summary["status"], "FAIL")
+            self.assertEqual(summary["reason"], "NativeLaneError")
+            self.assertEqual(summary["exit_code"], 1)
+            self.assertEqual(summary["cleanup"], {"complete": True})
+            lane.cleanup.assert_called_once_with()
+            lane.verify_final.assert_not_called()
+            lane.prepare_runtime.assert_called_once_with()
+            self.assertEqual(lane.check.call_count, 44)
+            self.assertEqual(lane.check.call_args_list[-1].args[0], "parallel-allow-11")
+            kill.assert_called_once_with(123, native.signal.SIGUSR1)
+            sample.assert_called_once_with(123)
+            self.assertEqual(clock.call_count, len(ticks))
+            sleep.assert_not_called()
+            return summary, raw
+
+    def test_runner_retains_actual_reload_drain_guard_and_original_previous_pids(self):
+        observed = [{"pid": 201, "Uid": [65534] * 4, "Gid": [65534] * 4,
+                     "thread_ids": [201, 202]}]
+        summary, _ = self.run_reload_failure(observed, ticks=[0.0, 0.0, 9.0])
+        self.assertIn("worker_observation_failure", summary)
+        failure = summary["worker_observation_failure"]
+        self.assertEqual(failure["code"], "worker_reload_drain_timeout")
+        self.assertEqual(failure["master_pid"], 123)
+        self.assertEqual(failure["previous_worker_pids"], [201, 301])
+        self.assertEqual(failure["worker_count"], 1)
+        self.assertEqual(failure["workers"][0]["pid"], 201)
+        self.assertEqual(failure["workers"][0]["thread_ids"], [201, 202])
+
+    def test_runner_retains_actual_reload_credential_guard_and_original_observation(self):
+        marker = "synthetic-reload-observation-must-not-be-exported"
+        observed = [{"pid": 401, "Uid": [0] * 4, "Gid": [0] * 4,
+                     "thread_ids": [401, 402], "unrelated": marker},
+                    {"pid": 501, "Uid": [65534] * 4, "Gid": [65534] * 4,
+                     "thread_ids": [501, 502]}]
+        summary, raw = self.run_reload_failure(observed, ticks=[0.0, 0.0])
+        self.assertIn("worker_observation_failure", summary)
+        failure = summary["worker_observation_failure"]
+        self.assertEqual(failure["code"], "worker_reload_credentials_mismatch")
+        self.assertEqual(failure["previous_worker_pids"], [201, 301])
+        self.assertEqual(failure["worker_count"], 2)
+        self.assertEqual(failure["workers"][0]["Uid"], [0] * 4)
+        self.assertEqual(failure["workers"][0]["Gid"], [0] * 4)
+        self.assertNotIn(marker, raw)
+        self.assertNotIn("unrelated", raw)
+
 
 
 if __name__ == "__main__":
