@@ -33,6 +33,28 @@ from metadata events and keeps `capability_promotion=not_permitted`; it is not
 safe/strict late-action, first-byte, Common-runtime-bridge, or capability-
 promotion evidence.
 
+## Native H1 P4 completion records
+
+The opt-in mode probes (`HAPROXY_HTX_P4_MODE_PROBES=1`) retain five closed
+cases: `strict`, `off`, `reject`, `reject_high_limit` and
+`reject_mime_excluded`. Their target and fresh benign follow-up each keep
+their own transaction identity and independently checked wire observations.
+
+The Common log can also contain successful `phase_complete` records. Each
+transaction/phase pair must be unique. Request-body completions retain their
+existing checks. A response-body completion must match the HAProxy native HTX
+identity, successful EOS, reason `native_phase4_matches_complete`, exact
+seen/inspected byte counts and the closed case's MIME selection. The small
+follow-up is uncommitted at this observation; the permitted successful large
+target is committed. A denied target cannot supply a successful P4 completion.
+
+These records do not enter the target decision count. Rule/body-limit
+decisions, actual host actions, client bytes, barriers and cleanup retain
+their existing checks. Legacy proofs without optional completion records
+retain their evidence scope. Re-reading retained artifacts with a corrected
+parser does not rewrite an earlier failed canonical run or qualify a new
+source revision; canonical promotion still requires a fresh validated run.
+
 ## Explicit H2 specialist acceptance
 
 The separate adapter [`haproxy_h2_acceptance.py`](haproxy_h2_acceptance.py)

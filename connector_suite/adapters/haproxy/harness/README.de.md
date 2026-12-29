@@ -33,6 +33,32 @@ von Metadatenereignissen und behält `capability_promotion=not_permitted`; das i
 sichere/strikte Late-Action, First-Byte, Common-Runtime-Bridge oder Capability-
 Beförderungsnachweise.
 
+## Native H1-P4-Phasenabschlüsse
+
+Die ausdrücklich gewählten Modusproben (`HAPROXY_HTX_P4_MODE_PROBES=1`)
+bewahren fünf festgelegte Fälle auf: `strict`, `off`, `reject`,
+`reject_high_limit` und `reject_mime_excluded`. Zielanfrage und frische
+gutartige Folgekontrolle behalten jeweils ihre eigene Transaktionsidentität
+und unabhängig geprüfte Wire-Beobachtungen.
+
+Das Common-Protokoll kann außerdem erfolgreiche `phase_complete`-Zeilen
+enthalten. Jedes Transaktions-/Phasenpaar muss eindeutig sein. Abschlüsse
+des Anfrage-Bodys behalten ihre bisherigen Prüfungen. Ein Abschluss des
+Antwort-Bodys muss zur nativen HAProxy-HTX-Identität, erfolgreichem EOS, dem
+Grund `native_phase4_matches_complete`, den exakten gesehenen/inspizierten
+Bytezahlen und der MIME-Auswahl des festgelegten Falls passen. Die kleine
+Folgekontrolle ist bei dieser Beobachtung uncommitted; das zulässige
+erfolgreiche große Ziel ist committed. Ein gesperrtes Ziel darf keinen
+erfolgreichen P4-Abschluss liefern.
+
+Diese Zeilen zählen nicht als Zielentscheidung. Regel-/Bodylimit-Entscheidungen,
+tatsächliche Hostaktionen, Clientbytes, Barrieren und Cleanup behalten ihre
+bisherigen Prüfungen. Historische Nachweise ohne optionale Abschlusszeilen
+behalten ihren Nachweisumfang. Eine erneute Auswertung erhaltener Artefakte
+mit korrigiertem Parser schreibt keinen früher fehlgeschlagenen kanonischen
+Lauf um und nimmt keine neue Quellrevision ab; kanonische Promotion benötigt
+weiterhin einen frischen validierten Lauf.
+
 ## Explizite H2-Spezialabnahme
 
 Der separate Adapter [`haproxy_h2_acceptance.py`](haproxy_h2_acceptance.py)

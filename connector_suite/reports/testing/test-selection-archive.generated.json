@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "f749833bbdb7fc31a5e702a4ab9a8a3e780c3e2f59d44e728ead458dd95fddfe",
+  "inventory_sha256": "59344beaad055cd6a4498373c21acb17e56f1552f527b178aaf9c3b9f4d7120d",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -498,7 +498,7 @@
       "source_sha256": "dee760f59fc260d6e5b2f357c0891ed7e7a47229c6e460724dade56a85d853ce"
     }
   ],
-  "on_demand_definition_count": 6560,
+  "on_demand_definition_count": 6561,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -551,6 +551,7 @@
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_closed_opt_in_mode_and_limit_proofs",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_process_scoped_transactions_and_request_completions",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_foreign_or_repeated_request_completion_rejected",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_response_completion_requires_exact_closed_case_metadata",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_wrong_mode_and_off_parent_metadata_defect_rejected",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_missing_barrier_foreign_transaction_and_control_rejected",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_duplicate_native_decision_and_truncated_control_rejected",
@@ -565,7 +566,7 @@
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_runtime_keeps_extra_operations_opt_in_and_separate"
       ],
       "source": "connectors/haproxy/harness/test_haproxy_htx_smoke_helper.py",
-      "source_sha256": "817f8521a8f8dc7fe5d186016cc469d258dcd0121d731d0e726b90fcfdd4db13"
+      "source_sha256": "6f61934a3768b1e6406d49381a19c714323015928e84cdc4c0f19edce1215b96"
     },
     {
       "contains_selected_definitions": [],

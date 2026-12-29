@@ -987,7 +987,7 @@ class HAProxyHTXP4ModeProbeTest(unittest.TestCase):
         self.assertNotIn(HELPER.P4_MODE_MARKER, HELPER.p4_mode_body("reject"))
 
     def process_scoped_fixture(self, directory: str, case: str) -> tuple[Path, Path]:
-        """Use native IDs with the process start time and request completions."""
+        """Use native IDs and the successful native P2/P4 completions."""
         root = self.fixture(Path(directory), case)
         case_root = root / "p4-modes" / case
         for name in ("common.jsonl", "haproxy.stderr.log"):
@@ -996,6 +996,24 @@ class HAProxyHTXP4ModeProbeTest(unittest.TestCase):
         completions = [
             {"event": "phase_complete", "transaction_id": f"haproxy-htx-1798132954913933-{counter}",
              "phase": "request_body", "status": "ok", "action": "allow"} for counter in (1, 2)]
+        response_completion = {
+            "event": "phase_complete", "transaction_id": "haproxy-htx-1798132954913933-2",
+            "connector": "haproxy", "integration_mode": "native-htx",
+            "phase": "response_body", "status": "ok", "action": "allow",
+            "requested_action": "allow", "actual_action": "", "rule_id": "",
+            "reason": "native_phase4_matches_complete", "eos_seen": True,
+            "late_intervention": False, "response_committed": False,
+            "transport_result": "not_observable",
+            "body_bytes_seen": len(HELPER.UPSTREAM_OK_BODY),
+            "body_bytes_inspected": 0 if case == "reject_mime_excluded" else len(HELPER.UPSTREAM_OK_BODY),
+        }
+        completions.append(response_completion)
+        if case in {"reject_high_limit", "reject_mime_excluded"}:
+            completions.append({
+                **response_completion, "transaction_id": "haproxy-htx-1798132954913933-1",
+                "response_committed": True, "body_bytes_seen": len(HELPER.p4_mode_body(case)),
+                "body_bytes_inspected": 0 if case == "reject_mime_excluded" else len(HELPER.p4_mode_body(case)),
+            })
         events = case_root / "common.jsonl"
         events.write_text(events.read_text() + "".join(json.dumps(row) + "\n" for row in completions))
         return root, events
@@ -1021,6 +1039,39 @@ class HAProxyHTXP4ModeProbeTest(unittest.TestCase):
                 events.write_text(events.read_text() + json.dumps({**row, **fields}) + "\n")
                 with self.assertRaisesRegex(ValueError, message):
                     HELPER.validate_p4_mode_case(str(root), "strict", "unit")
+
+    def test_response_completion_requires_exact_closed_case_metadata(self):
+        changes = (
+            ("strict", 2, {"connector": "nginx"}),
+            ("strict", 2, {"integration_mode": "spoe-spoa"}),
+            ("strict", 2, {"transaction_id": "haproxy-htx-1798132954913933-1"}),
+            ("reject_high_limit", 1, {"body_bytes_seen": 1}),
+            ("reject_high_limit", 1, {"body_bytes_inspected": 0}),
+            ("reject_mime_excluded", 2, {"body_bytes_inspected": False}),
+            ("reject_mime_excluded", 2, {"body_bytes_inspected": 1}),
+            ("off", 2, {"eos_seen": False}),
+            ("strict", 2, {"response_committed": True}),
+            ("strict", 2, {"phase": "response_headers"}),
+            ("off", 2, {"status": "error"}),
+        )
+        for case, counter, fields in changes:
+            with self.subTest(case=case, fields=fields), tempfile.TemporaryDirectory() as directory:
+                root, events = self.process_scoped_fixture(directory, case)
+                rows = [json.loads(line) for line in events.read_text().splitlines()]
+                selected = [row for row in rows if row.get("phase") == "response_body"
+                            and row.get("event") == "phase_complete"
+                            and row.get("transaction_id") == f"haproxy-htx-1798132954913933-{counter}"]
+                self.assertEqual(len(selected), 1)
+                selected[0].update(fields)
+                events.write_text("".join(json.dumps(row) + "\n" for row in rows))
+                with self.assertRaisesRegex(ValueError, "unexpected native phase completion"):
+                    HELPER.validate_p4_mode_case(str(root), case, "unit")
+        with tempfile.TemporaryDirectory() as directory:
+            root, events = self.process_scoped_fixture(directory, "strict")
+            rows = [json.loads(line) for line in events.read_text().splitlines()]
+            events.write_text(events.read_text() + json.dumps(rows[-1]) + "\n")
+            with self.assertRaisesRegex(ValueError, "unexpected native phase completion"):
+                HELPER.validate_p4_mode_case(str(root), "strict", "unit")
 
     def test_wrong_mode_and_off_parent_metadata_defect_rejected(self):
         with tempfile.TemporaryDirectory() as directory:

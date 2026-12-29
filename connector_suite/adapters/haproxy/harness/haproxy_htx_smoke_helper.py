@@ -1508,17 +1508,52 @@ def _p4_native_transaction(access_id: str, native_ids: set[str]) -> str:
     return matches[0] if matches else access_id
 
 
-def _p4_split_decisions(events: list[dict], transaction: str, control: str) -> list[dict]:
-    """Return the decisions of the target; check the request-body completions."""
+def _p4_response_completion_contracts(case: str, transaction: str, control: str,
+                                    response_bytes: int) -> dict[str, dict]:
+    """Bind successful P4 metadata to the already checked closed wire bodies."""
+
+    _, _, mime, has_rule, _ = P4_MODE_CASES[case]
+    common = {"connector": "haproxy", "integration_mode": "native-htx",
+              "phase": "response_body", "status": "ok", "action": "allow",
+              "requested_action": "allow", "actual_action": "", "rule_id": "",
+              "reason": "native_phase4_matches_complete", "eos_seen": True,
+              "late_intervention": False, "transport_result": "not_observable"}
+    followup_bytes = len(UPSTREAM_OK_BODY)
+    contracts = {control: {**common, "response_committed": False,
+                          "body_bytes_seen": followup_bytes,
+                          "body_bytes_inspected": followup_bytes if mime == MIME_TEXT_PLAIN else 0}}
+    if not has_rule and case != "reject":
+        contracts[transaction] = {**common, "response_committed": True,
+                                  "body_bytes_seen": response_bytes,
+                                  "body_bytes_inspected": response_bytes if mime == MIME_TEXT_PLAIN else 0}
+    return contracts
+
+
+def _p4_completion_valid(row: dict, response_contracts: dict[str, dict]) -> bool:
+    """Keep P2 compatibility and admit only fully bound successful P4 metadata."""
+
+    if row.get("phase") == "request_body":
+        return row.get("status") == "ok" and row.get("action") == "allow"
+    expected = response_contracts.get(row.get("transaction_id"))
+    return expected is not None and all(
+        type(row.get(key)) is type(value) and row.get(key) == value
+        for key, value in expected.items())
+
+
+def _p4_split_decisions(events: list[dict], transaction: str, control: str,
+                        case: str, response_bytes: int) -> list[dict]:
+    """Return only target decisions; validate each optional P2/P4 completion."""
 
     decisions = [row for row in events if row.get("event") != "phase_complete"]
     completed = [row for row in events if row.get("event") == "phase_complete"]
     _p4_require(all(row.get("transaction_id") == transaction for row in decisions)
                 and all(row.get("transaction_id") in {transaction, control} for row in completed),
                 "foreign Common event transaction")
-    _p4_require(len({row.get("transaction_id") for row in completed}) == len(completed)
-                and all(row.get("phase") == "request_body" and row.get("status") == "ok"
-                        and row.get("action") == "allow" for row in completed),
+    _p4_require(all(row.get("phase") in ("request_body", "response_body") for row in completed),
+                "unexpected native phase completion")
+    response_contracts = _p4_response_completion_contracts(case, transaction, control, response_bytes)
+    _p4_require(len({(row.get("transaction_id"), row.get("phase")) for row in completed}) == len(completed)
+                and all(_p4_completion_valid(row, response_contracts) for row in completed),
                 "unexpected native phase completion")
     return decisions
 
@@ -1678,7 +1713,7 @@ def validate_p4_mode_case(runtime_root: str, case: str, run_id: str) -> dict:
     _p4_require(transaction != control_transaction and target[0].get("status") == 200
                 and control[0].get("status") == 200, "target/followup transaction conflict")
     native = bounded_artifact_text(root, case_root / HAPROXY_STDERR_FILE, "native host log", MAX_HARNESS_LOG_BYTES)
-    decisions = _p4_split_decisions(events, transaction, control_transaction)
+    decisions = _p4_split_decisions(events, transaction, control_transaction, case, len(expected_body))
     _p4_reject_native_errors(root, case_root, transaction)
     expected_events = 1 if has_rule or case == "reject" else 0
     _p4_require(len(decisions) == expected_events, "missing or duplicate native decision")
