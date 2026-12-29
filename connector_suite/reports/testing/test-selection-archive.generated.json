@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10165,
+  "on_demand_definition_count": 10181,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14799,6 +14799,30 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_lighttpd_catalog_lane.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdCatalogueSelectionTests.test_public_entrypoint_passes_unchanged_two_original_cases_to_each_selected_route",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdCatalogueSelectionTests.test_buffered_p2_refusal_happens_before_either_native_runner",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalInputTests.test_exact_preamble_rules_and_audit_paths_are_materialized_privately",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalInputTests.test_original_request_bytes_have_no_fixture_id_or_extra_header",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalInputTests.test_declared_framing_truncation_survives_the_original_client_reader",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalInputTests.test_changed_original_source_is_refused_before_any_materialized_output",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalInputTests.test_missing_duplicate_or_unrelated_selection_is_refused",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalEventTests.test_each_profile_binds_its_actual_id_action_and_one_normal_cleanup",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalEventTests.test_missing_repeated_cleanup_and_foreign_integrity_never_qualify",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalEventTests.test_rehashed_wrong_original_method_path_profile_or_run_is_still_refused",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalEventTests.test_unrelated_response_or_extra_transaction_cannot_replace_the_native_owner",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalEventTests.test_correct_status_and_events_do_not_replace_the_original_audit_assertion",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalLifecycleTests.test_stock_executes_one_original_case_per_separate_one_shot_service",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalLifecycleTests.test_actual_runner_retains_failure_cleanup_and_never_finalizes_failed_execution",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalLifecycleTests.test_successful_execution_cannot_hide_a_cleanup_failure",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_catalog_lane.LighttpdOriginalLifecycleTests.test_backend_or_origin_dispatch_prevents_final_catalogue_acceptance"
+      ],
+      "source": "framework/tests/connector_adapter/test_lighttpd_catalog_lane.py",
+      "source_sha256": "cd6331e08df85ec5aa12769a9835ef39a1f8548b6e1c7195cc095ff6ee2321a1"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_lighttpd_patched_native_lane.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdReviewTests.test_exact_native_build_preserves_the_bootstrap_proof_boundary",
@@ -15019,7 +15043,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_supply_receipt_requires_exactly_one_started_method_without_skips_or_expected_failure"
       ],
       "source": "framework/tests/connector_adapter/test_rust_infrastructure_catalogue.py",
-      "source_sha256": "f4f5cb67a842a11560e35cf1540f2efda306df8a95671ec1db2449d6310d7cbc"
+      "source_sha256": "84202214094154c02d5065923e32aabb2d15ca6446d370c5a1325e3e282d9ff0"
     },
     {
       "contains_selected_definitions": [],

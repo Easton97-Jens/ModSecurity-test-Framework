@@ -57,6 +57,7 @@ TRANSITIVE_INPUTS = (
     PREFIX + "connector_native_tests/traefik_wasm_mse1_fixture.py",
     PREFIX + "connector_native_tests/apache_catalog.py",
     PREFIX + "connector_native_tests/haproxy_catalog.py",
+    PREFIX + "connector_native_tests/lighttpd_catalog.py",
 )
 
 
@@ -197,10 +198,10 @@ class RustInfrastructureCatalogueTests(unittest.TestCase):
             self.rust["connector_source_paths"], self.registry["source_policy"]["paths"]
         )
         self.assertEqual(len(self.rust["connector_source_paths"]), 311)
-        self.assertEqual(len(self.rust["source_bindings"]), 124)
+        self.assertEqual(len(self.rust["source_bindings"]), 125)
         for row in self.rust["executions"] + self.rust["offline_unit_exceptions"]:
             with self.subTest(execution=row["id"]):
-                self.assertEqual(row["sources"], list(range(435)))
+                self.assertEqual(row["sources"], list(range(436)))
         self.assertTrue(
             {
                 "modsecurity-connectors/engvoyext_proc/src/worker_pool/composite.rs",

@@ -2332,3 +2332,71 @@ acceptance remain unqualified. Native heap bounds, production readiness and
 coverage are not established. The older 47-case Legacy observation on 3.2.26
 and other earlier version-bound observations do not automatically qualify
 3.2.28. Full migration acceptance remains 0/10; all other open criteria remain.
+
+### lighttpd original P1 catalogue: source preparation (2026-12-29)
+
+The explicit on-demand `connector_native_tests.lighttpd_catalog` entrypoint
+selects exactly the two unchanged original YAML definitions
+`tests/cases/no-crs-baseline/deny_header_marker_403.yaml` and
+`tests/cases/no-crs-baseline/deny_with_alternative_status.yaml`. It preserves
+their rules, canonical No-CRS preamble, request method/path/header/body and
+expectations. Original assertions require HTTP 403/429 and audit rules
+1100001/1100002 with their original messages. The client adds only a default
+Host when absent; it adds no correlation request header. Full client-body
+length/SHA256/private body artifact and HTTP framing are retained for rechecking.
+
+Stock and patched remain separate profiles. Stock starts one new sidecar per
+original case because its receipt is one-shot. Existing stderr readiness and
+stock-host TCP readiness send no extra HTTP transaction. Core generates
+`lighttpd-1` independently in each fresh Runtime: association therefore includes
+the owned service PID, event file, actual module/SDK mappings and matching live
+snapshot, rather than inventing a PID-bearing global transaction ID. For the
+429 denial Stock records `rate_limit`; patched records `deny`, as their existing
+host actions require. Both retain original HTTP/audit expectations. Patched
+associates the actual response transaction-ID header with its native host PID
+and unchanged original method/URI. Original Common hashes/phases, one normal P5
+cleanup and zero upstream/origin requests are required for each case.
+
+Use the existing explicit Connector/Framework revision and private
+`CONNECTOR_TEST_OUTPUT_ROOT` environment. `LIGHTTPD_BUILD_REVIEW` is the absolute
+review path; `LIGHTTPD_BUILD_REVIEW_SHA256` is its verified digest. The review
+must match the selected route and current source/artifact/SDK/compiler contract.
+
+```sh
+ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=lighttpd-rust-stock-native \
+"$PYTHON" -P -m connector_native_tests.lighttpd_catalog \
+  --route stock \
+  --lighttpd-build-review "$LIGHTTPD_BUILD_REVIEW" \
+  --lighttpd-build-review-sha256 "$LIGHTTPD_BUILD_REVIEW_SHA256" \
+  --modsecurity-version 3.0.19 \
+  --case tests/cases/no-crs-baseline/deny_header_marker_403.yaml \
+  --case tests/cases/no-crs-baseline/deny_with_alternative_status.yaml
+```
+
+For patched, use `--route patched`,
+`CONNECTOR_TEST_PROFILE=lighttpd-rust-patched-native` and its independently
+matching ABI-2 native build review. The unchanged native SDK/bootstrap/input
+checks and all 12 existing patched configuration controls still apply. Both
+Runtime body modes remain `streaming`; the original buffered-P2 case is refused
+before any native runner/build/host, never relabelled as a streaming pass.
+
+At Parent base `258423c6` / Framework base `e3e32d1f`, this is a source-only
+candidate. Two initial public-entrypoint test methods retain three RED
+assertions, then pass with unchanged test bytes. The focused set passes
+43 methods: 16 new catalogue controls plus 27 unchanged stock/patched guards.
+These are synthetic/unit checks, not new host qualification. Existing
+preparation statements and all other native lane methods are preserved by AST
+comparison. The real producer is registered in the Rust source graph; default
+75 selectors/98 cases and the existing 13 core plus one offline row remain.
+`coverage.py` is unavailable in the selected existing environments; coverage is
+NOT_RUN, with no percentage or installation. Native builds, actual original-case
+host runs, canonical acceptance, independent review and publication remain with
+Root. Earlier receipts keep their own source pairs. No protected stock
+attestation, buffered P2, Strict/late-action, threads, reload, whole-heap or full
+profile acceptance follows; full-profile acceptance remains 0/10.
+
+The two affected real metadata guards also pass: 45 focused methods in total.
+Official Rust/default binding checks and archive generation/check pass with
+125 Framework sources, 311 Parent sources and all 14 rows referencing the exact
+436-source graph. The archive records 10181 available definitions/767 sources,
+not executed WAF cases.

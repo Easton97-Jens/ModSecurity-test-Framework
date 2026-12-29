@@ -2534,3 +2534,77 @@ Produktionsreife und Coverage sind nicht belegt. Die ältere Legacy-Beobachtung
 mit 47 Fällen unter 3.2.26 und weitere frühere versionsgebundene Beobachtungen
 qualifizieren nicht automatisch 3.2.28. Die Gesamtabnahme der Migration bleibt
 0/10; alle anderen offenen Kriterien bleiben bestehen.
+
+### lighttpd-Katalog ursprünglicher P1-Fälle: Quellvorbereitung (2026-12-29)
+
+Der ausdrücklich gewählte On-Demand-Einstieg
+`connector_native_tests.lighttpd_catalog` wählt genau die zwei unveränderten
+ursprünglichen YAML-Definitionen
+`tests/cases/no-crs-baseline/deny_header_marker_403.yaml` und
+`tests/cases/no-crs-baseline/deny_with_alternative_status.yaml`. Regeln,
+kanonische No-CRS-Präambel, Requestmethode/-pfad/-header/-body und Erwartungen
+bleiben erhalten. Die ursprünglichen Assertions verlangen HTTP 403/429 sowie
+Auditregeln 1100001/1100002 mit ihren ursprünglichen Meldungen. Der Client
+ergänzt nur einen fehlenden Standard-Host, keinen Korrelationsrequestheader.
+Vollständige Clientbody-Länge/SHA256/privates Bodyartefakt und HTTP-Framing
+bleiben für die Gegenprüfung erhalten.
+
+Stock und Patched bleiben getrennte Profile. Stock startet wegen seines
+One-Shot-Belegs je Originalfall einen neuen Sidecar. Vorhandene Stderr-Readiness
+und TCP-Readiness des Stockhosts senden keine zusätzliche HTTP-Transaktion.
+Core erzeugt in jeder frischen Runtime unabhängig `lighttpd-1`: Die Zuordnung
+umfasst deshalb eigene Service-PID, Eventdatei, tatsächliche Modul-/SDK-Mappings
+und passenden Live-Snapshot, statt eine globale PID-ID zu erfinden. Beim
+429-Deny meldet Stock `rate_limit`, Patched entsprechend seiner vorhandenen
+Hostaktion `deny`. Beide behalten die ursprünglichen HTTP-/Auditerwartungen.
+Patched verknüpft den tatsächlichen Antwort-Transaktions-ID-Header mit seiner
+nativen Host-PID und unveränderter Originalmethode/-URI. Je Fall sind die
+ursprünglichen Common-Hashes/-Phasen, ein normaler P5-Cleanup und null
+Upstream-/Originanfragen erforderlich.
+
+Die bestehende Umgebung mit expliziter Connector-/Frameworkrevision und
+privatem `CONNECTOR_TEST_OUTPUT_ROOT` verwenden. `LIGHTTPD_BUILD_REVIEW` ist der
+absolute Reviewpfad, `LIGHTTPD_BUILD_REVIEW_SHA256` sein geprüfter Digest. Der
+Review muss zur gewählten Route und zum aktuellen Quellen-/Artefakt-/SDK-/
+Compilervertrag passen.
+
+```sh
+ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=lighttpd-rust-stock-native \
+"$PYTHON" -P -m connector_native_tests.lighttpd_catalog \
+  --route stock \
+  --lighttpd-build-review "$LIGHTTPD_BUILD_REVIEW" \
+  --lighttpd-build-review-sha256 "$LIGHTTPD_BUILD_REVIEW_SHA256" \
+  --modsecurity-version 3.0.19 \
+  --case tests/cases/no-crs-baseline/deny_header_marker_403.yaml \
+  --case tests/cases/no-crs-baseline/deny_with_alternative_status.yaml
+```
+
+Für Patched `--route patched`,
+`CONNECTOR_TEST_PROFILE=lighttpd-rust-patched-native` und den unabhängig passenden
+nativen ABI-2-Buildreview verwenden. Unveränderte native SDK-/Bootstrap-/
+Inputprüfungen und alle 12 vorhandenen Patched-Konfigurationskontrollen gelten
+weiter. Beide Runtime-Bodymodi bleiben `streaming`; der ursprüngliche gepufferte
+P2-Fall wird vor jedem nativen Runner/Build/Host zurückgewiesen und niemals als
+Streaming-PASS umbenannt.
+
+An Parent-Basis `258423c6` / Framework-Basis `e3e32d1f` ist dies ein reiner
+Quellkandidat. Zwei anfängliche Testmethoden am öffentlichen Einstieg behalten
+drei RED-Assertions; danach bestehen dieselben Testbytes unverändert. Die
+gezielte Auswahl besteht mit 43 Methoden: 16 neue Katalogkontrollen und 27
+unveränderte Stock-/Patched-Guards. Das sind synthetische/Unitprüfungen, keine
+neue Hostqualifikation. Vorbereitungsanweisungen und alle übrigen nativen
+Lane-Methoden sind per AST-Vergleich erhalten. Der tatsächliche Producer ist im
+Rust-Quellgraph registriert; Default75 Selektoren/98 Fälle und die vorhandenen
+13 Core- plus eine Offlinezeile bleiben erhalten. `coverage.py` fehlt in den
+gewählten bestehenden Umgebungen; Coverage ist NOT_RUN, ohne Prozentangabe oder
+Installation. Native Builds, tatsächliche Originalfall-Hostläufe, kanonische
+Abnahme, unabhängiger Review und Veröffentlichung bleiben bei Root. Frühere
+Belege behalten ihre Quellpaare. Daraus folgen keine geschützte Stock-
+Attestierung, gepufferte P2-, Strict-/Spätaktions-, Thread-, Reload-, Whole-Heap-
+oder vollständige Profilabnahme; vollständige Profilabnahme bleibt 0/10.
+
+Die zwei betroffenen echten Metadatenguards bestehen ebenfalls: insgesamt
+45 gezielte Methoden. Offizielle Rust-/Defaultbindings und Archiverzeugung/-
+prüfung bestehen mit 125 Frameworkquellen, 311 Parentquellen und allen 14 Zeilen
+im exakten Graph aus 436 Quellen. Das Archiv verzeichnet 10181 verfügbare
+Definitionen/767 Quellen, keine ausgeführten WAF-Fälle.
