@@ -3383,3 +3383,94 @@ case alone cannot prove both children execute native transactions. A later
 multi-request host scenario must establish both real owners while keeping
 each authorization/observer transaction in its original journal. No YAML,
 rule, body/audit assertion, timeout, pin, gitlink or MRTS state is changed.
+
+
+### Original Apache P3 response-header singleton: source and metadata (2026-12-29)
+
+The Framework-only source follow-up admits exactly the unchanged
+`tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml` singleton.
+Original GET `/no-crs/response-header`, response header
+`X-Modsec-Upstream: block`, Rule `1100201`, `response_headers` / `phase3`, Deny
+and HTTP 403 remain required. `apache_catalog.py` uses the existing rule
+materializer and original `tests/rules/no-crs-baseline.conf`; Source V2
+corrects only the P3 receipt's formerly `None` preamble entry to bind the
+actual path/hash artifact and effective rules. Both old pass-singleton None
+entries and the baseline-trio audit metadata were explicitly checked unchanged.
+No rule, YAML, original expectation, body/audit assertion or normalizer is
+changed, and no new audit requirement is invented for the P3 YAML.
+
+The four source files are the Apache caller/test and Shared
+`catalog_cases.py` / `test_envoy_catalog_lane.py`. The Shared response-header
+API remains default-off; Apache opts in only for the exact original P3 path.
+Scalar header shape, bounds and framing ownership are validated. The full
+original response/request/expectation/YAML/rules binding and existing
+`verify_unchanged`, native-owner/ID, FNV, phase and normal-cleanup checks stay
+strict. The five prior definitions, including the already buffered original
+P2 baseline case, remain available. No further P2/P4 singleton is enabled.
+P3 requires the original origin GET; readiness is counted separately and
+cannot establish zero-origin denial evidence.
+
+V1 passed all 48 Shared/Apache source-unit methods (26 Apache + 22 Shared).
+The first positive original-P3 selection failed against the unchanged Shared
+response-header guard. The retained intermediate 47/48 result had one new
+test expectation using the wrong JSON separators; only that expectation was
+corrected to the existing digest serializer before the full 48-PASS result.
+V2's new metadata assertion then genuinely failed on `None` versus the actual
+preamble artifact. With unchanged V2 test bytes, the minimal metadata fix
+passed all 27 Apache methods. All previous 48 method bodies and both Shared
+files stay byte-identical; the 22 Shared methods were not rerun in V2.
+Ruff/AST on the two V2-changed files and source-fixture checks for both old
+singletons and the baseline-trio receipt passed. All old RED/FAIL/source
+snapshots remain retained. Coverage was not measured; no percentage is claimed.
+
+| Private source proof | SHA256 |
+| --- | --- |
+| V1 full 48-PASS log | `4470284cd3bab931154f786b0c37627df8a7211a420a9258afc7d5ba53c25ee4` |
+| V2 Source-ready | `1a89af20ddb07d7c3053d37cb90c6705845b07f5c1ea5f940c8f315abe3f8376` |
+| V2 four-file source snapshot | `4ec28d8a210d57555d635197b44721c8c4108700679bf8db7f7e5b1c4b26ebad` |
+| V2 actual preamble-metadata RED | `ca2a4c56e2561bc6eb4771f6e0e7e43df2558f8e40be1d40e05e4715582a071a` |
+| V2 complete Apache 27-PASS log | `844365623153d50af19fedc97be0d9e62c5056e431a3aa5fef94c8e3dc14558e` |
+
+The current eight-file reader/metadata phase changes six existing EN/DE
+readers and the two generated metadata files only; those four source files
+remain frozen. The unchanged official `update-inventory-bindings.py` author
+was run with `--inventory connector_suite/config/testing/active-cases.rust-v1.json
+--apply`; it refreshed exactly the existing Apache caller and Shared catalog
+binding digests. The unchanged `update-test-archive.py` author records
+10271 available definitions / 769 sources from 10262 / 769: five added Apache
+and four added Shared unit definitions, with exactly those two test-source
+hashes changed and no old definition removed. Generated JSON was not edited
+manually. This archive records availability, not tests or native runs.
+
+Registry and selection remain 320 Parent paths + 128 Framework bindings,
+14 rows x 448 indices, 13 core + one offline. Resolving all 523 Default
+bindings through the actual source map found none of the four source paths;
+Default bytes, 75 selectors / 98 cases, all old registry members, archive
+case/native sources, protected authors/updater helpers, pins, Parent gitlink
+and MRTS remain unchanged. All complete previous reader/Change Record bytes
+are retained as prefixes. See the [native caller notes](../../../connector_native_tests/README.md)
+and [suite ownership notes](../../../docs/connector-test-suite.md).
+
+No P3 host/HTTP/native execution, Cargo/build, Canonical, scan, download,
+tracing or delivery action is part of this phase. P3 host status is
+**NOT_RUN** and Prefork Stable remains **NO_GO** until Root separately funds
+and authorizes the original P3 host run after Envoy. Existing historical
+Apache observations retain their own source/artifact pairs. There is no
+new matrix row, native PASS, combined-Main host qualification, full-profile,
+load or heap claim. Root review, checkpoint, genuine Canonical and a separate
+native GO remain pending; full-profile acceptance remains 0/10.
+
+The official Rust and Default binding-author `--check` invocations and the
+archive `--check` passed. A separate attempted pre-checkpoint Rust product
+selection check returned exit 2 with the unchanged immutable-commit guard:
+`Framework contract bytes differ from the selected immutable commit: connector_suite/config/testing/active-cases.rust-v1.json`.
+Its selected development revision was
+`dceec0249dc9c973864efd9d230f79a6c1435eea`; the refreshed inventory is still
+uncommitted at this cutoff. The original failed check remains retained.
+No alternate revision, inventory override or weakened guard is used to turn
+this into PASS. Root must checkpoint the real metadata and then perform
+current-revision product admission and genuine Canonical separately.
+The four Frame documentation targets for this phase are `check-doc-links`,
+`check-bilingual-docs`, `check-repository-path-references` and
+`check-change-records`; actual exits and log hashes are retained in the
+private metadata follow-up receipt. No source-unit selection is rerun.

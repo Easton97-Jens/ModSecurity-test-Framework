@@ -3680,3 +3680,102 @@ belegen. Ein späteres Hostszenario mit mehreren Requests muss beide echten
 Besitzer nachweisen und jede Autorisierungs-/Beobachtertransaktion in ihrem
 ursprünglichen Journal halten. YAML, Regeln, Body-/Audit-Assertionen,
 Timeouts, Pins, Gitlinks und MRTS-Zustand werden nicht verändert.
+
+
+### Originaler Apache-P3-Responseheader-Singleton: Quellen und Metadaten (2026-12-29)
+
+Der reine Framework-Quellennachtrag lässt genau den unveränderten Singleton
+`tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml` zu.
+Originales GET `/no-crs/response-header`, Responseheader
+`X-Modsec-Upstream: block`, Regel `1100201`, `response_headers` / `phase3`, Deny
+und HTTP 403 bleiben erforderlich. `apache_catalog.py` nutzt den bestehenden
+Regelmaterialisierer und die originale `tests/rules/no-crs-baseline.conf`;
+Source V2 korrigiert nur den bisherigen `None`-Preamble-Eintrag im P3-Receipt
+zur Bindung des tatsächlichen Pfad-/Hashartefakts und der effektiven Regeln.
+Beide alten None-Einträge der Pass-Singletons und die Auditmetadaten des
+Baseline-Trios wurden ausdrücklich als unverändert geprüft. Keine Regel,
+kein YAML, keine Originalerwartung, Body-/Audit-Assertion oder Normalizer wird
+geändert; für das P3-YAML wird keine neue Auditpflicht erfunden.
+
+Die vier Quelldateien sind Apache-Caller/-Test und Shared
+`catalog_cases.py` / `test_envoy_catalog_lane.py`. Die Shared-API für
+Responseheader bleibt standardmäßig deaktiviert; Apache aktiviert sie nur
+für den genauen originalen P3-Pfad. Skalare Headerform, Grenzen und
+Framing-Ownership werden validiert. Vollständige originale Response-/Request-/
+Erwartungs-/YAML-/Regelbindung und bestehende `verify_unchanged`-, Native-Owner-/
+ID-, FNV-, Phasen- und normale Cleanup-Prüfungen bleiben streng. Die fünf
+bisherigen Definitionen einschließlich des bereits gepufferten originalen
+P2-Baseline-Falls bleiben verfügbar. Kein weiterer P2-/P4-Singleton wird
+aktiviert. P3 verlangt den originalen Origin-GET; Readiness wird separat
+gezählt und belegt keine Denial-Evidenz mit null Origin-Aufrufen.
+
+V1 bestand alle 48 Shared-/Apache-Quellunitmethoden (26 Apache + 22 Shared).
+Die erste positive Original-P3-Auswahl scheiterte an der unveränderten
+Shared-Responseheader-Sperre. Das erhaltene Zwischenergebnis mit 47/48 hatte
+eine neue Testerwartung mit falschen JSON-Trennzeichen; nur diese Erwartung
+wurde vor dem vollständigen 48-PASS an den bestehenden Digest-Serialisierer
+angepasst. V2s neue Metadatenassertion scheiterte anschließend tatsächlich an
+`None` gegen das echte Preamble-Artefakt. Bei unveränderten V2-Testbytes bestand
+der minimale Metadatenfix alle 27 Apache-Methoden. Alle bisherigen 48
+Methodenrümpfe und beide Shared-Dateien bleiben bytegleich; die 22 Shared-
+Methoden wurden in V2 nicht wiederholt. Ruff/AST der beiden in V2 geänderten
+Dateien und Quellfixture-Prüfungen für beide alten Singletons und den
+Baseline-Trio-Receipt bestanden. Alle alten RED-/FAIL-/Quellsnapshots bleiben
+erhalten. Coverage wurde nicht gemessen; kein Prozentsatz wird behauptet.
+
+| Privater Quellnachweis | SHA256 |
+| --- | --- |
+| V1 vollständiges 48-PASS-Log | `4470284cd3bab931154f786b0c37627df8a7211a420a9258afc7d5ba53c25ee4` |
+| V2 Source-ready | `1a89af20ddb07d7c3053d37cb90c6705845b07f5c1ea5f940c8f315abe3f8376` |
+| V2 Vierdateien-Quellsnapshot | `4ec28d8a210d57555d635197b44721c8c4108700679bf8db7f7e5b1c4b26ebad` |
+| V2 echtes Preamble-Metadaten-RED | `ca2a4c56e2561bc6eb4771f6e0e7e43df2558f8e40be1d40e05e4715582a071a` |
+| V2 vollständiges Apache-27-PASS-Log | `844365623153d50af19fedc97be0d9e62c5056e431a3aa5fef94c8e3dc14558e` |
+
+Die aktuelle Reader-/Metadatenphase mit acht Dateien ändert nur sechs
+bestehende EN/DE-Reader und die beiden generierten Metadatendateien; diese
+vier Quelldateien bleiben eingefroren. Der unveränderte offizielle Autor
+`update-inventory-bindings.py` wurde mit `--inventory
+connector_suite/config/testing/active-cases.rust-v1.json --apply` ausgeführt;
+er aktualisierte genau die bestehenden Bindungsdigests von Apache-Caller
+und Shared-Katalog. Der unveränderte Autor `update-test-archive.py` erfasst
+10271 verfügbare Definitionen / 769 Quellen gegenüber 10262 / 769: fünf neue
+Apache- und vier neue Shared-Unitdefinitionen, mit genau diesen beiden
+geänderten Testquellenhashes und ohne entfernte alte Definition. Generiertes
+JSON wurde nicht manuell bearbeitet. Dieses Archiv erfasst Verfügbarkeit,
+keine Tests oder nativen Läufe.
+
+Registry und Auswahl bleiben 320 Parent-Pfade + 128 Framework-Bindungen,
+14 Zeilen x 448 Indizes, 13 Core- + ein Offline-Fall. Die Auflösung aller
+523 Default-Bindungen über die tatsächliche Source-Map fand keinen der vier
+Quellpfade; Default-Bytes, 75 Selektoren / 98 Fälle, alle alten Registry-
+Mitglieder, Katalog-/Native-Quellen des Archivs, geschützte Autoren-/Updater-
+Helfer, Pins, Parent-Gitlink und MRTS bleiben unverändert. Alle vollständigen
+bisherigen Reader-/Change-Record-Bytes bleiben als Präfix erhalten. Siehe die
+[nativen Callerhinweise](../../../connector_native_tests/README.de.md) und
+[Hinweise zur Suite-Ownership](../../../docs/connector-test-suite.de.md).
+
+Kein P3-Host-/HTTP-/Native-Lauf, Cargo-/Build-, Canonical-, Scan-, Download-,
+Tracing- oder Delivery-Schritt gehört zu dieser Phase. Der P3-Hoststatus ist
+**NOT_RUN**, und Prefork Stable bleibt **NO_GO**, bis Root den originalen
+P3-Hostlauf nach Envoy getrennt finanziert und freigibt. Bestehende historische
+Apache-Beobachtungen behalten ihre eigenen Quell-/Artefaktpaare. Es entsteht
+keine neue Matrixzeile, kein natives PASS und keine Aussage über einen
+kombinierten Main-Host, Vollprofil, Last oder Heap. Root-Review, Checkpoint,
+echter Canonical und ein separates natives GO bleiben offen; die vollständige
+Profilabnahme bleibt 0/10.
+
+Die offiziellen Rust- und Default-Bindungsautoren-Aufrufe mit `--check` sowie
+der Archivcheck mit `--check` bestanden. Ein getrennt versuchter Rust-Produkt-
+Auswahlcheck vor dem Checkpoint lieferte Exit 2 an der unveränderten Sperre
+für den unveränderlichen Commit:
+`Framework contract bytes differ from the selected immutable commit: connector_suite/config/testing/active-cases.rust-v1.json`.
+Die ausgewählte Entwicklungsrevision war
+`dceec0249dc9c973864efd9d230f79a6c1435eea`; das aktualisierte Inventar ist an
+diesem Cutoff noch uncommitted. Der ursprüngliche fehlgeschlagene Check bleibt
+erhalten. Keine andere Revision, kein Inventar-Override und keine gelockerte
+Sperre macht daraus PASS. Root muss die echten Metadaten checkpointen und
+danach die Produktaufnahme der aktuellen Revision sowie den echten Canonical
+getrennt ausführen. Die vier Frame-Dokumentationsziele dieser Phase sind
+`check-doc-links`, `check-bilingual-docs`, `check-repository-path-references`
+und `check-change-records`; tatsächliche Exits und Loghashes bleiben im privaten
+Metadaten-Folgereceipt erhalten. Keine Quellunit-Auswahl wird wiederholt.

@@ -2173,3 +2173,54 @@ No code, guard, original case, default selection, inventory/archive or revision
 pin changes belong to this result-documentation step. No new whole-Main, P2,
 threads, reload, load or full-profile qualification follows. **Full-profile
 acceptance remains 0/10**; the wider migration remains unfinished.
+
+
+## Original Apache P3 response-header case: source-only follow-up (2026-12-29)
+
+The explicit `apache_catalog.py` selection now also admits exactly
+`tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml` as a singleton.
+It preserves the original GET `/no-crs/response-header`, the origin response
+header `X-Modsec-Upstream: block`, Rule `1100201`, native `response_headers` /
+`phase3`, Deny and HTTP 403. The existing materializer loads the unchanged
+`tests/rules/no-crs-baseline.conf` before the original YAML rules. The receipt
+binds that actual preamble path and SHA256 through the existing artifact
+contract, as well as the effective rules hash. No rule is reconstructed.
+
+The Shared `load_cases` / `validate_supported` response-header contract remains
+disabled by default. Only Apache's exact original P3 selection opts in to the
+bounded scalar-header materializer; managed framing fields remain refused.
+The header-case binding retains the full original response, request,
+expectations, YAML and rules inputs. Existing `verify_unchanged`, body/audit,
+owner, phase, original-ID, FNV-chain and normal-cleanup assertions remain.
+This P3 YAML adds no invented audit requirement. Its caller requires a real
+origin GET; readiness is a separate transaction and cannot stand in for that
+request or establish P1-style zero-origin evidence.
+
+The five previously selected definitions remain available: the baseline trio
+already includes the buffered original P2 case, and the two old pass
+singletons still have no preamble or audit materialization. This adds only
+the one explicit P3 singleton, with no additional P2/P4 singleton capability.
+The earlier paragraphs describing the older five-definition selection and its
+historical host results retain their original scope.
+
+Source V1 passed the complete 48-method Shared/Apache unit selection. Source
+V2 added the preamble-metadata regression: a real `None`-versus-artifact RED,
+then all 27 Apache methods passed with the same test bytes. The Shared module's
+22 methods and both Shared source/test files are unchanged from V1 and were
+not rerun in V2. Focused Ruff/syntax and exact old-singleton/trio metadata
+checks passed; these are source checks, not a P3 host run.
+
+The unchanged official authors refreshed two existing Rust source bindings
+and generated 10271 available definitions / 769 sources, nine more definitions
+than the 10262 baseline. The 320 Parent paths, 128 Framework bindings, 14 rows
+of 448 indices, 13-core/one-offline split and byte-identical Default inventory
+(75 selectors / 98 cases) remain unchanged. Resolving all 523 Default bindings
+through the actual source map found none of the four changed source paths.
+
+P3 host status is **NOT_RUN**; Prefork Stable remains **NO_GO** until Root
+separately funds and authorizes the original P3 host run after Envoy. No new
+MPM/compiler matrix row, native PASS, full profile, load or coverage claim is
+created. Overall full-profile acceptance remains 0/10. See the
+[existing original case](../tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml),
+[Apache source checks](../tests/connector_adapter/test_apache_catalog_lane.py)
+and [Shared catalog contract](catalog_cases.py).

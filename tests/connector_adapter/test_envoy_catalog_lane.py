@@ -2,6 +2,7 @@
 from copy import deepcopy
 from contextlib import redirect_stderr
 import io
+import json
 import hashlib
 from unittest.mock import patch
 from pathlib import Path
@@ -20,6 +21,73 @@ PASS = Path("tests/cases/phases/phase2/phase2_args_pass.yaml")
 
 
 class CatalogCaseTests(unittest.TestCase):
+    def test_response_headers_require_explicit_materializer_and_bind_full_original(self):
+        path = Path("tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml")
+        original = core.load_case(FRAMEWORK / path)
+        with self.assertRaisesRegex(NativeLaneError, "unsupported origin"):
+            catalog_cases.load_cases([path], FRAMEWORK)
+        with self.assertRaisesRegex(NativeLaneError, "unsupported origin"):
+            catalog_cases.validate_supported(original)
+        selected = catalog_cases.load_cases([path], FRAMEWORK, origin_response_headers=True)[0]
+        self.assertEqual(selected.document, original)
+        self.assertEqual(selected.expect, original["expect"])
+        self.assertEqual(selected.phase, "phase3")
+        binding = selected.binding()
+        self.assertTrue(binding["origin_response_headers"])
+        self.assertEqual(binding["response_sha256"], hashlib.sha256(json.dumps(
+            original["response"], sort_keys=True, ensure_ascii=False).encode()).hexdigest())
+        self.assertEqual(binding["request_sha256"], hashlib.sha256(json.dumps(
+            original["request"], sort_keys=True, ensure_ascii=False).encode()).hexdigest())
+        self.assertEqual(binding["rules_sha256"], hashlib.sha256(original["rules"].encode()).hexdigest())
+        self.assertEqual(binding["yaml"]["sha256"], hashlib.sha256((FRAMEWORK / path).read_bytes()).hexdigest())
+        selected.verify_unchanged()
+        self.assertEqual(set(self.selected().binding()), {
+            "case_id", "yaml", "expect", "expect_sha256", "rules_sha256", "request_sha256", "variant"})
+
+    def test_explicit_origin_headers_reject_shapes_framing_and_bounds(self):
+        original = core.load_case(FRAMEWORK /
+            "tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml")
+        bad = [[("X-Test", "value")], {"X-Test": ["one", "two"]}, {3: "value"},
+               {"Bad Name": "value"}, {"X-Test": "bad\r\nvalue"}, {"X-Test": "bad\x00value"},
+               {"X-Test": "snowman \u2603"}, {"X-Test": " leading"},
+               {"X-Test": "one", "x-test": "two"}, {"Content-Length": "0"},
+               {"Transfer-Encoding": "chunked"}, {"Connection": "close"},
+               {"Content-Type": "text/plain"}, {"Server": "other"}, {"Date": "other"},
+               {f"X-{i}": "x" for i in range(65)}, {"X-Test": "x" * 8192}]
+        for headers in bad:
+            with self.subTest(headers=headers):
+                document = deepcopy(original)
+                document["response"]["headers"] = headers
+                with self.assertRaises(NativeLaneError):
+                    catalog_cases.validate_supported(document, origin_response_headers=True)
+        with self.assertRaises(NativeLaneError):
+            catalog_cases.validate_supported(original, origin_response_headers="yes")
+
+    def test_origin_header_opt_in_preserves_other_response_and_expectation_refusals(self):
+        path = FRAMEWORK / "tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml"
+        for field in ("content_type", "status"):
+            document = deepcopy(core.load_case(path))
+            document["response"][field] = "unsupported"
+            with self.subTest(field=field), self.assertRaisesRegex(NativeLaneError, "unsupported origin"):
+                catalog_cases.validate_supported(document, origin_response_headers=True)
+        document = deepcopy(core.load_case(path))
+        document["expect"]["future_assertion"] = True
+        with self.assertRaisesRegex(NativeLaneError, "unsupported evidence"):
+            catalog_cases.validate_supported(document, origin_response_headers=True)
+
+    def test_header_case_response_mutation_still_fails_unchanged_binding(self):
+        path = Path("tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml")
+        selected = catalog_cases.load_cases([path], FRAMEWORK, origin_response_headers=True)[0]
+        original = deepcopy(selected.document)
+        try:
+            selected.document["response"]["headers"]["X-Modsec-Upstream"] = "allow"
+            with self.assertRaisesRegex(NativeLaneError, "changed"):
+                selected.verify_unchanged()
+        finally:
+            selected.document.clear()
+            selected.document.update(original)
+        selected.verify_unchanged()
+
     def selected(self, path=HEADER):
         return catalog_cases.load_cases([path], FRAMEWORK)[0]
 

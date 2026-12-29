@@ -476,3 +476,41 @@ oder Profilabnahme. Der quellenqualifizierte6d570be1/b61835bc-Kandidat bleibt vo
 späteren Veröffentlichungsständen und deren exakter CI getrennt. Normale
 getrennte Framework-/Parent-Veröffentlichung, aktuelle CI und beide gepflegten
 PR-Rücklesungen werden gesondert erfasst. Vollständige Abnahme0/10.
+
+
+## Originale Apache-P3-Quellauswahl und Evidenzgrenze (2026-12-29)
+
+Der Framework-Caller ergänzt nur den unveränderten Singleton
+`tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml`:
+GET `/no-crs/response-header`, originales `X-Modsec-Upstream: block`, Regel
+`1100201`, `response_headers` / `phase3`, Deny und HTTP 403. Die Shared-API für
+Origin-Responseheader ist ausdrücklich und standardmäßig deaktiviert; Apache
+aktiviert ihren begrenzten Materialisierer nur für diese genaue Originalauswahl.
+Originale Preamble und effektive Regeln werden gehasht, und die vollständige
+originale Response-/Request-/Erwartungs-/YAML-/Regelbindung bleibt geprüft.
+Bestehende Body-/Audit-Assertions und Normalizer werden nicht ersetzt; das
+P3-YAML erhält keine erfundene Audit-Assertion. Erforderlicher Origin-Request
+und Readiness bleiben getrennte Beobachtungen.
+
+Die fünf bisherigen Definitionen einschließlich des bereits gepufferten
+P2-Baseline-Falls und beider Pass-Singletons behalten ihren Geltungsbereich.
+Es entsteht kein zusätzlicher P2-/P4-Singleton und keine automatische
+Matrixauswahl. V1s vollständige Shared-/Apache-Auswahl mit 48 Unitmethoden
+bestand. V2s gezielter Metadatentest scheiterte zuerst an `None`; danach bestand
+das vollständige Apache-Modul mit 27 Methoden bei identischen Testbytes.
+Shared22 und seine Quell-/Testbytes sind unverändert und wurden in V2 nicht
+wiederholt. Diese Quellergebnisse qualifizieren keinen echten P3-Host:
+Status **NOT_RUN**, Prefork Stable **NO_GO** bis zu Roots getrennter Finanzierung
+und Freigabe nach Envoy. Die vollständige Profilabnahme bleibt 0/10.
+
+Die offiziellen Autoren aktualisieren nur zwei bestehende Rust-Digests und
+die beiden Testquellenrecords des Archivs: 10271 verfügbare Definitionen /
+769 Quellen, neun neue Unitdefinitionen gegenüber der Basis mit 10262.
+Verfügbarkeit bedeutet keine Ausführung. Die Registry-Mitgliedschaft bleibt
+320 Parent- + 128 Framework-Pfade, 14 Zeilen x 448, 13 Core- + ein Offline-Fall.
+Alle 523 Default-Bindungen wurden vor der Aktualisierung aufgelöst, ohne
+Schnittmenge mit den vier Quelldateien; Default-Bytes und 75 Selektoren /
+98 Fälle bleiben unverändert. Produktpins, Updater-Helfer, Parent-Gitlink und
+MRTS bleiben unverändert. Siehe die
+[nativen Callerhinweise](../connector_native_tests/README.de.md) und den bestehenden
+[Rust-Workspace-Change-Record](../reports/audits/change-records/CR-20261222-rust-workspace-support.de.md).

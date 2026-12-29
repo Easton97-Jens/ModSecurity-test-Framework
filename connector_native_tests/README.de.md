@@ -2339,3 +2339,58 @@ keine Code-, Guard-, Originalfall-, Defaultauswahl-, Inventar-/Archiv- oder
 Revisionspinänderungen. Daraus folgen keine neue Whole-Main-, P2-, Thread-,
 Reload-, Last- oder vollständige Profilqualifikation. **Vollständige
 Profilabnahme bleibt 0/10**; die gesamte Migration bleibt unvollständig.
+
+
+## Originaler Apache-P3-Responseheader-Fall: reiner Quellennachtrag (2026-12-29)
+
+Die ausdrückliche Auswahl in `apache_catalog.py` lässt jetzt zusätzlich genau
+`tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml` als Singleton zu.
+Erhalten bleiben das originale GET `/no-crs/response-header`, der Responseheader
+`X-Modsec-Upstream: block` der Origin, Regel `1100201`, natives `response_headers` /
+`phase3`, Deny und HTTP 403. Der bestehende Materialisierer lädt die unveränderte
+`tests/rules/no-crs-baseline.conf` vor den originalen YAML-Regeln. Der Receipt
+bindet den tatsächlichen Preamble-Pfad und SHA256 über den bestehenden
+Artefaktvertrag sowie den effektiven Regelhash. Keine Regel wird rekonstruiert.
+
+Der Responseheader-Vertrag von Shared `load_cases` / `validate_supported` bleibt
+standardmäßig deaktiviert. Nur Apaches genaue originale P3-Auswahl aktiviert den
+begrenzten Materialisierer für skalare Header; verwaltete Framingfelder bleiben
+abgewiesen. Die Headerfall-Bindung erhält vollständige originale Response-,
+Request-, Erwartungs-, YAML- und Regeleingaben. Bestehende `verify_unchanged`-,
+Body-/Audit-, Owner-, Phasen-, Original-ID-, FNV-Ketten- und normale
+Cleanup-Assertions bleiben erhalten. Dieses P3-YAML erhält keine erfundene
+Auditpflicht. Sein Caller verlangt einen echten Origin-GET; Readiness ist eine
+separate Transaktion und ersetzt weder diesen Request noch belegt sie
+P1-artige Null-Origin-Evidenz.
+
+Die fünf zuvor ausgewählten Definitionen bleiben verfügbar: Das Baseline-Trio
+enthält bereits den gepufferten originalen P2-Fall, und die beiden alten Pass-
+Singletons behalten ihre Materialisierung ohne Preamble und Audit. Hinzu kommt
+nur der eine ausdrückliche P3-Singleton, ohne zusätzliche P2-/P4-Singletonfähigkeit.
+Die bisherigen Absätze zur älteren Auswahl aus fünf Definitionen und deren
+historischen Hostergebnissen behalten ihren ursprünglichen Geltungsbereich.
+
+Source V1 bestand die vollständige Shared-/Apache-Auswahl mit 48 Unitmethoden.
+Source V2 ergänzte die Preamble-Metadatenregression: echtes RED für `None` gegen
+Artefakt, danach bestanden alle 27 Apache-Methoden mit identischen Testbytes.
+Die 22 Methoden des Shared-Moduls und beide Shared-Quell-/Testdateien sind seit
+V1 unverändert und wurden in V2 nicht erneut ausgeführt. Gezielt ausgeführte
+Ruff-/Syntax- und exakte Metadatenprüfungen der alten Singletons und des Trios
+bestanden; dies sind Quellprüfungen, kein P3-Hostlauf.
+
+Die unveränderten offiziellen Autoren aktualisierten zwei bestehende Rust-
+Quellenbindungen und erzeugten 10271 verfügbare Definitionen / 769 Quellen,
+neun Definitionen mehr als die Basis mit 10262. Die 320 Parent-Pfade,
+128 Framework-Bindungen, 14 Zeilen mit je 448 Indizes, die Aufteilung in
+13 Core-/einen Offline-Fall und das bytegleiche Default-Inventar
+(75 Selektoren / 98 Fälle) bleiben unverändert. Die Auflösung aller
+523 Default-Bindungen über die tatsächliche Source-Map fand keinen der vier
+geänderten Quellpfade.
+
+Der P3-Hoststatus ist **NOT_RUN**; Prefork Stable bleibt **NO_GO**, bis Root den
+originalen P3-Hostlauf nach Envoy getrennt finanziert und freigibt. Es entsteht
+keine neue MPM-/Compiler-Matrixzeile, kein natives PASS und keine Aussage über
+Vollprofil, Last oder Coverage. Die vollständige Profilabnahme bleibt 0/10.
+Siehe den [bestehenden Originalfall](../tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml),
+[Apache-Quellprüfungen](../tests/connector_adapter/test_apache_catalog_lane.py)
+und den [Shared-Katalogvertrag](catalog_cases.py).

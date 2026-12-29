@@ -447,3 +447,38 @@ configuration/fault/fuzz/mutation/version or full-profile acceptance. The source
 qualified6d570be1/b61835bc candidate remains distinct from later publication
 heads and exact-head CI. Normal separate Framework/Parent publication, current
 CI and both maintained PR readbacks are recorded separately. Full acceptance0/10.
+
+
+## Apache original P3 source selection and evidence boundary (2026-12-29)
+
+The Framework caller adds only the unchanged
+`tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml` singleton:
+GET `/no-crs/response-header`, original `X-Modsec-Upstream: block`, Rule
+`1100201`, `response_headers` / `phase3`, Deny and HTTP 403. The Shared origin-
+response-header API is explicit and default-off; Apache enables its bounded
+materializer only for that exact original selection. The original preamble
+and effective rules are hashed, and the complete original response/request/
+expectation/YAML/rules binding remains checked. Existing body/audit assertions
+and normalizers are not replaced; the P3 YAML adds no invented audit assertion.
+The required origin request and readiness remain distinct observations.
+
+The five prior definitions, including the already buffered P2 baseline case
+and both pass singletons, keep their existing scope. No additional P2/P4
+singleton or automatic matrix selection is introduced. V1's full Shared/Apache
+48-method selection passed. V2's targeted metadata test first failed on `None`
+and then the complete 27-method Apache module passed with identical test bytes;
+Shared22 and its source/test bytes are unchanged and were not rerun in V2.
+These source results qualify no real P3 host: status **NOT_RUN**, Prefork
+Stable **NO_GO** pending Root's separate post-Envoy funding and authorization.
+Overall full-profile acceptance remains 0/10.
+
+Official authors refresh only two existing Rust digests and the archive's two
+test-source records: 10271 available definitions / 769 sources, nine new
+unit definitions from the 10262 baseline. Availability is not execution.
+Registry membership stays 320 Parent + 128 Framework paths, 14 rows x 448,
+13 core + one offline. All 523 Default bindings were resolved before the
+update with zero intersection against the four source files; Default bytes
+and 75 selectors / 98 cases stay unchanged. Product pins, updater helpers,
+Parent gitlink and MRTS stay unchanged. See the
+[native caller notes](../connector_native_tests/README.md) and the existing
+[Rust Workspace Change Record](../reports/audits/change-records/CR-20261222-rust-workspace-support.md).

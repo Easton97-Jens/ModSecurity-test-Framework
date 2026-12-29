@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10262,
+  "on_demand_definition_count": 10271,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14428,6 +14428,11 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_apache_catalog_lane.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_phase3_preamble_metadata_binds_actual_rule_materialization",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_phase3_singleton_materializes_unchanged_rule_path_and_headers",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_phase3_selection_and_cli_keep_body_and_mixed_cases_closed",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_phase3_finalizer_keeps_one_origin_and_readiness_separate",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_phase3_finalizer_refuses_origin_and_native_observation_substitution",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_exact_original_selection_retains_all_inputs_and_assertions",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_allowed_singletons_retain_original_documents_and_cannot_be_combined",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_rules_and_audit_use_existing_worker_state_without_exposing_private_rules",
@@ -14452,7 +14457,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_cli_passes_selected_originals_to_existing_cleanup_factory"
       ],
       "source": "framework/tests/connector_adapter/test_apache_catalog_lane.py",
-      "source_sha256": "8e71a73540bb138946887075b008c96290ccc4a82cebd69e23762f3a3a75838e"
+      "source_sha256": "cb901ce4f6dac0440f88b7beca62845eb6a7dcd66bdd8fa28b6e7c3497f1b0fb"
     },
     {
       "contains_selected_definitions": [],
@@ -14633,6 +14638,10 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_envoy_catalog_lane.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_response_headers_require_explicit_materializer_and_bind_full_original",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_explicit_origin_headers_reject_shapes_framing_and_bounds",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_origin_header_opt_in_preserves_other_response_and_expectation_refusals",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_header_case_response_mutation_still_fails_unchanged_binding",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_existing_case_identity_rules_request_and_expectations_are_preserved",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_status_failure_cannot_be_replaced_by_expected_native_decision",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_original_response_contains_assertion_is_used",
@@ -14653,7 +14662,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_post_exit_http_origin_recheck_preserves_private_context_boundary"
       ],
       "source": "framework/tests/connector_adapter/test_envoy_catalog_lane.py",
-      "source_sha256": "b3ea0b5ea1745012398c5ee314ca85753b5a2a5727925bf8460d8856f9ca06ac"
+      "source_sha256": "6029167312155c11d257d43246e6e81fd43f450bbc4fc3f59f8552ec7b991500"
     },
     {
       "contains_selected_definitions": [],
