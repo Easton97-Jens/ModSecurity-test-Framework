@@ -86,8 +86,8 @@ class HAProxyEventEvidenceTests(unittest.TestCase):
     def rows():
         fixture = Path(__file__).resolve().parents[2] / "connector_suite/adapters/composite_harness/fixtures/h2-strict-metadata.json"
         base = json.loads(fixture.read_text())["common"][0]
-        base.update(connector="haproxy", integration_mode="spoe-spop-agent", run_id="hpx-fixture",
-            transaction_id="hpx-123-1", actual_action="", action="allow", requested_action="allow",
+        base.update(connector="haproxy", integration_mode="native-htx-filter", run_id="hpx-fixture",
+            transaction_id="haproxy-htx-1", actual_action="", action="allow", requested_action="allow",
             rule_id="", client_disconnected=False, upstream_disconnected=False,
             connection_aborted=False, status="ok", event="phase_complete", cleanup_reason=None)
         rows = []
@@ -111,7 +111,7 @@ class HAProxyEventEvidenceTests(unittest.TestCase):
         expected = {"name": "allow", "phases": ["request_headers", "request_body", "response_headers", "response_body"], "action": None, "rule": None, "visible": 200}
         expected.update(overrides)
         return native.verify_events(rows, run_id="hpx-fixture", host_pid=123,
-            expected={"hpx-123-1": expected})
+            expected={"haproxy-htx-1": expected})
 
     def test_original_global_projection_and_exactly_one_cleanup_are_required(self):
         self.assertEqual(self.verify(self.rows())[0]["cleanup_count"], 1)
@@ -129,7 +129,8 @@ class HAProxyEventEvidenceTests(unittest.TestCase):
                 ("integration_mode", "c-reference"), ("upstream_disconnected", True)):
             with self.subTest(key=key):
                 rows = self.rows()
-                for row in rows: row[key] = value
+                for row in rows:
+                    row[key] = value
                 with self.assertRaises(native.NativeLaneError):
                     self.verify(self.rehash(rows))
 
@@ -141,7 +142,8 @@ class HAProxyEventEvidenceTests(unittest.TestCase):
         rows = self.rehash(rows)
         self.verify(rows, response_bytes=6)
         for row in rows:
-            if row["phase"] == "response_body": row["body_bytes_seen"] = 12
+            if row["phase"] == "response_body":
+                row["body_bytes_seen"] = 12
         with self.assertRaises(native.NativeLaneError):
             self.verify(self.rehash(rows), response_bytes=6)
 

@@ -17,13 +17,13 @@ give a short local definition when it first uses a term.
 | ext_authz | Envoy external authorization filter/integration mode. |
 | ext_proc | Envoy external processing filter/integration mode. |
 | Full Lifecycle | A causally linked P1–P4 connector run with the required evidence and validation, not merely a build or starter check. |
-| HTX | HAProxy internal HTTP representation used by compatible filters. |
+| HTX | HAProxy internal HTTP representation used by compatible filters; `haproxy-htx` is the sole active HAProxy profile. |
 | Late Intervention | A decision made after earlier request or response processing; it must not be claimed without causal phase evidence. |
 | No-CRS | A test mode that loads only local case rules, without OWASP CRS. |
 | P1 / P2 / P3 / P4 | Request headers, request body, response headers, and response body / late response processing phases used by the Framework catalog. |
 | Promotion | A validated change from an observed evidence class to a stronger proven status. Promotion is controlled by policy. |
 | QUIC | UDP-based secure transport used by HTTP/3. It needs explicit observation evidence when claimed. |
-| SPOE / SPOA / SPOP | HAProxy Stream Processing Offload Engine, its agent, and its protocol. |
+| SPOE / SPOA / SPOP | Historical HAProxy Stream Processing Offload Engine, its agent and protocol. This project retired that route on 2026-12-29; its runners/builders/selectors are unavailable. HTX remains active, with nine total profiles and full acceptance 0/9. |
 | TTFB | Time to first byte: elapsed time until the first response byte becomes observable. |
 | UDS | Unix domain socket: a local IPC endpoint represented by a filesystem path. |
 | Upstream | The service or server behind a proxy/connector that supplies the original response. |

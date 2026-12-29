@@ -209,7 +209,7 @@ connector_smoke_require_reviewed_runtime_binary() {
             expected_sha=
             provenance="${HAPROXY_RUNTIME_DIR:-}/haproxy.provenance"
             provenance_key=haproxy
-            runtime_component_require_locked_profile haproxy-spoe-spop \
+            runtime_component_require_locked_profile haproxy-htx \
                 "HAPROXY_VERSION=$HAPROXY_VERSION" \
                 "HAPROXY_SOURCE_URL=$HAPROXY_SOURCE_URL" \
                 "HAPROXY_SHA256=$HAPROXY_SHA256" >/dev/null 2>&1 || return 77

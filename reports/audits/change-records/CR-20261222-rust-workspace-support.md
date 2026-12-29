@@ -3611,3 +3611,76 @@ FNV/grouping/case-assertion replay passed, but the strict host/client byte
 join did not. No additional Apache host PASS or full acceptance follows.
 Both failed runs and targets remain retained, with unforced cleanup and no
 owned process. No new run or relaxed byte assertion is inferred here.
+
+
+### HAProxy SPOP retirement with HTX preserved, 2026-12-29
+
+The user explicitly removed the active HAProxy SPOP/SPOA product. The migration
+now covers nine profiles with full acceptance **0/9**; retirement is not a
+passed SPOP qualification. Parent component
+`f677af4b8a6df810ac7f789e1912c1f7f3979cda` is published separately and removes
+32 exclusive files/two binaries while preserving stable registry IDs, HTX and
+shared Core/MRC1 contracts. Its fresh Stable direct-HTX build and13 native
+feature tests/strict Clippy pass; actual new host/MSRV results remain separate.
+
+Framework removes63 exclusive active source/configuration/test/schema paths and
+adds one functional retirement-guard module. The shared native helper stays:
+the Direct/Original callers are byte-identical, all17 native-test method ASTs
+and the complete11-method original-test file remain unchanged. Actual factory
+selection is explicit; retired profiles and receipts are rejected. The H2
+bundle selects only the real HTX adapter. Legacy closed HAProxy No-CRS/CRS
+entry points report unavailable before producing results or starting a host;
+old SPOP results are never relabelled as HTX or transferred into the default.
+
+The current selection has70 executions/92 cases, with1015 offline exception
+rows/2364 cases. Structural remapping retains13 Rust Core rows plus one offline
+row against311 Parent paths and124 Framework bindings (435 indices). Default
+selection consumes494 Framework bindings/79 Parent paths. Native extraction
+retains16 definitions with their original revision/digests and retires53
+SPOP-only definitions. These are selection/source counts, not executed host
+case totals. Official binding/archive authors and current-source admission
+are still pending final checkpoint at the time of this entry.
+
+Observed source checks:50 shared/retirement/collector units and45 focused H2/CI
+source units pass. The pure native recipe-membership check passes1/1 against84
+remaining inputs after the Framework index reflects five exclusive C removals.
+The workflow keeps all existing action/token/gate settings and27 unchanged
+function ASTs; only retired source capture inputs change. Three product/recipe
+Python files are Ruff-clean; a broader explicit file check retains74 inherited
+style findings with no additions. No scanner/compiler campaign is implied.
+
+Only the SPOP registration row is removed from the runtime lock and its
+generator; all HTX/other version, URL and digest values remain unchanged.
+The functional CI test basis moves from028 to the published Parentf677 with
+its existing setup assertions. Production pins, protected updater logic and
+workflow tests, Parent gitlink and MRTS remain untouched. Existing history,
+raw results and source-bound failures remain historical. Final author checks,
+source admission, host checks, MSRV and integration into the two Draft rust PRs
+remain explicitly open at this checkpoint.
+
+
+### Observed HTX retirement checkpoint and remaining mixed test vectors
+
+The official Default/Rust binding authors and archive checks pass. The four
+repository-native documentation goals pass after correcting two Parent guide
+anchors; the separate exact Parent CI bilingual checker also passes with
+unchanged controls. Parent's final documentation-only component tip is
+`ee4b14d4cf24c88e77db7bf98bdde952d56c8255`; its Rust/builder/lock bytes remain
+identical to the actual HTX build. Functional checks additionally pass17
+infrastructure methods,5 CI-setup methods and9 retirement guards. The last
+retirement guard preserves HAProxy's existing requirement for explicit adapter
+and integration identities after its catalog loses the second route.
+
+All26 changed Python files parse. Default Ruff passes for21;75 diagnostics in
+the remaining5 match exact conserved baseline source lines (previously82),
+with no new rule suppression or undefined-name findings. The earlier narrower
+74-diagnostic observation is retained above as its own file selection.
+
+This remains an interim publication:13 mixed legacy/on-demand test modules
+still contain old positive SPOP vectors or source-presence expectations. They
+are being reconciled selectively; their other-profile/HTX/phase/owner/cleanup
+checks remain required. They are not represented as a passing full test suite,
+and the native host/current-source admission remains open until the final
+source checkpoint. Main Parentf329 separately passes both Rust CI jobs, with
+all19 native gRPC methods including the previously failing capacity-recovery
+case; that is CI proof for its own source head. Full acceptance remains0/9.

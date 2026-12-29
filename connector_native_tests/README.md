@@ -2,6 +2,16 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
+## Current HAProxy scope, 2026-12-29
+
+SPOP is retired from active execution and selection. Native HTX remains one
+of nine canonical product profiles; full-profile acceptance remains **0/9**.
+Use `connector_native_tests.haproxy_direct_native` for the retained native lane.
+`haproxy_native.py` supplies shared guards and has no standalone agent fallback.
+Old SPOP evidence is historical and cannot qualify HTX. The legacy HAProxy CRS
+cell is explicitly unavailable until separate real HTX CRS qualification.
+Earlier dated counts below describe their original selections only.
+
 ## Current rust-base integration, 2026-12-27
 
 The legacy C inventory selects77 execution selectors expanding to100 cases, under
@@ -37,10 +47,8 @@ ON_DEMAND_TESTS=1 python connector_native_tests/run.py \
 | `envoy-bridge` | Allow, header deny and URI deny |
 | `lighttpd-bridge` | Starter capability and non-promoting probe contract |
 | `traefik-decision-service` | Allow, URI deny and header deny |
-| `haproxy-spoa-starter` | Allow, local deny and invalid request |
 | `traefik-engine` | Protocol parsing and private listener ownership |
 | `haproxy-modsecurity-binding` | Native rule, request/body and lifecycle checks |
-| `haproxy-spop-runtime` | SPOP framing, queue, failure, deadline and cleanup checks |
 
 `traefik-engine` additionally requires `--socket-parent` naming an existing short
 external parent. The runner allocates its own private child there.
@@ -125,7 +133,10 @@ missing cases, contradictory cleanup, diagnostics and nonzero exits fail the
 probe. Actual case execution is a separate acceptance layer from guard tests;
 this parser probe contributes no hosted connector qualification.
 
-## Native Rust HAProxy SPOP/HTX lane
+## Historical retired Rust HAProxy SPOP/HTX lane
+
+This former entrypoint is retired. The following checkpoint description and
+command are historical, not an active invocation or current qualification.
 
 `haproxy_native.py` selects `CONNECTOR_TEST_PROFILE=haproxy-rust-spop-htx-native`.
 It runs an actual HAProxy with the Parent Rust HTX response-companion filter,

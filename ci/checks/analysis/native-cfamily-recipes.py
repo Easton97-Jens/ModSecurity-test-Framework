@@ -9,8 +9,6 @@ import runpy
 
 
 _C_SOURCE_CONTRACT_PATH = 'connector_suite/modsecurity_connector_tests/c_source_contract.py'
-_SPOP_RUNTIME_SOURCE_PATH = 'connector_suite/modsecurity_connector_ci/lib/haproxy_spop_runtime_source.py'
-_SPOP_RUNTIME = 'connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c'
 _COMMON_RUNTIME_SOURCE_PATH = 'connector_suite/modsecurity_connector_ci/lib/common_runtime_source.py'
 _COMMON_RUNTIME = 'common/runtime/msconnector_runtime.c'
 
@@ -31,7 +29,6 @@ NATIVE_UNITS = (
     "connector_suite/common/src/test_result.c",
     "connector_suite/common/src/test_result_json.c",
     "connector_suite/fuzz/common_http_headers_fuzz.c",
-    "connector_suite/fuzz/haproxy_spop_payload_fuzz.c",
     "connector_suite/fuzz/http_authorization_request_fuzz.c",
     "connector_suite/fuzz/traefik_engine_protocol_fuzz.c",
     "connector_suite/modsecurity_connector_ci/checks/common/http_authorization_service_timeout_smoke.c",
@@ -75,11 +72,7 @@ NATIVE_UNITS = (
     "connector_suite/modsecurity_connector_tests/haproxy_common_event_stream_test.c",
     "connector_suite/modsecurity_connector_tests/haproxy_i10_binding_caller_test.c",
     "connector_suite/modsecurity_connector_tests/haproxy_i10_host_caller_test.c",
-    "connector_suite/modsecurity_connector_tests/haproxy_i10_spop_caller_test.c",
     "connector_suite/modsecurity_connector_tests/haproxy_request_authorization_contract_test.c",
-    "connector_suite/modsecurity_connector_tests/haproxy_spop_request_target_test.c",
-    "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_backend_test.c",
-    "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_lifetime_test.c",
     "connector_suite/modsecurity_connector_tests/http_authorization_service_detached_worker_smoke.c",
     "connector_suite/modsecurity_connector_tests/http_authorization_service_peer_close_smoke.c",
     "connector_suite/modsecurity_connector_tests/http_authorization_service_response_companion_lifecycle_smoke.c",
@@ -322,28 +315,8 @@ def write_lighttpd_includes(parts: dict[str, str], output: Path) -> dict[str, st
     return result
 
 
-def spop_runtime_unity_includes(product: Path) -> str:
-    """Return include lines for the Parent SPOP runtime: main file, then modules."""
-    root = Path(__file__).resolve().parents[3]
-    helper = runpy.run_path(str(root / _SPOP_RUNTIME_SOURCE_PATH))
-    return helper["runtime_unity_includes"](product / _SPOP_RUNTIME)
-
-
 def common_runtime_unity_includes(product: Path) -> str:
     """Return include lines for the Parent Common runtime: main file, then modules."""
     root = Path(__file__).resolve().parents[3]
     helper = runpy.run_path(str(root / _COMMON_RUNTIME_SOURCE_PATH))
     return helper["runtime_unity_includes"](product / _COMMON_RUNTIME)
-
-
-def spop_fixture_helper() -> str:
-    """Read the exact extracted Framework helper used by the real caller fixture."""
-    root = Path(__file__).resolve().parents[3]
-    definition = runpy.run_path(
-        str(root / _C_SOURCE_CONTRACT_PATH)
-    )["function_definition"]
-    source = (
-        root
-        / "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc"
-    ).read_text()
-    return definition(source, "payload_has_set_var_blocked_true")

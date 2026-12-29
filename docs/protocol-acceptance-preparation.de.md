@@ -3,11 +3,17 @@
 **Sprache:** [English](protocol-acceptance-preparation.md) | Deutsch
 
 Diese separat auswählbaren Adapter ergänzen native NGINX-Pfade für H2/H3/h2c
-sowie separate H2-Pfade für Apache, HAProxy-HTX/SPOP-Companion, Envoy ext_proc,
+sowie separate H2-Pfade für Apache, HAProxy-HTX, Envoy ext_proc,
 Envoy-ext_authz-Companion, Traefik-ForwardAuth-Companion und natives Traefik.
-Die 100 Standardfälle bleiben unverändert.
+Die aktive Standardauswahl wird nicht erweitert.
 Die Gesamtabnahme bleibt **NOT_RUN**. Dieses Dokument erklärt weder
 `READY_FOR_FULL_ACCEPTANCE` noch eine Connector-Capability als erreicht.
+
+Aktueller Umfang nach SPOP-Entfernung, 2026-12-29: neun kanonische Profile,
+HAProxy HTX bleibt erhalten, vollständige Profilabnahme **0/9**. Entfernte SPOP-
+Builder, Observerrunner und Profile sind nicht auswählbar; historische SPOP-
+Belege qualifizieren kein HTX. Diese Vorbereitung ergänzt weder Host-/MSRV-
+noch Versionsupgrade-Ergebnisse.
 
 ## Umfang und Registrierung
 
@@ -155,15 +161,16 @@ behalten getrennte Ursachen.
 | --- | --- | --- |
 | `apache_h2_` | Natives Apache-Modul | `connector_suite/adapters/apache/harness/apache_h2_acceptance.py` |
 | `haproxy_htx_h2_` | Lokaler nativer HTX-Filter | `connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py` |
-| `haproxy_spop_htx_h2_` | SPOP-Requestphasen plus nativer HTX-Response-Companion | `connector_suite/adapters/haproxy/harness/haproxy_spop_h2_acceptance.py` |
 | `envoy_h2_` | Natives gestreamtes ext_proc | `connector_suite/adapters/envoy/harness/envoy_h2_acceptance.py` |
 | `envoy_ext_authz_h2_` | ext_authz plus Response-Companion | `connector_suite/adapters/composite_harness/companion_h2_acceptance.py --adapter envoy_ext_authz_h2` |
 | `traefik_forwardauth_h2_` | ForwardAuth plus Response-Companion | `connector_suite/adapters/composite_harness/companion_h2_acceptance.py --adapter traefik_forwardauth_h2` |
 | `traefik_native_h2_` | Native UDS-Middleware | `connector_suite/adapters/traefik/harness/traefik_native_h2_acceptance.py` |
 
-Die ursprünglichen 32 IDs bleiben ausgewählt. Die drei getrennten Profilpfade
-ergänzen 24 IDs; ihre Registrierung belegt keinen erfolgreichen Hostlauf.
-Mit den 25 NGINX-IDs und acht bestehenden H2-/H3-Nachbarprüfungen umfasst die
+Die folgenden Vorbereitungssummen sind historisch, aus der Zeit vor der
+SPOP-Entfernung. Sie sind keine aktuelle SPOP-Auswahl oder neue Hostqualifikation.
+Am damaligen Checkpoint waren die ursprünglichen 32 IDs ausgewählt. Die drei
+getrennten Profilpfade ergänzten 24 IDs; ihre Registrierung belegte keinen erfolgreichen Hostlauf.
+Mit den 25 NGINX-IDs und acht bestehenden H2-/H3-Nachbarprüfungen umfasste die
 Vorbereitung 93 verlangte Hostausführungen und 89 unterschiedliche bloße Fall-IDs
 sowie drei getrennt gezählte Apache-H1-Regressionen. Vier NGINX-Namen stehen in
 beiden Executor-Katalogen; ihre Testverträge und Trafficvarianten müssen explizit
@@ -175,9 +182,8 @@ verlangt `--mode off|safe|strict` und führt die feste Auswahl dieses Modus aus;
 die übrigen Adapter akzeptieren ein Szenario über `--case`. Envoy Strict benötigt
 `--late-action-policy strict --case phase4_strict`; seine Vorgabe führt die
 sieben Safe-Szenarien aus. Jeder Adapter verlangt explizite externe Laufzeit-
-und zugelassene Binär-/Buildeingaben. Die HAProxy-Buildhelfer
-`ci/provisioning/prepare-haproxy-h2-test-build.py` und
-`ci/provisioning/prepare-haproxy-spop-h2-test-build.py` bauen rein protokollierende
+und zugelassene Binär-/Buildeingaben. Der HAProxy-Buildhelfer
+`ci/provisioning/prepare-haproxy-h2-test-build.py` baut rein protokollierende
 native Observer aus verifizierten Quellkopien. Produktquellbytes bleiben
 unverändert. Die Manifeste erhalten historische Buildidentitäten, exakte
 Transformation und Quell-/Archiv-/Bibliotheks-/Binärhashes; wiederverwendete
@@ -192,12 +198,8 @@ Phasenentscheidungen und profilbezogenes Transaktionscleanup bleiben getrennte
 Beobachtungen. Das Target muss bei offener TLS-Verbindung und weiter gehaltenem
 Peer bereinigt sein; Hostshutdown kann diesen Nachweis nicht liefern. Apaches
 Testmodul beobachtet die tatsächliche Freigabe des mod_security-Requestkontexts
-in einem APR-Pool-Cleanup. HTX beobachtet seinen tatsächlichen Detach; SPOP
-verknüpft zusätzlich nativen Handoff/Claim/Close über einen SHA-256-Handlezeugen,
-ohne den rohen Responsehandle auszugeben. Frühe SPOP-P1/P2-Denys verlangen null
-Phantomclaims. Die SPOP-Fixture sendet für leere H2-Requests explizit
-`Content-Length: 0`, weil die aktuelle NOTIFY-ABI H2 END_STREAM nicht transportiert.
-Dies ist eine sichtbare Produktgrenze, kein Nachweis sämtlicher H2-Bodyframings.
+in einem APR-Pool-Cleanup. HTX beobachtet seinen tatsächlichen Detach. Die
+SPOP-Companion-Fixture ist entfernt; frühere Beobachtungen bleiben historisch.
 
 Jeder Fall prüft Allow/Block, anwendbare Request-/Responsephase und exakte Regel,
 clientseitiges Targetergebnis, aktive Peer-Isolation, erfolgreichen Folgezugriff,

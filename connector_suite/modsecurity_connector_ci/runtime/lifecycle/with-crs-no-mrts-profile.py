@@ -34,7 +34,6 @@ CONNECTORS = ("apache", "haproxy", "envoy", "lighttpd", "traefik")
 GENERIC_CONNECTORS = frozenset(("envoy", "lighttpd", "traefik"))
 INTEGRATION_MODES = {
     "apache": "native-httpd-module",
-    "haproxy": "spoe_spop_request",
     "envoy": "ext_proc",
     "lighttpd": "patched-native-lighttpd",
     "traefik": "native-traefik-middleware",
@@ -1284,6 +1283,8 @@ def _source_files_value(source_files: list[dict[str, str]]) -> list[dict[str, st
 
 
 def produce(args: argparse.Namespace) -> dict[str, Any]:
+    if args.connector == "haproxy":
+        raise ProfileError("unavailable: the legacy CRS HAProxy cell retired with SPOP; separate HTX CRS qualification remains open")
     if args.connector not in CONNECTORS:
         raise fail("connector is outside the closed with-CRS/no-MRTS profile")
     _require_token(args.profile_run_id, "profile run ID")

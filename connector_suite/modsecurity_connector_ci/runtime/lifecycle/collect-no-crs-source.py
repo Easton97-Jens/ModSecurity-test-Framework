@@ -2373,9 +2373,6 @@ def collector_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--source-events", action="append", type=Path, default=[])
     parser.add_argument("--allowed-source-root", type=Path)
     parser.add_argument("--allowed-native-operation-root", type=Path)
-    parser.add_argument("--spop-h1-observer-receipt", type=Path)
-    parser.add_argument("--spop-h1-observer-sha256")
-    parser.add_argument("--spop-h1-observer-profile")
     parser.add_argument("--allowed-log-root", type=Path)
     parser.add_argument("--scrub-source-events", action="store_true")
     parser.add_argument("--source-event-scrub-log", type=Path)
@@ -2943,17 +2940,6 @@ def write_collector_artifacts(
         )
 
 
-def spop_hostruntime_references(source_results: list[Path]) -> list[tuple[Path, str, Path]]:
-    references = []
-    for row in source_case_rows(source_results):
-        case_id = str(row.get("case") or row.get("name") or "")
-        if case_id not in CORE_CASES or row.get("status") != "pass":
-            continue
-        result_path = row.get("evidence_path")
-        if isinstance(result_path, str):
-            target = Path(result_path)
-            references.append((target.with_name("no-crs-hostruntime-receipt.json"), case_id, target))
-    return references
 
 
 def native_hostruntime_references(objects: list[dict[str, Any]]) -> list[tuple[Path, str, Path]]:
@@ -2996,42 +2982,18 @@ def collected_hostruntime_receipts(args: argparse.Namespace, source_root: Path,
     if args.connector != "haproxy" or args.stage_rc != 0:
         return []
     try:
-        references = spop_hostruntime_references(args.source_results_jsonl)
-        native_references = native_hostruntime_references(objects)
-        references.extend(native_references)
+        # This existing reader rejects any referenced object whose mode is
+        # not native-htx-filter. Retired source rows never enter admission.
+        references = native_hostruntime_references(objects)
         if not references:
             return []
-        mode = "native-htx-filter" if native_references else "spoe-spop-agent"
-        return admit_collected_hostruntime_receipts(references, source_root, mode)
+        return admit_collected_hostruntime_receipts(references, source_root, "native-htx-filter")
     except (OSError, ValueError, KeyError):
         # Missing or invalid lifecycle proof must not turn a client smoke PASS
         # into a six-dimensional host claim. The writer will retain BLOCKED.
         return []
 
 
-def collected_spop_h1_observer(args, source_root, payload):
-    """Explicit transport-only receipt; it cannot supply canonical case facts."""
-    supplied = [getattr(args, name, None) for name in
-                ("spop_h1_observer_receipt", "spop_h1_observer_sha256", "spop_h1_observer_profile")]
-    if not any(value is not None for value in supplied):
-        return None
-    if (not all(value is not None for value in supplied) or args.connector != "haproxy"
-            or args.stage_rc != 0 or payload.get("cases") or payload.get("event_records")
-            or args.source_result or args.source_results_jsonl or args.source_events):
-        raise ValueError("SPOP H1 observer transport requires one explicit unmixed successful producer")
-    from modsecurity_test_framework import haproxy_spop_h1_admission as observer
-    receipt = runtime_artifact_path(source_root, args.spop_h1_observer_receipt,
-                                    "SPOP H1 observer receipt", must_exist=True)
-    parent = Path(os.environ.get("CONNECTOR_ROOT", ""))
-    reference = observer.collect_original_receipt(
-        receipt.parent, args.output.parent / "spop-h1-observer", parent=parent,
-        framework=args.framework_root, run_id=payload["run_id"],
-        receipt_sha256=args.spop_h1_observer_sha256,
-        selection_profile=args.spop_h1_observer_profile)
-    payload.update(status="NOT_EXECUTED", started=False, requests_sent=False,
-                   allowed_request_status=None, blocked_request_status=None,
-                   request_headers_verified=False, event_metadata_verified=False)
-    return reference
 
 
 def main(argv=None) -> int:
@@ -3073,9 +3035,6 @@ def main(argv=None) -> int:
         events,
     )
     payload.update(project_hostruntime_source(args.connector, objects))
-    observer_reference = collected_spop_h1_observer(args, source_root, payload)
-    if observer_reference is not None:
-        payload["spop_h1_observer_receipt"] = observer_reference
     payload["hostruntime_receipts"] = collected_hostruntime_receipts(args, source_root, objects)
     payload["executed_request_observations"] = request_observations
     payload["executed_request_observations_sha256"] = hashlib.sha256(

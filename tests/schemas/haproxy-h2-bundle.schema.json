@@ -24,14 +24,12 @@
     },
     "profile": {
       "enum": [
-        "haproxy_htx_h2",
-        "haproxy_spop_htx_h2"
+        "haproxy_htx_h2"
       ]
     },
     "integration_mode": {
       "enum": [
-        "native-htx-filter",
-        "spoe-spop-response-companion"
+        "native-htx-filter"
       ]
     },
     "run_id": {
@@ -43,10 +41,7 @@
       "minLength": 1
     },
     "socket_root": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": "null"
     },
     "identities": {
       "type": "object",
@@ -78,7 +73,7 @@
     },
     "framework_source_sha256": {
       "type": "object",
-      "minProperties": 12,
+      "minProperties": 10,
       "additionalProperties": {
         "type": "string",
         "pattern": "^[0-9a-f]{64}$"
@@ -92,24 +87,6 @@
       ],
       "properties": {
         "haproxy": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "path",
-            "sha256"
-          ],
-          "properties": {
-            "path": {
-              "type": "string",
-              "minLength": 1
-            },
-            "sha256": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{64}$"
-            }
-          }
-        },
-        "spoa": {
           "type": "object",
           "additionalProperties": false,
           "required": [

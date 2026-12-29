@@ -267,13 +267,15 @@ class NativeAnalysisBoundaryTests(unittest.TestCase):
             for flags in (c, cpp):
                 self.assertTrue({"-Wall", "-Wextra", "-Werror"}.issubset(flags))
                 self.assertFalse(any(flag.startswith("-Wno-") for flag in flags))
-            recipes = __import__("runpy").run_path(str(ROOT / "ci/checks/analysis/native-cfamily-recipes.py"))
-            self.assertEqual({ROOT / name for name in recipes["NATIVE_UNITS"]}, NATIVE.native_inventory(ROOT))
-            self.assertEqual(len(recipes["NATIVE_UNITS"]), 89)
-            self.assertIn("connector_suite/modsecurity_connector_tests/apache_phase4_config_probe.c", recipes["NATIVE_UNITS"])
-            self.assertIn("connector_suite/adapters/traefik/harness/native_h2_observer.c", recipes["NATIVE_UNITS"])
-            self.assertIn("tests/runners/protocol_acceptance_client.c", recipes["NATIVE_UNITS"])
-            self.assertIn("connector_suite/adapters/apache/harness/apache_h2_observer.c", recipes["NATIVE_UNITS"])
+
+    def test_native_inventory_matches_reviewed_recipes(self):
+        recipes = __import__("runpy").run_path(str(ROOT / "ci/checks/analysis/native-cfamily-recipes.py"))
+        self.assertEqual({ROOT / name for name in recipes["NATIVE_UNITS"]}, NATIVE.native_inventory(ROOT))
+        self.assertEqual(len(recipes["NATIVE_UNITS"]), 84)
+        self.assertIn("connector_suite/modsecurity_connector_tests/apache_phase4_config_probe.c", recipes["NATIVE_UNITS"])
+        self.assertIn("connector_suite/adapters/traefik/harness/native_h2_observer.c", recipes["NATIVE_UNITS"])
+        self.assertIn("tests/runners/protocol_acceptance_client.c", recipes["NATIVE_UNITS"])
+        self.assertIn("connector_suite/adapters/apache/harness/apache_h2_observer.c", recipes["NATIVE_UNITS"])
 
     def test_parallel_runtime_probe_capture_selects_admitted_product_source(self):
         relative = "connector_suite/modsecurity_connector_tests/runtime_parallel_transactions_probe.c"

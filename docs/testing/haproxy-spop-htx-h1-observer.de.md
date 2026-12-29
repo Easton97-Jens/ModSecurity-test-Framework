@@ -1,12 +1,18 @@
-# On-demand HAProxy-SPOP/HTX-H1-Observer
+# Historischer HAProxy-SPOP/HTX-H1-Observer
 
 **Sprache:** [English](haproxy-spop-htx-h1-observer.md) | Deutsch
 
-`make on-demand-haproxy-spop-htx-h1 ON_DEMAND_TESTS=1` wählt die benannte Route `haproxy_spop_h1_observer_v1`. Ihr Hostprofil ist `spop-htx-h1-test-observer`; die Artefakthülle ist `generic`. Sie führt einen nativen Observer aus, öffnet sein versiegeltes Originalreceipt erneut, erstellt eine laufbezogene Capability-Datei, initialisiert den kanonischen Lauf, sammelt Originale und führt Finalisierung sowie `validate --check all` aus.
+> Historisches Dokument nach SPOP-Entfernung, 2026-12-29. Keiner der folgenden
+> Befehle ist ein aktiver Entrypoint. Frühere Quellen und Laufbelege behalten
+> ihre ursprünglichen Revisionen und qualifizieren kein HTX. Dafür bleibt die
+> separate [native HTX-Lane](../../connector_native_tests/README.de.md). Aktuell
+> bleiben neun Profile mit vollständiger Abnahme **0/9**; diese historische Route ist nicht ausführbar.
 
-Das Target verlangt saubere Parent- und Framework-Checkouts und originale Manifeste von `ci/provisioning/prepare-haproxy-h2-test-build.py` sowie `ci/provisioning/prepare-haproxy-spop-h2-test-build.py` für genau die gewählten Revisionen. Diese Builder liefern die von H1 verwendeten transportneutralen Owner-Zeugen. Das Target provisioniert keine nativen Komponenten. Ursprüngliche Buildverzeichnisse, Binaries, transformierte Quellen und gepinnte Bibliothek müssen zur Validierung erhalten bleiben. Strict und natives Response-Limit-Reject verlangen die typisierte MRC1-v3-Response-Companion-Implementierung des Parents und passende Gegenstellen; ein v2-Fallback wird abgewiesen.
+Der entfernte Befehlstext `make on-demand-haproxy-spop-htx-h1 ON_DEMAND_TESTS=1` wählte die benannte Route `haproxy_spop_h1_observer_v1`. Ihr damaliges Hostprofil war `spop-htx-h1-test-observer`; die Artefakthülle war `generic`. Sie führte einen nativen Observer aus, öffnete sein versiegeltes Originalreceipt erneut, erstellte eine laufbezogene Capability-Datei, initialisierte den kanonischen Lauf, sammelte Originale und führte Finalisierung sowie `validate --check all` aus.
 
-Vor dem Parent-Aufruf mit ausdrücklichem Framework-Pfad und Interpreter sind diese laufbezogenen Eingaben zu setzen:
+Das damalige Target verlangte saubere Parent- und Framework-Checkouts und originale Manifeste von `ci/provisioning/prepare-haproxy-h2-test-build.py` sowie `ci/provisioning/prepare-haproxy-spop-h2-test-build.py` für genau die gewählten Revisionen. Diese historischen Builder lieferten die von H1 verwendeten transportneutralen Owner-Zeugen. Das damalige Target provisionierte keine nativen Komponenten; der entfernte SPOP-Builder ist kein aktueller Buildeinstieg. Ursprüngliche Buildverzeichnisse, Binaries, transformierte Quellen und gepinnte Bibliothek müssen zur Validierung erhalten bleiben. Strict und natives Response-Limit-Reject verlangen die typisierte MRC1-v3-Response-Companion-Implementierung des Parents und passende Gegenstellen; ein v2-Fallback wird abgewiesen.
+
+Der historische Aufruf erfasste diese laufbezogenen Eingaben. Sie wählen oder aktivieren keine aktuelle Route:
 
 | Eingabe | Bedeutung |
 | --- | --- |
@@ -18,7 +24,7 @@ Vor dem Parent-Aufruf mit ausdrücklichem Framework-Pfad und Interpreter sind di
 | `RUNTIME_LOG_ROOT` | Getrenntes Geschwisterverzeichnis der Runtimebasis |
 | `EVIDENCE_ROOT` | Externe kanonische Evidenzbasis |
 
-Die konfigurierten externen Verified-Run-Wurzeln und der erforderliche echte Host-Ausführungskontext sind zu verwenden. Jedes ausgewählte Raw-/Canonical-/Socket-/Log-Laufverzeichnis muss frisch sein. Widersprüchliche Full-Lifecycle-/Fünf-Connector-/H2-Auswahlen sowie fehlende oder fremde Buildmanifeste scheitern vor der Hostausführung.
+Der historische Vertrag verlangte konfigurierte externe Verified-Run-Wurzeln, den echten Host-Ausführungskontext und frische Raw-/Canonical-/Socket-/Log-Verzeichnisse. Widersprüchliche Full-Lifecycle-/Fünf-Connector-/H2-Auswahlen sowie fehlende oder fremde Manifeste scheiterten vor der Hostausführung. Die folgenden Abschnitte erhalten diesen damaligen Quellvertrag und sind keine aktuellen Aufrufanweisungen.
 
 ## Sieben Originalfälle und acht kanonische Pflichten
 
@@ -55,4 +61,4 @@ Kanonische Ausgabe ist `EVIDENCE_ROOT/haproxy/NO_CRS_RUN_ID`. Die geschlossene O
 
 ## Qualifikationsgrenze
 
-Der benannte Runner darf kanonisch `PASS` nur nach Bestehen aller acht originalvalidierten Pflichten liefern; erfolgreiche Originale werden nicht mehr zwingend als `NOT_EXECUTED` geführt. Dieser Quellvertrag zertifiziert keinen bestimmten nativen Lauf. Nach Quelländerungen sind frische Builds und ein neues originales Siebenfall-Hostreceipt erforderlich. Die synthetischen Aufnahme-/Retention-/Dispatch- und Observertests belegen ihre Validierungsverträge. Bestandene Tests oder das Kompilieren nativer Komponenten geben kein Hostreceipt frei und begründen kein kanonisches PASS; ein frischer vollständiger nativer Hostlauf und Retention-Replay bleiben für das aktuelle Quellpaar erforderlich. Die Route erhält `test_only_observer`, bewahrt die Standardauswahl von 80 Ausführungen/100 Fällen und qualifiziert weder die vollständige H2-Matrix noch historische Ruleset-Fixtures.
+Am damaligen Quellenstand durfte der benannte Runner kanonisch `PASS` nur nach Bestehen aller acht originalvalidierten Pflichten liefern; erfolgreiche Originale wurden nicht zwingend als `NOT_EXECUTED` geführt. Seine synthetischen Aufnahme-/Retention-/Dispatch- und Observertests beschrieben Validierungsverträge, keinen bestimmten nativen Lauf. Die frühere Route behielt `test_only_observer` und die damalige Standardauswahl von 80 Ausführungen/100 Fällen; dies sind historische Zähler, keine aktuelle Auswahl. Native Kompilierung oder alte Receipts belegen keine aktuelle HTX-, H2-, MSRV- oder vollständige Ruleset-Abnahme. Ein frischer SPOP-Neubau/-Lauf ist nach der Entfernung kein unterstützter Folgeschritt; aktuelle HTX-Qualifikation verlangt den separaten expliziten Caller und neue quellgebundene Belege.
