@@ -295,12 +295,12 @@ class RuntimeObservationContractTest(unittest.TestCase):
         self.assert_valid(canonical_fixture("apache"))
 
     def test_canonical_haproxy_fixture_uses_common_validator(self) -> None:
-        for fixture_name in ("haproxy-spoe-spop", "haproxy-native-htx"):
+        for fixture_name in ("haproxy-native-htx",):
             with self.subTest(fixture_name=fixture_name):
                 self.assert_valid(named_canonical_fixture(fixture_name))
 
     def test_apache_and_haproxy_have_no_lite_live_adapter(self) -> None:
-        for connector, adapter_id, mode in (("apache", "apache-native-httpd-module", "native-httpd-module"), ("haproxy", "haproxy-spoe-spop-agent", "spoe-spop-agent"), ("haproxy", "haproxy-native-htx-filter", "native-htx-filter")):
+        for connector, adapter_id, mode in (("apache", "apache-native-httpd-module", "native-httpd-module"), ("haproxy", "haproxy-native-htx-filter", "native-htx-filter")):
             with self.subTest(connector=connector, adapter_id=adapter_id):
                 self.assertFalse(contract.adapter_for(connector, adapter_id, mode).live_producer_supported)
                 with self.assertRaises(contract.RuntimeObservationError):
@@ -309,7 +309,7 @@ class RuntimeObservationContractTest(unittest.TestCase):
         self.assertFalse(hasattr(contract, "validate_haproxy_lite"))
 
     def test_apache_and_haproxy_live_claims_fail_closed_without_producers(self) -> None:
-        for connector, adapter_id, mode in (("apache", "apache-native-httpd-module", "native-httpd-module"), ("haproxy", "haproxy-spoe-spop-agent", "spoe-spop-agent"), ("haproxy", "haproxy-native-htx-filter", "native-htx-filter")):
+        for connector, adapter_id, mode in (("apache", "apache-native-httpd-module", "native-httpd-module"), ("haproxy", "haproxy-native-htx-filter", "native-htx-filter")):
             with self.subTest(connector=connector, adapter_id=adapter_id):
                 value = observation(connector, "with-crs-no-mrts", adapter_id, mode)
                 identity = value["identity"]
@@ -454,15 +454,11 @@ class RuntimeObservationContractTest(unittest.TestCase):
             with self.subTest(adapter_id=adapter_id, mode=mode):
                 with self.assertRaises(contract.RuntimeObservationError):
                     contract.adapter_for("haproxy", adapter_id, mode)
-        value = observation("haproxy", "with-crs-no-mrts", "haproxy-spoe-spop-agent", "spoe-spop-agent")
-        identity = value["identity"]
-        assert isinstance(identity, dict)
-        identity["integration_mode"] = "native-htx-filter"
-        self.assert_invalid(value)
+        with self.assertRaises(contract.RuntimeObservationError):
+            observation("haproxy", "with-crs-no-mrts", "haproxy-spoe-spop-agent", "spoe-spop-agent")
 
     def test_haproxy_fixture_evidence_cannot_cross_adapter_boundaries(self) -> None:
         for source_fixture, target_adapter, target_mode in (
-            ("haproxy-spoe-spop", "haproxy-native-htx-filter", "native-htx-filter"),
             ("haproxy-native-htx", "haproxy-spoe-spop-agent", "spoe-spop-agent"),
         ):
             with self.subTest(source_fixture=source_fixture, target_adapter=target_adapter):

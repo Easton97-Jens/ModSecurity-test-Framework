@@ -3996,3 +3996,41 @@ native Host-/aktuelle Quellaufnahme bleiben bis zum finalen Quellcheckpoint offe
 Main-Parentf329 besteht separat beide Rust-CI-Jobs mit allen19 nativen gRPC-
 Methoden einschließlich des zuvor fehlgeschlagenen Kapazitäts-Recoveryfalls.
 Das ist CI-Nachweis für den eigenen Quellenhead. Vollständige Abnahme bleibt0/9.
+
+### Finaler Abgleich gemischter Tests und Quellinventare, 2026-12-29
+
+Die verbliebenen gemischten Vektoren sind jetzt in14 Testmodulen abgeglichen,
+einschließlich der portablen CRS-Vertragssuite. Ihre260 Definitionen werden242:
+27 alte Methodennamen entfallen,9 Ersatznamen kommen hinzu, und205 bestehende
+Methoden-ASTs bleiben bytegleich. Entfernte Erwartungen hingen vom eingestellten
+Profil ab; Prüfungen für andere Connectoren, HTX, Phasen, Owner, Bytes und Cleanup
+bleiben erhalten. Es gibt keine pauschalen Skips, Guard-Mocks oder Umdeutung
+alter SPOP-Nachweise zu HTX. Das bestehende portable Workflowziel besteht alle29
+Vertragstests; die gezielte gemischte Auswahl besteht ebenfalls29 Tests. Fünf
+Compiler-/SDK-Setups und die Sanitizerklasse gehören nicht zu dieser reinen
+Quellprüfung. Der breiteren Beispielmatrix fehlen weiterhin76 alte Parent-
+Beispielpfade über andere Profile; diese Lücke bleibt ausdrücklich offen.
+
+Die finalen offiziellen Autoren- und Archivprüfungen bestehen gegen Parent
+`9e6313c5c3aeae65ed633aa1a84523aaf1f89352`. Dessen neue eingecheckte direkte
+HTX-Konfiguration ergänzt eine tatsächliche Produktquelle:312 Parentpfade plus
+124 Frameworkbindungen ergeben jetzt436 Rust-Quellindizes. Default bleibt
+bytegleich bei70 Ausführungen/92 Fällen,1015 Offlinezeilen/2364 Fällen sowie
+494 Bindungen/79 Parentpfaden. Das neu erzeugte Archiv enthält9859 Definitionen
+in742 Quelldateien,202 Fallquelldateien und88 nativen Quelldateien;16 ursprüngliche
+extrahierte native Definitionen behalten ihre Identität. Die27 eingestellten
+Methodennamen haben keinen aktiven Default-/Rust-Selektorverbraucher; alle9
+Ersatznamen stehen im Archiv. Die17 Infrastruktur-,5 Setup- und9 Retirementtests
+bestehen erneut.
+
+Das CRS-Schema prüft seine vier verbleibenden zugelassenen Identitätstupel; das
+öffentliche Fünf-Connector-Aggregat lehnt die nicht verfügbare alte HAProxy-Zelle
+weiterhin ab. Es kann kein Vier-Zellen-Aggregat als PASS ausgeben. Die geprüfte
+aktuelle Quellzuordnung verzeichnet nur die exakten verbliebenen HTX-Actionbytes
+und ihren unveränderten unveränderlichen Migrationsanker; Actionlocks, Action-
+Referenzen und Gate-Logik bleiben erhalten. Beide gezielten Tests der exakten
+Anker bestehen. Die Action wählt die neue echte Konfiguration; ein tatsächliches
+Laden durch HAProxy besteht, ohne ein HTTP-Ergebnis zu behaupten. Ruff-/AST-
+Prüfungen der zwei geänderten Metadatentests und actionlint bestehen. Aufnahme
+des finalen Main-Quellpaars, Host-/MSRV-Ergebnisse und aktuelle CI-Gates bleiben
+eigene Anforderungen. Vollständige Profilabnahme bleibt0/9.

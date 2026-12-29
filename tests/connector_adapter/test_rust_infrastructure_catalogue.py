@@ -200,11 +200,11 @@ class RustInfrastructureCatalogueTests(unittest.TestCase):
         self.assertEqual(
             self.rust["connector_source_paths"], self.registry["source_policy"]["paths"]
         )
-        self.assertEqual(len(self.rust["connector_source_paths"]), 311)
+        self.assertEqual(len(self.rust["connector_source_paths"]), 312)
         self.assertEqual(len(self.rust["source_bindings"]), 124)
         for row in self.rust["executions"] + self.rust["offline_unit_exceptions"]:
             with self.subTest(execution=row["id"]):
-                self.assertEqual(row["sources"], list(range(435)))
+                self.assertEqual(row["sources"], list(range(436)))
         self.assertTrue(
             {
                 "modsecurity-connectors/apache/src/engine.rs",

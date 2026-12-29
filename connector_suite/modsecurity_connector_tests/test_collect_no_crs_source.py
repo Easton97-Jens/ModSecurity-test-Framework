@@ -578,7 +578,6 @@ class CollectNoCrsSourceTest(unittest.TestCase):
             "anomaly_score": 0,
             "audit_log_path": "/tmp/audit.log",
             "haproxy_log_path": "",
-            "spoa_log_path": "/tmp/spoa.log",
             "reason_code": "modsecurity_disruptive_intervention",
             "reason": "modsecurity_disruptive_intervention",
         }

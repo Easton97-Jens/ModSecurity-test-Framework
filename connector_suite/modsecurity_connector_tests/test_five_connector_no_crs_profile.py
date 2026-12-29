@@ -174,7 +174,8 @@ class FiveConnectorNoCrsProfileTest(unittest.TestCase):
     def _success_root(self, root: Path) -> Path:
         evidence = root / "evidence"
         for connector in PROFILE.CONNECTORS:
-            self._write_run(evidence, connector)
+            if connector != "haproxy":
+                self._write_run(evidence, connector)
         return evidence
 
     def test_receipt_is_payload_free_and_bound_to_identity(self) -> None:
@@ -188,10 +189,19 @@ class FiveConnectorNoCrsProfileTest(unittest.TestCase):
         self.assertEqual(payload["cleanup_status"], "passed")
         self.assertEqual(set(payload), {"schema_version", "profile", "connector", "run_id", "connector_commit", "framework_commit", "cleanup_status", "integration_mode", "protocol", "phase4_mode", "connector_profile", "evidence_scope"})
 
-    def test_five_pass_results_create_result_only_summaries(self) -> None:
+    def test_available_cells_cannot_substitute_unavailable_haproxy(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             evidence = self._success_root(root)
+            for connector in PROFILE.CONNECTORS:
+                if connector == "haproxy":
+                    with self.assertRaisesRegex(ValueError, "unavailable"):
+                        PROFILE.profile_row(connector)
+                else:
+                    validated = AGGREGATE.validate_run(evidence, connector, run_id=RUN_ID,
+                        connector_commit=COMMIT, framework_commit=FRAMEWORK_COMMIT)
+                    self.assertEqual(validated["connector"], connector)
+                    self.assertEqual(validated["status"], "PASS")
             output = evidence / "summary.json"
             markdown = evidence / "summary.md"
             german = evidence / "summary.de.md"
@@ -201,9 +211,10 @@ class FiveConnectorNoCrsProfileTest(unittest.TestCase):
                 "--output-json", str(output), "--output-md", str(markdown), "--output-md-de", str(german)])
             payload = json.loads(output.read_text(encoding="utf-8"))
             german_text = german.read_text(encoding="utf-8")
-        self.assertEqual(rc, 0)
-        self.assertEqual(payload["status"], "PASS")
-        self.assertEqual([row["connector"] for row in payload["results"]], list(PROFILE.CONNECTORS))
+        self.assertEqual(rc, 1)
+        self.assertEqual(payload["status"], "FAIL")
+        self.assertEqual(payload["results"], [])
+        self.assertTrue(payload["errors"])
         self.assertNotIn("artifacts", payload)
         self.assertIn("Fünf-Connector", german_text)
 
@@ -234,6 +245,9 @@ class FiveConnectorNoCrsProfileTest(unittest.TestCase):
                 root = Path(temporary)
                 evidence = self._success_root(root)
                 self._write_run(evidence, "apache", **options)
+                with self.assertRaises(ValueError):
+                    AGGREGATE.validate_run(evidence, "apache", run_id=RUN_ID,
+                        connector_commit=COMMIT, framework_commit=FRAMEWORK_COMMIT)
                 rc = AGGREGATE.main(["--profile", "no-crs", "--evidence-root", str(evidence),
                     "--canonical-validation-status", "passed",
                     "--run-id", RUN_ID, "--connector-commit", COMMIT, "--framework-commit", FRAMEWORK_COMMIT,
@@ -256,6 +270,9 @@ class FiveConnectorNoCrsProfileTest(unittest.TestCase):
                     shutil.rmtree(evidence / "lighttpd")
                 else:
                     (evidence / "unknown-host").mkdir()
+                with self.assertRaises(ValueError):
+                    AGGREGATE.validate_run(evidence, "lighttpd" if label == "missing" else "unknown-host",
+                        run_id=RUN_ID, connector_commit=COMMIT, framework_commit=FRAMEWORK_COMMIT)
                 rc = AGGREGATE.main(["--profile", "no-crs", "--evidence-root", str(evidence),
                     "--canonical-validation-status", "passed",
                     "--run-id", RUN_ID, "--connector-commit", COMMIT, "--framework-commit", FRAMEWORK_COMMIT,
