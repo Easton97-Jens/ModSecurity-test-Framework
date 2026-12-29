@@ -2898,3 +2898,39 @@ P5-Cleanups behalten ihre tatsächlichen isolierten Runtime-Quellenpaare. Die
 vollständige Profilabnahme bleibt bei 0/10. Frühere Absätze über ausschließlich
 Prefork oder abgewiesene Thread-MPMs in der erhaltenen Historie beschreiben ihre
 aufgezeichneten Stände, nicht den integrierten Caller-Vertrag.
+
+
+### Unveränderliche Parent-Fixture für Framework-Rust-Guards, 2026-12-29
+
+Framework-test-common-Lauf 52494183503/Job 162399596654 scheitert im Schritt für
+exakte Rust-Produkt-/Common-Aufnahme: 142 Tests, sieben setUp-Fehler. Die aktuelle
+316-Dateien-Quellpolicy enthält Apaches Child-Owner-engine.rs, doch
+RUST_GUARD_PARENT_SHA wählte weiter den unveränderlichen Parent
+d11f3a927b4aeafd77dfa03d8460eb6e862cb5d5 vor dieser Datei. Der rohe CI-Fehler und
+seine ursprünglichen Zahlen bleiben erhalten. Dies ist eine veraltete externe
+Testabhängigkeit, keine Apache-Runtime-Beobachtung.
+
+Der Workflow ändert ausschließlich diesen Fixture-SHA auf den regulär
+veröffentlichten Parent-Commit e3f7becb7230a2779f449b011cd9de7c96fa1b6d. Dieselben
+acht Unittestmodule, Actiondigests, Berechtigungen, Gates, Checkout-Identitäts-/
+Sauberkeitsprüfungen und der kanonische Checkout-Umask022 bleiben bestehen.
+Dies ist von geschütztem Parent-Framework-Gitlink, Revisions-/Versionspins,
+Updater und MRTS getrennt; nichts davon ändert sich. Der Workflow ist weder
+Teil der 316-Parentdateien-Policy noch der 126 Framework-Quellbindings. Inventar- und
+Archivbytes sowie 14 Rust-Zeilen × 442 Quellindizes bleiben deshalb unverändert,
+ebenso der Default mit 75 Selektoren/98 Fällen.
+
+Die lokale Prüfung nutzt das bestehende Python 3.15.3 und einen echten
+abgetrennten, sauberen E3-Checkout aus lokalem Git-Clone mit --no-hardlinks, ohne
+Submodul-/MRTS-Initialisierung. Alle 316 Quellbytes und kanonischen Checkout-Modi
+entsprechen E3. Die unveränderten acht Module melden 155 Tests in 296,305s, OK.
+Ein vorübergehend verschwundenes privates Git-Lock stoppte den ersten
+Speichermonitor; der ursprüngliche Testprozess wurde ohne Wiederholung bis zum
+Ende beaufsichtigt. Sein Standard-unittest-PASS ist beobachtet, der äußere OS-
+Exitcode wurde jedoch nicht erfasst; kein exit0 wird erfunden. Privater Log und
+Beleg erhalten diese Messgrenze getrennt vom tatsächlichen CI 142/7-Fehler.
+Actionlint mit bestehendem ShellCheck, offizielle Rust-/Default-Bindingchecks
+und generierte Archivprüfung bestehen. Dieser Nachtrag ändert keine Produkt-/
+Testquellen und führt weder Common-Ausführung, nativen Build, SDK-/Hostlauf,
+Scanner noch externen Schreibvorgang aus. Ein neuer Hosted-CI-Beleg am exakten
+Head benötigt weiterhin den getrennten Framework-Checkpoint/Push und Readback.

@@ -2668,3 +2668,36 @@ new Main host qualification: native Main host execution is NOT_RUN. The
 their actual isolated runtime source pairs. Complete profile acceptance remains
 0/10. Earlier Prefork-only and unsupported-threaded-MPM paragraphs in the retained
 history describe their recorded checkpoints, not the integrated caller contract.
+
+
+### Immutable Parent fixture for Framework Rust guards, 2026-12-29
+
+Framework test-common run 52494183503/job 162399596654 fails its exact Rust product
+and Common admission step: 142 tests, seven setUp errors. The current 316-file
+source policy includes Apache's child-owner engine.rs, but RUST_GUARD_PARENT_SHA
+still selected immutable Parent d11f3a927b4aeafd77dfa03d8460eb6e862cb5d5, which
+predates that file. The raw CI failure and its original counts remain retained.
+This is a stale external test dependency, not an Apache runtime observation.
+
+The workflow changes only that fixture SHA to the normally published Parent
+commit e3f7becb7230a2779f449b011cd9de7c96fa1b6d. The same eight unittest modules,
+action digests, permissions, gates, checkout identity/clean checks and canonical
+checkout umask022 remain. This is separate from the protected Parent Framework
+gitlink, revision/version pins, updater and MRTS; none of those changes. The
+workflow is absent from both the 316-file Parent policy and 126 Framework source
+bindings, so inventory/archive bytes and 14 Rust rows × 442 source indices remain
+unchanged, as does default 75 selectors/98 cases.
+
+Local verification uses the existing Python 3.15.3 and a genuine detached, clean
+E3 checkout made with local --no-hardlinks Git cloning and no submodule/MRTS
+initialization. All 316 source bytes and canonical checkout modes match E3.
+The unchanged eight modules report 155 tests in 296.305s, OK. A transient missing
+private Git lock stopped the first storage monitor; the original test process
+was supervised to completion without retry. Its standard unittest PASS is
+observed, while the outer OS exit code was not captured; no exit0 is invented.
+The private log/receipt preserves that measurement limitation separately from
+the actual CI 142/7 failure. Actionlint with existing ShellCheck, official Rust
+and default binding checks and the generated archive check pass. The follow-up
+changes no product/test source and performs no Common execution, native build,
+SDK/host run, scanner or external write. A new exact-head hosted CI result still
+requires the separate Framework checkpoint/push and readback.
