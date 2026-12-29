@@ -1119,8 +1119,8 @@ Speicherprüfung und vollständige Profilabnahme bleiben offen. Gesamtstand0/10.
 HTTP/3-Clientprozess an. Es installiert keine Abhängigkeiten, baut keine Hosts,
 ändert keine Standardfallauswahl und fällt nicht auf TCP/H2 zurück. Der erste
 echte Stockhostlauf scheiterte am HEAD-Parsing und am P3-Streamabschluss.
-Sein ursprüngliches Receipt bleibt FAIL; der aktuelle Korrekturkandidat hat
-keinen tatsächlichen H3-Laufzeit-PASS.
+Sein ursprüngliches Receipt bleibt FAIL; die vier korrigierten
+quellengebundenen H3-Laufzeitergebnisse sind unten festgehalten.
 
 Der optionale eigenständige Client benötigt CPython 3.15.3 auf Linux x86_64 in
 einem **separaten task-eigenen Venv**. Direkte Abhängigkeit ist aioquic 1.10.0;
@@ -1217,9 +1217,9 @@ Bodylänge jedes anderen Streams. Echte QPACK-/`handle_event`-Guards erhalten
 Fehler bei fehlenden GET-Bytes, nichtleeren HEAD-DATA und ungültiger
 Längensyntax. Installierte Bibliotheken und Dependency-Lock ändern sich nicht.
 Ein vollständiger P3-Denialbody mit anschließendem Reset bleibt ein Fehler;
-P3 verlangt sein ursprüngliches sauberes FIN. Eine neue Parent-H3-Korrektur vor
-Headercommit muss auf einem frisch quellengebundenen Hosttuple gebaut und
-geprüft werden, bevor diese Lane sie qualifiziert.
+P3 verlangt sein ursprüngliches sauberes FIN. Weitere Parent-H3-Änderungen vor
+Headercommit erfordern ein frisches quellengebundenes Hosttuple; das unten
+abgeschlossene Ergebnis qualifiziert das aufgezeichnete Runtime-Produzentenpaar.
 
 Fokussierte optionale Guards laufen mit Client-Venv und beiden Importwurzeln:
 
@@ -1233,6 +1233,72 @@ Netzverkehr sowie Wire-/Hostzuordnung, frische Artefaktauswahl und
 Fehler-Cleanup. Ihr Ergebnis belegt keinen tatsächlichen QUIC-Handshake und
 keine gehostete NGINX-Transaktion; echte Hostreceipts bleiben eine getrennte
 erforderliche Evidenzschicht.
+
+### Vier native NGINX-H3-Kohorten (2026-12-29)
+
+Das begrenzte Ergebnis von `nginx-rust-native-h3` gehört zu Runtime-Produzent
+Parent `be9a4b144c297ddb9baaf6a9e0305df4d6934b61` / Framework
+`693762adbee28d6df357afccbd3c3d0a6917fcad`, mit unverändertem nativem SDK
+3.0.19 über modsecurity-rs. Alle vier gewählten Kohorten aus Stockhost und
+physischem Compiler bestehen die synthetische H3-Fixture einschließlich ihres
+separaten P3-Redirectrequests.
+
+| Stock-NGINX | Physisches Rust | HTTP-Requests | Ursprüngliche native Transaktionen | Common-Events | Normale Cleanups |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1.31.11 | 1.100.1 | 20 | 19 | 91 | 19 |
+| 1.31.11 | 1.90.0 | 20 | 19 | 91 | 19 |
+| 1.30.9 | 1.100.1 | 20 | 19 | 91 | 19 |
+| 1.30.9 | 1.90.0 | 20 | 19 | 91 | 19 |
+| Gesamt | Vier Kohorten | 80 | 76 | 364 | 76 |
+
+Acht verifizierte TLS-1.3-/ALPN-h3-Verbindungen nutzen tatsächliches UDP und
+erhalten acht originale `StreamReset`-Ereignisse mit Code `0x102` bei
+Strict/Default-Off. Sechzehn anfängliche/neu geladene Worker haben erfasste
+Kernel-UID/GID 65534; acht verschiedene Worker besitzen tatsächlich native
+Transaktionen. Diese Zahlen trennen beobachtete Worker von ausführenden
+Ownern. Jede ursprüngliche Transaktion hat genau einen normalen Cleanup.
+Common-Hashvorgänger laufen je Worker weiter, während Transaktionssequenzen
+getrennt bleiben; alle 364 ursprünglichen Eventhashes werden unabhängig
+neu berechnet.
+
+Alle vier Kohorten beobachten P3-Deny HTTP 403 mit vollständigem 17-Byte-Body
+und FIN, HEAD HTTP 200 mit null Bodybytes und FIN sowie P3-Redirect HTTP 307
+mit fester 164-Byte-Stockentity, FIN und exakter Location
+`https://redirect.invalid/keep%2Fbytes`. Safe liefert den vollständigen
+13-Byte-Body; Strict/Default-Off setzen ihre Requeststreams zurück, während
+unbeeinträchtigter Stream, Folgeanfrage nach Reset und Verkehr nach Reload
+bestehen. Vertrauenswürdige URI-/Stream-/Worker-Accessrecords erhalten die
+Zuordnung zu ursprünglichen nativen Transaktions-IDs. Der Clientreset ist eine
+getrennte Wire-Beobachtung, kein neues natives Resetereignis.
+
+Die vier Rustmodul-Produktionen enthalten `fresh=false` in ihren tatsächlichen
+Cargo-Records. Vier Root-Buildreviews binden physische Compiler-/ELF-Metadaten,
+gewählte HTTP/3-ABI-Eingaben, Host-/Modul-/SDK-Artefakte und aufgezeichnete
+Live-Mappings. Der vorhandene Mainline-Stockhost wird ausdrücklich nur lesend
+wiederverwendet. Originale Stockquelldateien bleiben byteidentisch zu ihren
+Archiven: 519 für 1.31.11 und 504 für 1.30.9. Dieses Ergebnis führt historische
+H1-/H2-Receipts nicht erneut aus und qualifiziert sie nicht neu.
+
+Die unabhängige rein lesende Prüfung besteht mit Cutoff
+2026-12-29T05:49:12.488446Z und Beleg-SHA256
+`8f6d068a9c28a1cdef2ce2a975202ecbd777b45835e8f47a508393fd30eb7978`.
+Sie liest alle 128 Runtime-Dateien mit 774431 Bytes aus dem Belegmanifest mit
+SHA256 `82c3b21e1a02608bbef9b4ca490c55b9d563caf14252a7b04b76e4c6c7514c71`.
+An diesem Review-Cutoff stimmen alle 17 gebundenen Quelleingaben überein.
+Der ältere Runtime-FAIL mit 28 Dateien und 6034 versiegelte Targetdateien
+behalten ihre exakten Pfade, Hashes, Größen und Modi. Drei separate
+Setupverweigerungen behalten Exits 2, 1 und 77, jeweils mit null nativen Hosts
+und null HTTP-Requests. Alle 20 erfassten Host-PIDs, vier Prozessgruppen und
+12 UDP-Ports sind abwesend; Master enden ohne erzwungene Terminierung mit Exit
+null, private Schlüssel und Worker-Projektionen sind entfernt.
+
+Gespeicherte Antwortlängen und SHA256 werden gegen feste Quellfixtures geprüft;
+separate rohe Responsebody-Dateien und Pakettraces liegen nicht vor. Dies ist
+ein begrenztes synthetisches H3-Ergebnis. Vollständige Protokoll-/Versions-/
+Konfigurations-/Fehler-/Last-, Legacy-/C-Differenz- und Profilabnahme bleiben
+erforderlich; die Gesamtabnahme der Migration bleibt 0/10. VM-Identität,
+gesamte Heapgrenzen oder ein Coverage-Prozentsatz sind nicht belegt. Spätere
+Readercommits sind keine neuen Hostqualifikationen.
 
 ## Separate Traefik-WASM-MSE1-Lane für den Allow-Handoff
 
