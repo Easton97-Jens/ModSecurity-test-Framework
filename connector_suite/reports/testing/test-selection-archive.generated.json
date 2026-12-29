@@ -12728,7 +12728,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_component_sbom.ComponentSbomTests.test_cli_determinism_revisions_duplicates_dirty_state_and_no_overwrite"
       ],
       "source": "framework/tests/ci_security/test_component_sbom.py",
-      "source_sha256": "5de069d3007449515faa8443b30f7185faeb815ef4241cf0c600c0300856fd71"
+      "source_sha256": "d620444934cc68ef877d080fbf66964f087b2572d3ae275b55f5c108f2a54f55"
     },
     {
       "contains_selected_definitions": [],
