@@ -3573,3 +3573,30 @@ keine Code-, Guard-, Originalfall-, Defaultauswahl-, Inventar-/Archiv- oder
 Revisionspinänderungen. Daraus folgen keine neue Whole-Main-, P2-, Thread-,
 Reload-, Last- oder vollständige Profilqualifikation. **Vollständige
 Profilabnahme bleibt 0/10**; die gesamte Migration bleibt unvollständig.
+
+### Envoy-Composite-Pool-Quellregistrierung, 2026-12-29
+
+Die bestehende Rust-Produktregistry enthält jetzt die beiden Composite-Quoten-/Routingmodule und die beiden Composite-Pool-Testdateien aus der unabhängig eingefrorenen Parent-Quelle. Die vollständige Quellenunion umfasst 320 Parent-Pfade und die unveränderten 128 Framework-Bindungen; alle 14 Rust-Zeilen verweisen auf sämtliche 448 Eingaben. Alle bisherigen 316 Parent-Pfade, Ausführungsidentitäten, Selektoren, Fälle und die Partition aus 13 Core-/einer Offline-Zeile bleiben enthalten. Die Connector-Standardauswahl bleibt bei 75 Selektoren/98 Fällen; aufgezeichnete Revisionen, MRTS und Produktionspins bleiben unverändert. Bestehende Infrastruktur-Assertions verlangen die exakte erweiterte Mitgliedschaft. Das Inventar nutzt die unveränderte offizielle Autor-API; das Archiv nutzt seinen bestehenden Generator.
+
+Externe Parent-Evidenz zur eingefrorenen Source-v3 ec1e0982 verzeichnet drei Stable-Composite-Pool-SDK-Tests, 36 Stable-Regressionstests und Clippy mit verweigerten Warnungen als PASS. Diese Registrierung verwendet kein MSRV-Ergebnis: Ihre MSRV-Evidenz bleibt bis zu einem gesonderten Root-Ergebnis NOT_RUN. Das sind Service-/SDK-Ergebnisse; sie qualifizieren weder einen Proxyhost noch eine zusammengeführte Main-Laufzeit, Last, Heaps oder ein vollständiges Profil. Die historische Envoy-1.40.2-Hostevidenz behält ihr ursprüngliches Quell-/Artefaktpaar. Diese Framework-Änderung registriert Quellenmitgliedschaft und ändert weder Rust-Verhalten noch Standardauswahl, Helfer, CI oder Gitlinks.
+
+
+### Finale Root-Grenze der Quellintegration (2026-12-29)
+
+Root bestätigt die Source-v3-SDK-Prüfungen mit physischem Rust 1.100.1 und 1.90.0:
+Dieselben 39 ausgewählten Definitionen ergeben 78 Ausführungen; ausgewähltes
+Clippy `-D warnings` besteht mit beiden Compilern. Das MSRV-Result
+`7be51b8c173122cf3073ff6991fdb21e866274bdcda5cc18fc56f8d05e0556ef`
+bindet den getrennten Compiler-/Testlauf; dies ist keine neue Framework-/Envoy-
+Hostqualifikation. Source-v3 ist ein ausdrücklicher Parent-Snapshot, kein
+erfundener späterer veröffentlichter Featurecommit.
+
+Die sechs vorbereiteten Metadatendateien wurden unverändert ins tatsächliche
+Nested-Frameworklayout verschoben; MRTS bleibt uninitialisiert und Revisionspins
+bleiben erhalten. Alle vier Dokumentationsziele bestehen an diesem Cutoff.
+Die Legacy-CLI `--check` ohne `--product-contract` wählt ihren C-Default und ist
+in diesem Rustprodukt wegen 154 fehlenden von 234 alten Parentpfaden nicht
+ausführbar. Die tatsächlichen Fehlerlogs bleiben erhalten. Default-Metadatenbytes,
+75 Selektoren/98 Fälle und der Maintenancecheck bleiben unverändert; explizite
+`rust-product-v1`-Zulassung und der echte kanonische Fixturecheck folgen nach
+Root-Checkpoint.

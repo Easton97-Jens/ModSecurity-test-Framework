@@ -200,11 +200,11 @@ class RustInfrastructureCatalogueTests(unittest.TestCase):
         self.assertEqual(
             self.rust["connector_source_paths"], self.registry["source_policy"]["paths"]
         )
-        self.assertEqual(len(self.rust["connector_source_paths"]), 316)
+        self.assertEqual(len(self.rust["connector_source_paths"]), 320)
         self.assertEqual(len(self.rust["source_bindings"]), 128)
         for row in self.rust["executions"] + self.rust["offline_unit_exceptions"]:
             with self.subTest(execution=row["id"]):
-                self.assertEqual(row["sources"], list(range(444)))
+                self.assertEqual(row["sources"], list(range(448)))
         self.assertTrue(
             {
                 "modsecurity-connectors/apache/src/engine.rs",
@@ -213,7 +213,11 @@ class RustInfrastructureCatalogueTests(unittest.TestCase):
                 "modsecurity-connectors/apache/src/engine/data.rs",
                 "modsecurity-connectors/apache/src/engine_tests.rs",
                 "modsecurity-connectors/engvoyext_proc/src/worker_pool/composite.rs",
+                "modsecurity-connectors/engvoyext_proc/src/worker_pool/composite_quotas.rs",
+                "modsecurity-connectors/engvoyext_proc/src/worker_pool/composite_routes.rs",
                 "modsecurity-connectors/engvoyext_proc/src/worker_pool/io_gate.rs",
+                "modsecurity-connectors/engvoyext_proc/tests/composite_pool.rs",
+                "modsecurity-connectors/engvoyext_proc/tests/composite_pool/fixture.rs",
                 "modsecurity-connectors/engvoyext_proc/tests/composite_worker.rs",
                 "modsecurity-connectors/engvoyext_proc/tests/composite_worker/fixture.rs",
                 "modsecurity-connectors/traefik/src/engine_request.rs",

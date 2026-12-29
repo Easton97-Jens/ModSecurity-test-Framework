@@ -3284,3 +3284,29 @@ No code, guard, original case, default selection, inventory/archive or revision
 pin changes belong to this result-documentation step. No new whole-Main, P2,
 threads, reload, load or full-profile qualification follows. **Full-profile
 acceptance remains 0/10**; the wider migration remains unfinished.
+
+### Envoy composite-pool source registration, 2026-12-29
+
+The existing Rust product registry now includes the two composite quota/routing modules and the two composite-pool test files from the independently frozen Parent source. The complete source union is 320 Parent paths plus the unchanged 128 Framework bindings, with all 14 Rust rows referencing all 448 inputs. All previous 316 Parent paths, execution identities, selectors, cases and the 13-core/one-offline partition remain present. Connector defaults remain 75 selectors/98 cases; recorded revisions, MRTS and production pins are unchanged. Existing infrastructure assertions require the exact expanded membership. The inventory uses the unchanged official author API; the archive uses its existing generator.
+
+External Parent evidence for frozen source-v3 ec1e0982 records three Stable composite-pool SDK tests, 36 Stable regression tests and Clippy with warnings denied as PASS. No MSRV result is used by this registration: its MSRV evidence is NOT_RUN pending a separate Root result. These are service/SDK results; they do not qualify a proxy host, a combined Main runtime, load, heaps or a complete profile. The historical Envoy 1.40.2 host evidence retains its original source/artifact pairing. This Framework change registers source membership and does not change Rust behavior, Default selection, helpers, CI or gitlinks.
+
+
+### Final Root source-integration boundary (2026-12-29)
+
+Root confirms the physical Rust 1.100.1 and 1.90.0 source-v3 SDK checks: the same
+39 selected definitions execute 78 times, with selected Clippy `-D warnings`
+passing on both compilers. MSRV result
+`7be51b8c173122cf3073ff6991fdb21e866274bdcda5cc18fc56f8d05e0556ef`
+binds the separate compiler/test run; this is no new Framework/Envoy host
+qualification. Source-v3 is an explicit Parent snapshot, not an invented later
+published feature commit.
+
+The six prepared metadata files moved unchanged into the actual nested
+Framework layout; MRTS remains uninitialized and revision pins remain intact.
+All four documentation targets pass at that cutoff. Legacy CLI `--check`
+without `--product-contract` selects its C default and cannot run in this Rust
+product because 154 of 234 old Parent paths are absent. Its actual failure logs
+are retained. Default metadata bytes, 75 selectors/98 cases and its maintenance
+check remain unchanged; explicit `rust-product-v1` admission and the genuine
+canonical fixture check follow the Root checkpoint.
