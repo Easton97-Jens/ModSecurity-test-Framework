@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10271,
+  "on_demand_definition_count": 10296,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -15149,7 +15149,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_supply_receipt_requires_exactly_one_started_method_without_skips_or_expected_failure"
       ],
       "source": "framework/tests/connector_adapter/test_rust_infrastructure_catalogue.py",
-      "source_sha256": "dd7a121de6f555c34271c3f6107f2503c858f3e8ff94b54a3c3053b6e0c9d294"
+      "source_sha256": "3c9620edb91fed4055eff067ca51d45d2986143967355aad1abf5a4261ee5988"
     },
     {
       "contains_selected_definitions": [],
@@ -15238,6 +15238,39 @@
       ],
       "source": "framework/tests/connector_adapter/test_rust_workspace.py",
       "source_sha256": "4f950b02c42d1f23ffaf6eef023dd7295e092611d2699ac3ffbc012b0cd60fba"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_traefik_forwardauth_host_lane.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_exact_original_selector_materializes_both_definitions_without_rewriting",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_unknown_duplicate_singleton_response_and_mixed_selections_refuse",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_original_rules_audit_and_buffered_runtime_materialize_via_existing_preamble",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_original_mutation_is_not_hidden_before_materialization",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_host_config_uses_builtin_forwardauth_and_private_token_only",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_bad_token_or_colliding_or_noninteger_ports_refuse",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_existing_MTP1_reserve_bytes_and_denial_completion_are_exact",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_MTP1_invalid_identifier_framing_and_completion_refuse",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_fragmented_private_exchange_authenticates_actual_owner_and_closes",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_wrong_owner_truncation_or_repeated_query_fail_closed",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_original_five_second_TTL_cannot_be_extended_by_host_readiness",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_original_native_ID_FNV_rules_and_normal_P5_are_verified",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_rehashed_wrong_native_semantics_and_missing_or_extra_TX_refuse",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_integrity_or_error_cleanup_cannot_become_normal_P5",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_missing_origin_evidence_never_becomes_zero",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_quota_readiness_or_MRC1_activity_cannot_hide_extra_authorization",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_cleanup_requires_real_zero_exit_unforced_endpoints_threads_and_ports",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_admin_readiness_is_control_HTTP_and_never_uses_frontend",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_first_case_failure_stops_second_case_without_retry",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_unsupported_public_selection_refuses_before_lane_or_preparation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_complete_mocked_case_uses_original_client_assertions_and_real_materializer",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_failed_client_status_and_framing_keep_actual_body_and_cleanup_while_failing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_failed_origin_assertion_still_retains_case_summary_and_cleanup",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_late_artifact_drift_remains_rejected_by_real_binding_guard",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_forwardauth_host_lane.ForwardAuthHostContractTests.test_controller_interruption_returns_failure_and_retains_cleanup_without_real_signal"
+      ],
+      "source": "framework/tests/connector_adapter/test_traefik_forwardauth_host_lane.py",
+      "source_sha256": "559338d64ce1588a8ccd8f6a107ee78a3b30bba52921f360dd2a7a5dadde3b8f"
     },
     {
       "contains_selected_definitions": [],

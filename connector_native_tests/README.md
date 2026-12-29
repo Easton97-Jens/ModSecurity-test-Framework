@@ -2224,3 +2224,57 @@ created. Overall full-profile acceptance remains 0/10. See the
 [existing original case](../tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml),
 [Apache source checks](../tests/connector_adapter/test_apache_catalog_lane.py)
 and [Shared catalog contract](catalog_cases.py).
+
+## Traefik forwardAuth original P1/P2 host caller: source-only checkpoint
+
+`connector_native_tests.traefik_forwardauth_host` explicitly selects profile
+`traefik-rust-forwardauth-host-p1p2` and exactly these unchanged originals,
+in this order: `deny_header_marker_403.yaml` (P1 GET) and
+`deny_request_body_marker_403.yaml` (P2 buffered POST). The caller uses the
+existing private MTP1 bridge. Each case starts a fresh service/host and keeps
+the original fallback ID `traefik-1`; source plus run/case/connection ownership
+separates the two native transactions. Original requests, bodies, YAML rules,
+403 expectations and audit assertions are preserved. No client rewrite or
+reconstructed rule is used.
+
+After a separate native GO, the public command template is:
+
+```text
+python -m connector_native_tests.traefik_forwardauth_host \
+  --case tests/cases/no-crs-baseline/deny_header_marker_403.yaml \
+  --case tests/cases/no-crs-baseline/deny_request_body_marker_403.yaml \
+  --traefik-binary /absolute/path/to/traefik \
+  --traefik-sha256 ACTUAL_64_HEX_SHA256 --traefik-version 3.8.3 \
+  --toolchain-root /absolute/path/to/physical/toolchain/bin \
+  --compiler-version 1.100.1 --sdk-prefix /absolute/path/to/sdk-3.0.19 \
+  --cargo-home /absolute/path/to/authorized/offline/cargo-home \
+  --target-root /absolute/path/to/fresh-empty-private-target \
+  --socket-parent /absolute/path/to/short-private-socket-parent
+```
+
+Replace the template artifact paths/hash with admitted real inputs and use
+the Framework-owned Python and explicit checkout/revision/on-demand context
+from the [host execution contract](../docs/host-execution-context.md). The
+existing CLI also admits the actual physical compiler 1.90.0. Target and
+socket parent must already be private directories; each compiler needs a
+fresh empty target. No prebuilt override or package/tool installation is
+introduced. This template is not a runtime authorization.
+
+The planned successful data result is 2 HTTP / 2 native TX / 5 original
+events / 2 normal P5 cleanups / 0 origin dispatches. Router-admin readiness
+HTTP is counted separately and cannot be called zero total HTTP. Actual
+404/502 or truncated-denial observations remain FAIL; valid bounded body
+bytes (at most 65536), status/framing and body SHA are retained before the
+denial guard rejects them. Invalid/oversized bodies are rejected explicitly.
+No failed client observation becomes an original-assertion PASS.
+
+Source V2 passed 25 isolated unit methods after genuine semantic RED for
+404/502/truncated-body retention; independent review closed the observation
+retention finding. Root removed only the test's final blank line, with
+identical AST and fresh Ruff/AST checks; the 25 methods were not rerun here.
+The real consumed caller is registered with its actual SHA: 320 Parent paths,
+129 Framework bindings and 14 Rust rows x 449 source indices (13 core + one
+offline). Official authors record 10296 available definitions / 770 sources.
+Default bytes remain 75 selectors / 98 cases / 523 bindings. Native status
+is **NOT_RUN / NO_GO**. This proves no allow, P3/P4, full profile, protocol,
+load, or retirement of the Go reference; full-profile acceptance stays 0/10.

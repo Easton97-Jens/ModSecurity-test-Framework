@@ -3779,3 +3779,88 @@ getrennt ausführen. Die vier Frame-Dokumentationsziele dieser Phase sind
 `check-doc-links`, `check-bilingual-docs`, `check-repository-path-references`
 und `check-change-records`; tatsächliche Exits und Loghashes bleiben im privaten
 Metadaten-Folgereceipt erhalten. Keine Quellunit-Auswahl wird wiederholt.
+
+### Traefik-forwardAuth: Registrierung des Original-P1/P2-Callers (2026-12-29)
+
+Dieser getrennte Framework-Quellcheckpoint ergänzt den expliziten Caller
+`traefik-rust-forwardauth-host-p1p2` nur für den unveränderten P1-GET
+`deny_header_marker_403.yaml` und danach den gepufferten P2-POST
+`deny_request_body_marker_403.yaml`. Er nutzt die bestehende hostinterne
+MTP1-Bestätigung, einen frischen Service/Traefik-Host je Original und die
+tatsächliche Fallback-ID `traefik-1`, verbunden durch Quellbindung und
+Run-/Case-/Connection-Owner. Originalclient, YAML, Regel, Erwartung und normale
+P5-/FNV-/Body-/Auditguards werden nicht abgeschwächt. Ein künftiger erfolgreicher
+Lauf soll 2 Daten-HTTP / 2 native TX / 5 Events / 2 normale P5 / 0 Origin
+zeigen; administratives Readiness-HTTP wird getrennt gezählt. Diese Zahlen
+wurden in dieser reinen Quellphase nicht beobachtet.
+
+V2 schloss den unabhängigen Reviewbefund, dass verworfene 404-/502-/verkürzte
+Clientbeobachtungen nicht erhalten blieben: tatsächlicher Status/Framing,
+begrenzte Bodybytes und SHA werden jetzt vor der bestehenden Denial-Ablehnung
+gespeichert. Alle drei semantischen RED-Unterfälle scheiterten am alten Caller;
+dieselben V2-Testbytes bestanden danach alle 25 Methoden. Ungültige/überlange
+Bodies werden weiterhin verworfen; falscher Status/Truncation bleibt FAIL,
+Originalprüfungen bestehen bei schlechtem Client nicht. Roots spätere reine
+EOF-Normalisierung entfernte eine abschließende Leerzeile mit identischem AST
+und frischen Ruff-/AST-Prüfungen; die 25 Methoden wurden hier nicht wiederholt.
+Alle bisherigen Quell-/RED-/FAIL-Belege bleiben erhalten.
+
+| Private Quellprovenienz | SHA256 |
+| --- | --- |
+| Geprüfter V2-Source-ready | `0af0410768cfd4f860514fdcab3cb6a672914cf32e07930b7e33bdee46bc4e55` |
+| Unabhängiger V2-Review, Befund geschlossen | `7574c7a06576a27f3fa49b03248bc699a65567e3021b9a3e9731ecbf3fcbaab2` |
+| Final eingefrorener Caller | `d7d8a8bbfe714b378ca026dd4e61be4db518d1fb01e1183ba158d24d4c8c10d1` |
+| Finaler EOF-normalisierter Test | `559338d64ce1588a8ccd8f6a107ee78a3b30bba52921f360dd2a7a5dadde3b8f` |
+| Bestehendes vollständiges V2-25-PASS-Log | `14ed34638c9693ac87867fe975961d5442caef9c6d783ce077a49c4fa00f6447` |
+
+Der unveränderte native Collector konsumiert den neuen Caller tatsächlich.
+Sein bestehender Deklarationsguard scheiterte genau an diesem einen fehlenden
+Pfad; nach der Registrierung bestanden derselbe Guard und alle 17 bisherigen
+Infrastrukturmethoden. Nur das erforderliche transitive Infrastrukturmitglied
+und die 129/449-Erwartungen änderten sich. Genau ein echter Caller-SHA wird
+im Framework-Slot128 angehängt, ohne Platzhalter oder zusätzliche Testbindung.
+Parent320 und alle alten logischen Mitglieder/IDs/Selektoren bleiben erhalten;
+Framework128 wird129 und14 Rust-Zeilen x448 Quellindizes werden x449
+(13 core + eine offline).
+
+Unveränderter offizieller Rust-Bindungsautor/Apply/Check und Archivgenerator
+verzeichnen 10296 verfügbare Definitionen / 770 Quellen: 25 neue Traefik-
+Unitdefinitionen sowie den geänderten bestehenden Infrastrukturtest-Quellhash.
+Alle alten Definitionen bleiben erhalten; Verfügbarkeit ist keine Ausführung.
+Die vorherige Auflösung aller523 Default-Bindings ergab keine Schnittmenge
+zu beiden neuen Dateien oder geändertem Infrastrukturtest. Default-Bytes und
+75 Selektoren/98 Fälle, geschützte Autoren/Updater-Helfer/Pins, Parent-Gitlink
+und MRTS bleiben unverändert. Vollständige bisherige3342-Change-Record-Bytes
+und Dateimodi bleiben als Präfixe erhalten.
+
+Quellcutoff ist Parent `028f6149` / Framework `3342d1bb` plus geprüftem V2
+und Root-EOF-Overlay. Nativer Status ist **NOT_RUN / NO_GO**: hier laufen
+keine nativen Hosts, Cargo, echten Sockets, Signale, Hostqualifikation, Scans
+oder Downloads. Produktaufnahme und Canonical am Dirty-Checkpoint werden
+nicht versucht. Root besitzt den folgenden Checkpoint, echten aktuellen
+Canonical und separat finanziertes natives GO. Allow/P3/P4/Vollprofil oder
+Ablösung der Go-Referenz sind nicht belegt; Vollprofilabnahme bleibt 0/10.
+Siehe [native Caller-Hinweise](../../../connector_native_tests/README.de.md) und
+[Suite-Ownership-Hinweise](../../../docs/connector-test-suite.de.md).
+
+### Traefik-Quellunits in bestehender CI registriert (2026-12-29)
+
+Der bestehende Schritt `Test Rust receipts and component evidence guards`
+in `.github/workflows/test-common.yml` wählt jetzt
+`tests.connector_adapter.test_traefik_forwardauth_host_lane` unmittelbar
+nach `test_traefik_mtp1_lane`. Genau eine Modulzeile ergänzt den bestehenden
+gefalteten Unittest-Aufruf. Alle bisherigen Module und ihre Reihenfolge,
+Jobkontext, `PYTHONPATH`, `ON_DEMAND_TESTS=1`, Schritte und Guards bleiben
+unverändert; kein Workflow oder Helfer wird neu angelegt.
+
+Der frühere geprüfte V2-PASS der 25 Units und Roots AST-identisches EOF-
+Overlay behalten ihre ursprüngliche Provenienz; diese Python-Units werden
+hier nicht wiederholt. Diese Folgephase prüft den Workflow mit bestehendem
+actionlint und Framework-Dokumentationschecks; tatsächliche Ergebnisse
+stehen im privaten Receipt. Hier werden kein CI-Job, nativer Host, Cargo,
+Netzaktion, Scan oder Delivery gestartet; keine Coveragequote wird behauptet.
+Nativer Status bleibt **NOT_RUN / NO_GO**, Vollprofilabnahme bleibt 0/10.
+Vollständige bisherige Change-Record-Bytes/Dateimodi, eingefrorene Caller-/
+Testquellen und alle Registry-/Archiv-/Default-/Pin-/Gitlink-/MRTS-Eingaben
+bleiben erhalten. Root besitzt den folgenden Checkpoint, die CI-Delivery
+und ein gegebenenfalls separates Laufzeit-GO.

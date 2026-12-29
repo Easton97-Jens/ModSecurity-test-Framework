@@ -482,3 +482,43 @@ and 75 selectors / 98 cases stay unchanged. Product pins, updater helpers,
 Parent gitlink and MRTS stay unchanged. See the
 [native caller notes](../connector_native_tests/README.md) and the existing
 [Rust Workspace Change Record](../reports/audits/change-records/CR-20261222-rust-workspace-support.md).
+
+## Explicit Traefik forwardAuth original-denial source registration
+
+The new public `connector_native_tests.traefik_forwardauth_host` caller selects
+only the ordered unchanged P1 GET `deny_header_marker_403.yaml` and buffered
+P2 POST `deny_request_body_marker_403.yaml`, with profile
+`traefik-rust-forwardauth-host-p1p2`. A fresh service/Traefik host per case
+keeps actual fallback `traefik-1`; the existing MTP1 internal bridge and
+source plus run/case/connection owner join the original events. Original
+client/YAML/rules and body/audit assertions are not rewritten. Source V2
+retains actual 404/502/truncated-error observations and bounded body bytes
+before rejecting them; these stay FAIL.
+
+The expected successful native scope is 2 data HTTP / 2 TX / 5 events /
+2 normal P5 / 0 origin, with administrative readiness HTTP counted separately.
+These are targets, not observations: native status is **NOT_RUN / NO_GO**.
+No allow/P3/P4/full-profile/Go-reference retirement is claimed. Physical
+Stable 1.100.1 or Rust 1.90.0, Traefik 3.8.3 and SDK 3.0.19 still require
+separate actual artifact/budget/context admission and native GO. See the
+[public command and source limitations](../connector_native_tests/README.md#traefik-forwardauth-original-p1p2-host-caller-source-only-checkpoint).
+
+One genuinely consumed Framework caller is appended with its real source
+SHA; the unchanged native collector already reads it. The existing consumed-
+source guard first failed for exactly this undeclared path and then passed.
+The existing 17 infrastructure methods also passed after only the required
+129/449 count expectations and transitive-member declaration changed. The
+old 25 Traefik source methods were not rerun; Root's final EOF-only overlay
+is AST-identical to their reviewed V2 source. Ruff/AST checks passed.
+
+Official inventory/archive authors retain all old memberships/IDs/selectors
+and 320 Parent paths, expanding Framework bindings 128 to 129 and all 14
+Rust rows from 448 to 449 source indices (13 core + one offline). The live
+archive has 10296 available definitions / 770 sources; availability is not
+execution. All 523 Default bindings resolve with zero intersection to the
+new caller/test and changed infrastructure test; Default bytes, 75 selectors
+and 98 cases remain unchanged. Current source-only cutoff is Parent
+`028f6149` / Framework `3342d1bb` plus the reviewed V2 and Root EOF overlay.
+Root checkpoint, genuine current Canonical and native GO remain pending.
+Protected pins/updater helpers, Parent gitlink and MRTS stay unchanged;
+full-profile acceptance remains 0/10.

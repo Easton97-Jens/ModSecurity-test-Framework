@@ -3474,3 +3474,82 @@ The four Frame documentation targets for this phase are `check-doc-links`,
 `check-bilingual-docs`, `check-repository-path-references` and
 `check-change-records`; actual exits and log hashes are retained in the
 private metadata follow-up receipt. No source-unit selection is rerun.
+
+### Traefik forwardAuth original P1/P2 caller registration (2026-12-29)
+
+This separate Framework source checkpoint adds the explicit
+`traefik-rust-forwardauth-host-p1p2` caller for only the unchanged ordered
+`deny_header_marker_403.yaml` P1 GET and `deny_request_body_marker_403.yaml`
+buffered P2 POST. It uses existing MTP1 host-internal confirmation, one fresh
+service/Traefik host per original and actual fallback `traefik-1` joined by
+source plus run/case/connection ownership. No original client, YAML, rule,
+expectation or normal P5/FNV/body/audit guard is weakened. A successful future
+run is intended to show 2 data HTTP / 2 native TX / 5 events / 2 normal P5 /
+0 origin; administrative readiness HTTP is separate. These counts have not
+been observed by this source-only phase.
+
+V2 closed the independent review finding that rejected 404/502/truncated
+client observations were not retained: actual status/framing, bounded body
+bytes and SHA are now persisted before the existing denial rejection. All
+three semantic RED subcases failed against the old caller; identical V2 test
+bytes then passed all 25 methods. Invalid/oversized bodies are still rejected,
+wrong status/truncation remains FAIL, and original assertions do not pass
+on a bad client. Root's later EOF-only normalization removed one trailing
+blank line with identical AST and fresh Ruff/AST checks; the 25 methods were
+not rerun here. All previous source/RED/FAIL evidence is retained.
+
+| Private source provenance | SHA256 |
+| --- | --- |
+| Reviewed V2 Source-ready | `0af0410768cfd4f860514fdcab3cb6a672914cf32e07930b7e33bdee46bc4e55` |
+| Independent V2 review, finding closed | `7574c7a06576a27f3fa49b03248bc699a65567e3021b9a3e9731ecbf3fcbaab2` |
+| Final frozen caller | `d7d8a8bbfe714b378ca026dd4e61be4db518d1fb01e1183ba158d24d4c8c10d1` |
+| Final EOF-normalized test | `559338d64ce1588a8ccd8f6a107ee78a3b30bba52921f360dd2a7a5dadde3b8f` |
+| Existing V2 complete 25-PASS log | `14ed34638c9693ac87867fe975961d5442caef9c6d783ce077a49c4fa00f6447` |
+
+The unchanged native collector genuinely consumes the new caller. Its
+existing declaration guard failed for exactly that one missing path; after
+registration the same guard and all 17 existing infrastructure methods
+passed. Only the required infrastructure transitive member and 129/449
+expectations changed. Exactly one real caller SHA is appended at Framework
+slot 128, with no placeholder or extra test binding. Parent320 and all old
+logical members/IDs/selectors stay unchanged; Framework128 becomes129 and
+14 Rust rows x448 source indices become x449 (13 core + one offline).
+
+The unchanged official Rust binding author/apply/check and archive generator
+record 10296 available definitions / 770 sources: 25 new Traefik unit
+definitions plus the changed existing infrastructure-test source hash.
+All old definitions remain; availability is not execution. Resolving all
+523 Default bindings first found zero intersection to either new file or the
+changed infrastructure test. Default bytes and75 selectors/98 cases, protected
+authors/updater helpers/pins, Parent gitlink and MRTS remain unchanged.
+Existing complete3342 Change Record bytes and modes remain prefixes.
+
+Source cutoff is Parent `028f6149` / Framework `3342d1bb` plus reviewed V2
+and the Root EOF overlay. Native status is **NOT_RUN / NO_GO**: no native,
+Cargo, real socket, signal, host qualification, scan or download runs here.
+No dirty-checkpoint product admission or Canonical is attempted. Root owns
+the subsequent checkpoint, genuine current Canonical and separately funded
+native GO. No allow/P3/P4/full profile or Go-reference retirement is proved;
+full-profile acceptance stays 0/10. See the [native caller notes](../../../connector_native_tests/README.md)
+and [suite ownership notes](../../../docs/connector-test-suite.md).
+
+### Traefik source-unit registration in existing CI (2026-12-29)
+
+The existing `Test Rust receipts and component evidence guards` step in
+`.github/workflows/test-common.yml` now selects
+`tests.connector_adapter.test_traefik_forwardauth_host_lane` immediately
+after `test_traefik_mtp1_lane`. This adds exactly one module line to the
+existing folded unittest command. All prior modules and their order, job
+context, `PYTHONPATH`, `ON_DEMAND_TESTS=1`, steps and guards remain unchanged;
+no workflow or helper is added.
+
+The earlier reviewed 25-unit V2 PASS and Root's AST-identical EOF overlay
+retain their original provenance; these Python units are not rerun here.
+This follow-up validates the workflow with the existing actionlint and
+Framework documentation checks, with actual results in its private receipt.
+No CI job, native host, Cargo, network action, scan or delivery is launched
+by this phase; no coverage percentage is claimed. Native status remains
+**NOT_RUN / NO_GO** and full-profile acceptance remains 0/10. Complete
+previous Change Record bytes/modes, frozen caller/test sources and all
+registry/archive/Default/pin/gitlink/MRTS inputs stay preserved. Root owns
+the subsequent checkpoint, CI delivery and any separate runtime GO.

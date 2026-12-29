@@ -90,6 +90,7 @@ jobs:
           tests.connector_adapter.test_apache_native_lane
           tests.connector_adapter.test_apache_catalog_lane
           tests.connector_adapter.test_traefik_mtp1_lane
+          tests.connector_adapter.test_traefik_forwardauth_host_lane
           tests.connector_adapter.test_envoy_native_lane
           tests.connector_adapter.test_envoy_catalog_lane
           tests.connector_adapter.test_envoy_worker_lane

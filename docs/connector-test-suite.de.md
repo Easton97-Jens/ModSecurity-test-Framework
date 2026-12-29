@@ -514,3 +514,44 @@ Schnittmenge mit den vier Quelldateien; Default-Bytes und 75 Selektoren /
 MRTS bleiben unverändert. Siehe die
 [nativen Callerhinweise](../connector_native_tests/README.de.md) und den bestehenden
 [Rust-Workspace-Change-Record](../reports/audits/change-records/CR-20261222-rust-workspace-support.de.md).
+
+## Explizite Quellregistrierung der Traefik-forwardAuth-Original-Denials
+
+Der neue öffentliche Caller `connector_native_tests.traefik_forwardauth_host`
+wählt nur den unveränderten P1-GET `deny_header_marker_403.yaml` und danach
+den gepufferten P2-POST `deny_request_body_marker_403.yaml`, mit Profil
+`traefik-rust-forwardauth-host-p1p2`. Ein frischer Service/Traefik-Host je Fall
+behält die tatsächliche Fallback-ID `traefik-1`; die bestehende interne
+MTP1-Bridge und Quellbindung plus Run-/Case-/Connection-Owner verbinden die
+Originalevents. Originalclient/YAML/Regeln und Body-/Auditprüfungen werden
+nicht umgeschrieben. Quellstand V2 erhält tatsächliche 404-/502-/verkürzte
+Fehlerbeobachtungen und begrenzte Bodybytes vor der Ablehnung; sie bleiben FAIL.
+
+Der erwartete erfolgreiche native Umfang ist 2 Daten-HTTP / 2 TX / 5 Events /
+2 normale P5 / 0 Origin, mit separat gezähltem administrativem Readiness-HTTP.
+Das sind Ziele, keine Beobachtungen: nativer Status ist **NOT_RUN / NO_GO**.
+Allow/P3/P4/Vollprofil/Ablösung der Go-Referenz werden nicht beansprucht.
+Physisches Stable 1.100.1 oder Rust 1.90.0, Traefik 3.8.3 und SDK 3.0.19
+brauchen weiterhin eine separate tatsächliche Artefakt-/Budget-/Kontextaufnahme
+und ein natives GO. Siehe [öffentlichen Aufruf und Quellgrenzen](../connector_native_tests/README.de.md#traefik-forwardauth-caller-für-original-p1p2-reiner-quellcheckpoint).
+
+Genau ein tatsächlich konsumierter Framework-Caller ist mit echtem
+Quell-SHA angehängt; der unveränderte native Collector liest ihn bereits.
+Der bestehende Consumption-Guard scheiterte zuerst genau an diesem noch
+undeklarierten Pfad und bestand danach. Die bisherigen 17 Infrastruktur-
+methoden bestanden ebenfalls nach ausschließlich erforderlichen 129/449-
+Zählerwartungen und der transitiven Mitgliedsdeklaration. Die 25 bisherigen
+Traefik-Quellmethoden wurden nicht wiederholt; Roots finales EOF-Overlay ist
+AST-identisch zum geprüften V2-Stand. Ruff-/AST-Prüfungen bestanden.
+
+Offizielle Inventar-/Archivautoren erhalten alle alten Mitglieder/IDs/Selektoren
+und 320 Parent-Pfade, erweitern Framework-Bindings von 128 auf 129 und alle
+14 Rust-Zeilen von 448 auf 449 Quellindizes (13 core + eine offline). Das live
+erzeugte Archiv enthält 10296 verfügbare Definitionen / 770 Quellen;
+Verfügbarkeit ist keine Ausführung. Alle 523 Default-Bindings lösen sich ohne
+Schnittmenge zu neuem Caller/Test und geändertem Infrastrukturtest auf;
+Default-Bytes, 75 Selektoren und 98 Fälle bleiben unverändert. Aktueller
+reiner Quellcutoff ist Parent `028f6149` / Framework `3342d1bb` plus geprüftem
+V2-Stand und Root-EOF-Overlay. Root-Checkpoint, echter aktueller Canonical und
+natives GO bleiben offen. Geschützte Pins/Updater-Helfer, Parent-Gitlink und
+MRTS bleiben unverändert; Vollprofilabnahme bleibt 0/10.

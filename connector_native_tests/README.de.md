@@ -2394,3 +2394,60 @@ Vollprofil, Last oder Coverage. Die vollständige Profilabnahme bleibt 0/10.
 Siehe den [bestehenden Originalfall](../tests/cases/no-crs-baseline/deny_response_header_marker_403.yaml),
 [Apache-Quellprüfungen](../tests/connector_adapter/test_apache_catalog_lane.py)
 und den [Shared-Katalogvertrag](catalog_cases.py).
+
+## Traefik-forwardAuth-Caller für Original-P1/P2: reiner Quellcheckpoint
+
+`connector_native_tests.traefik_forwardauth_host` wählt ausdrücklich das Profil
+`traefik-rust-forwardauth-host-p1p2` und genau diese unveränderten Originale
+in dieser Reihenfolge: `deny_header_marker_403.yaml` (P1-GET) und
+`deny_request_body_marker_403.yaml` (P2, gepufferter POST). Der Caller nutzt
+die bestehende private MTP1-Bridge. Jeder Fall startet Service/Host frisch
+und behält die ursprüngliche Fallback-ID `traefik-1`; Quellbindung sowie
+Run-/Case-/Connection-Owner trennen beide nativen Transaktionen. Originale
+Requests, Bodies, YAML-Regeln, 403-Erwartungen und Auditprüfungen bleiben
+erhalten. Clientdaten werden nicht umgeschrieben, Regeln nicht rekonstruiert.
+
+Nach einem separaten nativen GO lautet die öffentliche Befehlsvorlage:
+
+```text
+python -m connector_native_tests.traefik_forwardauth_host \
+  --case tests/cases/no-crs-baseline/deny_header_marker_403.yaml \
+  --case tests/cases/no-crs-baseline/deny_request_body_marker_403.yaml \
+  --traefik-binary /absolute/path/to/traefik \
+  --traefik-sha256 ACTUAL_64_HEX_SHA256 --traefik-version 3.8.3 \
+  --toolchain-root /absolute/path/to/physical/toolchain/bin \
+  --compiler-version 1.100.1 --sdk-prefix /absolute/path/to/sdk-3.0.19 \
+  --cargo-home /absolute/path/to/authorized/offline/cargo-home \
+  --target-root /absolute/path/to/fresh-empty-private-target \
+  --socket-parent /absolute/path/to/short-private-socket-parent
+```
+
+Artefaktpfade und Hash der Vorlage sind durch zugelassene echte Eingaben
+zu ersetzen; Framework-Python und expliziter Checkout-/Revisions-/On-Demand-
+Kontext folgen dem [Host-Ausführungsvertrag](../docs/host-execution-context.md).
+Die bestehende CLI erlaubt außerdem den tatsächlichen physischen Compiler
+1.90.0. Target und Socket-Parent müssen bereits private Verzeichnisse sein;
+jeder Compiler braucht ein frisches leeres Target. Kein Prebuilt-Override
+und keine Paket-/Toolinstallation werden eingeführt. Diese Vorlage erteilt
+keine Laufzeitfreigabe.
+
+Das geplante erfolgreiche Datenergebnis ist 2 HTTP / 2 native TX / 5
+Originalevents / 2 normale P5-Cleanups / 0 Origin-Dispatches. Router-Admin-
+Readiness-HTTP wird getrennt gezählt und bedeutet nicht insgesamt null HTTP.
+Tatsächliche 404-/502- oder verkürzte Denial-Beobachtungen bleiben FAIL;
+gültige begrenzte Bodybytes (höchstens 65536), Status/Framing und Body-SHA
+bleiben vor dem ablehnenden Denial-Guard erhalten. Ungültige/überlange Bodies
+werden ausdrücklich verworfen. Kein fehlgeschlagener Clientbeleg wird zum
+PASS der Originalprüfungen.
+
+Quellstand V2 bestand 25 isolierte Unitmethoden nach echtem semantischem RED
+für die Aufbewahrung von 404/502/verkürzten Bodies; der unabhängige Review
+schloss den Befund zur Beobachtungsaufbewahrung. Root entfernte nur die letzte
+Leerzeile des Tests, mit identischem AST und frischen Ruff-/AST-Prüfungen;
+die 25 Methoden wurden hier nicht wiederholt. Der tatsächlich konsumierte
+Caller ist mit echtem SHA registriert: 320 Parent-Pfade, 129 Framework-Bindings
+und 14 Rust-Zeilen x 449 Quellindizes (13 core + eine offline). Offizielle
+Autoren verzeichnen 10296 verfügbare Definitionen / 770 Quellen. Default-Bytes
+bleiben bei 75 Selektoren / 98 Fällen / 523 Bindings. Nativer Status ist
+**NOT_RUN / NO_GO**. Allow, P3/P4, Vollprofil, Protokolle, Last und Ablösung
+der Go-Referenz sind damit nicht belegt; Vollprofilabnahme bleibt 0/10.
