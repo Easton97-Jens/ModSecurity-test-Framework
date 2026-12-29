@@ -2,6 +2,10 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
+**Apache H1 progress, 2026-12-29:** 24 selected cohorts pass; actual source pairs,
+historical failed invocations and open full profiles appear in the final section
+of this reader.
+
 ## Current rust-base integration, 2026-12-27
 
 The legacy C inventory selects77 execution selectors expanding to100 cases, under
@@ -229,9 +233,10 @@ connector promotion and the dedicated submodule-update workflow remain separate.
 The current caller also accepts `--mpm prefork|worker|event`; omission keeps
 Prefork. The explicit `CONNECTOR_TEST_PROFILE` must match
 `apache-rust-native-<mpm>-h1`. The Parent product requires a successful known threading-query result 0/1.
-Explicit user approval enables isolated Worker/Event testing; actual host
-qualification for the owner-thread candidate is still pending its source freeze
-and selected native cohorts.
+Explicit user approval enables isolated Worker/Event testing. At the earlier
+source-only checkpoint, host qualification still awaited its source freeze and
+selected native cohorts. Those 24 selected cohorts now pass; their actual source
+pairs and limits appear in the current results below.
 The retained Prefork results below keep their original source pairs.
 
 The candidate runner records actual client socket origins without changing
@@ -275,9 +280,9 @@ verify actual master mappings of the module/engine before and after reload in
 addition to ldd and file digests. Apache checks exact rule counts, P4 bytes/EOS/
 prefix and observed Safe/abort outcomes. A transport event with status0 does not
 claim a transmitted status line. PASS follows final source/artifact/input
-rebinding and complete teardown. This bounded Prefork H1 acceptance does not
-replace complete directory/regex/vhost, .htaccess, Worker/Event, TLS/H2/fault/load
-or complete legacy parity. Phase/decision URI records must match their prepared
+rebinding and complete teardown. This historical Prefork H1 acceptance does not
+replace complete directory/regex/vhost, .htaccess, Worker/Event full profiles,
+TLS/H2/fault/load or complete legacy parity. Phase/decision URI records must match their prepared
 destination; canonical cleanup records omit URI metadata. Both private event
 files retain independent Common hash/sequence checks: 203 events and 44 complete
 transactions in the scoped run. Two disabled cases and the pre-fixups .htaccess
@@ -1225,7 +1230,11 @@ completed canonical acceptance before the separately authorized runs below.
 No runtime fix or startup-race cause was claimed; complete Apache/profile
 acceptance remains open.
 
-### Apache two-worker spare capacity: source-only fixture correction
+### Apache two-worker spare capacity: historical source-only fixture correction
+
+This section retains the source-only cutoff before Framework checkpoint
+`75778f3d`. The later separately reviewed native continuation appears in the
+following results; it does not overwrite that partial historical state.
 
 On Parent `567686a6` / Framework `6f3db150`, the separate Prefork Rust-1.90.0
 legacy47 diagnostic invocation passed all 47 checks, including three reload
@@ -1235,9 +1244,9 @@ executions plus three separate readiness requests: 35 events and eight
 transactions/cleanups. Cohort 21, Worker / Rust 1.100.1 / synthetic legacy47,
 retained 44 successful checks before the exact `worker_reload_drain_timeout`
 reject. Its already-read snapshot contained one new, correctly credentialed
-worker and neither previous PID. Cohorts 22–24 were never started.
+worker and neither previous PID. Cohorts 22–24 had not started at that cutoff.
 
-The partial planned matrix is 20 PASS / 1 FAIL / 3 NOT_RUN; successful evidence
+The partial planned matrix was then 20 PASS / 1 FAIL / 3 NOT_RUN; successful evidence
 comes from 16 `c3315939` and four `6f3db150` Framework invocations. Five original
 YAML definitions have 30 selected executions, distinct from the 47 synthetic
 native case definitions. There is no all-current-head or full-profile claim.
@@ -1270,7 +1279,98 @@ This corrects fixture capacity for the unchanged two-worker contract. Count,
 UID/GID, PGID, TID, body/source, queue, deadline, polling, initial readiness and
 cleanup checks, six invalid controls and two syntax-only controls remain.
 Parent/Rust/Core/shared helpers/SDK and original cases are unchanged. This source
-candidate has no native retest, Rust build or canonical acceptance; independent
-review and a genuine Root checkpoint/canonical freeze must precede any one
+candidate had no native retest, Rust build or canonical acceptance at that cutoff;
+independent review and a genuine Root checkpoint/canonical freeze had to precede any one
 separately authorized Worker Stable legacy47 retest. No native Rust fix or
 retrospective explanation of the older failures is claimed.
+
+## Bounded Apache H1 results, 2026-12-29
+
+- [x] All 24 selected cohorts pass: Prefork, Worker and Event, each with the
+  physical Rust 1.100.1 and 1.90.0 compilers and the selected httpd 2.4.72 /
+  libModSecurity 3.0.19 SDK.
+- [x] Five unchanged original YAML definitions complete 30 selected executions;
+  18 catalogue readiness HTTP requests are separate. The 47 synthetic native
+  legacy47 definitions complete 282 selected executions.
+- [x] The selected runs total 330 HTTP requests, 312 native transactions, 1,428
+  verified Common events and 312 normal P5 cleanups. The independent review
+  verifies all 24 actual summaries and all 1,506 retained native raw files.
+- [ ] Complete protocol, configuration/version, load, heap/resource, hard-hang
+  and full C differential acceptance, and the remaining old YAML cases are open.
+  Full migration profile acceptance remains 0/10.
+
+Every successful cohort uses Parent
+`567686a62c49b58a8b84fe9508cebfb316c9a64d`. The actual Framework revisions are
+`c33159394ed352fb766f98c53a30d24b193f8eeb` for cohorts 1–16,
+`6f3db1501da4057a90a67a785b00bf8c8a24d91f` for 17–20 and
+`75778f3d5e606c0ad0cc532d3156e7b6258b6006` for 21–24: 16/4/4 successful
+invocations. Later reader heads do not acquire these runtime identities.
+
+| MPM | Physical Rust | Selected cohorts | Actual Framework | Result |
+| --- | --- | --- | --- | --- |
+| Prefork | 1.100.1 | 13–16 | c3315939 | 4 PASS |
+| Prefork | 1.90.0 | 17–20 | 6f3db150 | 4 PASS |
+| Worker | 1.100.1 | 1–3, 21 | c3315939 / 75778f3d | 4 PASS |
+| Worker | 1.90.0 | 4–6, 22 | c3315939 / 75778f3d | 4 PASS |
+| Event | 1.100.1 | 7–9, 23 | c3315939 / 75778f3d | 4 PASS |
+| Event | 1.90.0 | 10–12, 24 | c3315939 / 75778f3d | 4 PASS |
+
+Each MPM/compiler pair selects the baseline trio, the original body-pass and
+header-name-pass singletons, and one synthetic legacy47 run. These are exactly
+five original YAML definitions: `deny_header_marker_403.yaml`,
+`deny_with_alternative_status.yaml`, `deny_request_body_marker_403.yaml`,
+`response_body_pass.yaml` and `v3_request_headers_names_pass_no_match.yaml`.
+Their original inputs, rules, headers and expectations remain unchanged.
+The 30 original executions, 18 readiness requests and 282 synthetic executions
+must not be counted as additional original definitions or a full old catalogue.
+
+The synthetic runs qualify only their concrete H1 fixture: server/vhost and
+Directory/Location inheritance, nested Off/On and ordered scoped rules,
+keepalive, P1–P4 including Safe/Strict/Off outcomes, 32,014-byte spool/replay,
+parallel requests and graceful reload. The six invalid controls and two
+syntax-only controls remain distinct from runtime evidence. Same-context
+preflight, exact source/artifact/SDK bindings, observed owner/frontend execution,
+worker UID/GID/PGID/TIDs, live module/engine mappings and normal teardown remain
+required. Legacy reloads retain two disjoint generations of two workers; observed
+thread counts alone are not executed-owner counts.
+
+| Final synthetic cohort | MPM / Rust | Executed frontend TIDs | Executed owner TIDs |
+| --- | --- | --- | --- |
+| 22 | Worker / 1.90.0 | 7 | 4 |
+| 23 | Event / 1.100.1 | 6 | 4 |
+| 24 | Event / 1.90.0 | 6 | 3 |
+
+The last three runs verify 141 HTTP requests, 132 transactions, 609 events and
+132 normal cleanups. All 66 recorded process/thread identities and six listener
+ports are absent after teardown; the worker projection parent is empty and no
+task-owned process remains.
+
+The earlier cohort-17 initial-observation failure on `c3315939` and reload
+failure on `197b44d3` retain their original evidence and unclassified causes.
+The separate Worker cohort-21 failure on `6f3db150` retains its 44 passed checks,
+`worker_reload_drain_timeout` and already-read snapshot containing one new,
+correctly credentialed worker. The later positive cohorts do not relabel those
+failed invocations. Only the Worker/Event fixture capacity changed to
+`MinSpareThreads 3` / `MaxSpareThreads 5` for the unchanged two-worker guard;
+Prefork, Rust, Core, SDK and the original cases did not change. This is a fixture
+capacity correction, not a native Rust or C fix.
+
+For synthetic legacy47 responses, unchanged checks compare actual bodies live;
+retained metadata records lengths/framing, without stored raw bodies or body
+hashes. The original YAML body assertions and baseline audit readback retain
+their separate evidence. Broader body/differential claims do not follow from
+the synthetic metadata.
+
+The frozen evidence belongs to private run `finish-apache-mpm-20261228`, phase
+`two-worker-spare-fixture-native`, continuation `remaining3-20261229`.
+The 24-row `cohort-table.json` SHA256 is
+`b9b75f2dcf51fba98d4be0730e9899fb51141f3b4ec92e812b038a13bf314d39`;
+its CSV and Markdown companions preserve the same rows. The final
+`final-manifest.json` SHA256 is
+`cee68eaddb185776e7cb13684322aacb7dc470c7d41722787f5f14811d05c7ef`.
+The independent `remaining3-independent-review` receipt `result.json` SHA256 is
+`222cffba9aa6be7582dbf2d184f0da691bfbcce8f7199960eb41a37bdbb9a13a`;
+it reports no findings. The selected source counts remain 316 Parent paths,
+123 Framework bindings and 14 Rust rows × 439 source indices. Default
+selection, inventory, archive, revision pins and MRTS are unchanged by this
+reader follow-up. Complete Apache/profile acceptance remains open.
