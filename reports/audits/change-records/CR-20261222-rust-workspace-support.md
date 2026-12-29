@@ -2427,3 +2427,133 @@ one offline row. No native/Cargo/retry or canonical run is part of this source
 correction; historical patched PASS does not qualify its new source revision.
 Independent Root review, checkpoint/canonical verification and a separately
 authorized stock retry remain pending. Full-profile acceptance remains 0/10.
+
+
+### Original lighttpd P1 YAML results on both physical compilers (2026-12-29)
+
+This dated result follow-up completes the two-case native milestone described
+above. It reuses the unchanged `deny_header_marker_403.yaml` and
+`deny_with_alternative_status.yaml`, with original rules, requests, headers,
+expectations, normalizers and audit rule IDs `1100001` / `1100002`. Four passing
+HTTP/1.1 tuples execute these **2 definitions 8 times**: **8 HTTP, 8 original
+native transactions, 24 original events, 8 normal P5 cleanups and 0 origin
+requests**. No request correlation header or readiness HTTP request is added.
+
+All rows use external lighttpd **1.4.85** and libModSecurity **3.0.19**. The
+physical compilers are Rust **1.100.1 (20ddd0171 2026-11-25)** and
+**1.90.0 (1159e78c4 2025-09-14)**. Counts and PIDs below belong to each stored
+runtime receipt; the earlier failed attempts are excluded from these totals.
+
+| ID | Route | Physical Rust | Runtime Parent / Framework | HTTP / TX / events / normal P5 / origin | Body bytes 403 / 429 | Native PID 403 / 429 |
+| --- | --- | --- | --- | --- | --- | --- |
+| P-S | patched | 1.100.1 | a25c0906 / 0ef8a501 | 2 / 2 / 6 / 2 / 0 | 158 / 174 | 3763738 / 3764007 |
+| S-S | stock | 1.100.1 | aa461499 / d5027f5b | 2 / 2 / 6 / 2 / 0 | 0 / 0 | 4122931 / 4123046 |
+| P-M | patched | 1.90.0 | aa461499 / d5027f5b | 2 / 2 / 6 / 2 / 0 | 158 / 174 | 435859 / 436113 |
+| S-M | stock | 1.90.0 | aa461499 / d5027f5b | 2 / 2 / 6 / 2 / 0 | 0 / 0 | 684098 / 684190 |
+
+`P-S` retains historical Parent `a25c0906c2a6f3364c68b92a06cfd589e794a68e` /
+Framework `0ef8a50196ae4429f529649d1ca7ee84160f97ec`. The other three runtime
+rows bind Parent `aa461499b14e5b8c7e8fd3271985f55b9f864637` / Framework
+`d5027f5b50d5215bb7958563667c3584e37ea74c`. Their shared Parent Rust source is
+`8f7a86ff89853afa153a3ec6b0cbda1dcd2d2f5f7de03f77608a2d76ffbf8a13`;
+`P-S` has Framework native-source digest
+`94c602513205a940d6938d186020a75f8b3f49dc309a1f9df31b8be928618096`, while
+the three later runtime callers bind
+`9ecdb75afe8e872f88ef6c36f4e0f819c88dd210dd9ee502fb579555396b0d8d`.
+The Stable Stock ELF was physically produced before the caller correction, at
+the historical pair with the same Rust bytes; its later runtime receipt keeps
+its own caller/source identity. This is not a new four-row qualification of
+current Main or of a later documentation commit.
+
+| ID | Selected ELF SHA256 | Build/production receipt SHA256 | Independent artifact review SHA256 |
+| --- | --- | --- | --- |
+| P-S | `1b155d7c6dd623bfc6cc84926f011b9c0bab0bfd21b3af0259b9a4aae50b4757` | `f726030c40177a0309924c31b4c8f18859fbf01196acba47f6f551177f54d4c7` | `81b5f69006c1f18af0b6f56531d1ffe8e9fcad784f75e3fa266f3cf1bb31db0c` |
+| S-S | `5585359729bce8b8016452feac5032ae88fc20ef7f916d88cb7390d69a038b44` | `9bbe05930b040757f0bc6fa3e1a99c83eb03225dbcc70501922afc638cac2804` | `ee9a6df538782acf756863d81a1c232c6977ac6c76385902f6ed672a23577641` |
+| P-M | `7e23b49ca180059d1bc51fd5e1dca58e771e5c22a16e61294c83923804c09011` | `68c13346aca8252c667b19c6c975fd0bd77070f0d0dc41bc70086dba405d9ff5` | `f351a36b6105668162ff225c16d66ed11541e862805c0212d9c0d9b70a59802d` |
+| S-M | `fb7f834aba7b27bd65b48a417c1d080410d8f891f277109e755b805c84742e1a` | `eea0e4ac1a3604e236a675ca9ff13564640a9e2c4efba17ac356dfd4e140b515` | `0a1aa4abb2b0410bafef9d131e3de974075ae69c53ba8f84cfbe71dd7d6f3ed9` |
+
+The patched build receipts are the actual ABI-2 build reviews. `S-S` identifies
+the read-only metadata follow-up to its original Cargo production; `S-M`
+identifies the one new Stock production result. Their independent artifact
+reviews are separate from the unchanged Stock C-host review
+`4311a9dd704881736d671f39935db836c676fba28a96503746d4034e336cafbb`.
+All selected SDK libraries bind
+`57ac2eae5b21603213cd853d141287410847b4e114e6fda3004bbba8671da298`.
+
+| ID | Raw summary SHA256 | Independent raw review SHA256 |
+| --- | --- | --- |
+| P-S | `4f6823842174b7f10ef2bf5af959c52ba18217fb1270a3c56df569ee53c3bb77` | `4a1a6b6eea0eafcdeb09a7b9dfd67972c3d4d404a53f9473599b76b38433a7cb` |
+| S-S | `e4c94a82f3e127fcc643eaada3da7eef2a4406eb88a9fc024d47df921e547851` | `dd8feb74dc32220c09e3b95f053e77748fa9bf9448639266bebfe3456d618980` |
+| P-M | `b33e46e2caab6dd0b9d81dea684626415310a936cde8373accf042b5966f10b5` | `7c7d62bef2a0a2f57ffb262bf3834975ea7147c5d21f4e666d308e8fc904bebd` |
+| S-M | `b505e146d3e4f3714110db53eb3be540706e144868f273723c40836b8e6fecbf` | `46d76339540633cd8c18b0ab9c6adef47098ac9574a98eaef0bdc11cb3d6d4c2` |
+
+Patched receipts retain the full **158 / 174-byte** bodies; Stock retains both
+complete **0-byte** bodies. Original body/framing/status assertions, audit
+messages/rule IDs, exact materialized rules and native FNV chains pass. In Stock,
+`lighttpd-1` is local to each separate one-shot sidecar process: correlate the
+original method/URI and case through its actual PID, event file, receipt binding
+and individual schema-2 snapshot. Never join repeated IDs across these PIDs.
+
+| ID | Original status | Native owner PID | Native TX | Individual snapshot SHA256 |
+| --- | --- | --- | --- | --- |
+| S-S | 403 | 4122931 | `lighttpd-1` | `79b8583eb23a981ad24b0b36104bfb6ac13423bb18b77360509b5fb0f8f70098` |
+| S-S | 429 | 4123046 | `lighttpd-1` | `269fc069eb253375f5a55f04d7a45f5601741050ddd98c2fbfddf83f6d4b5f3f` |
+| S-M | 403 | 684098 | `lighttpd-1` | `9101fb5e0dca9e87b8e91530189402ae75662c41e67f920c90310a76d859a067` |
+| S-M | 429 | 684190 | `lighttpd-1` | `7143b02c0df2e41c61ba7124e06253b8432301908f98b61602f7085a9c8485c5` |
+
+The Stock 403 snapshot is `engine_decision=block`, `contract_action=deny`; the
+429 snapshot is `engine_decision=rate_limit`, `contract_action=rate_limit`.
+Patched native host actions remain `deny` for both original statuses.
+
+The independent four-row aggregate
+`3cc61e107fa132a220827bb0278532db6fcaf292824e74583957696867ffc343`
+records **404 physical comparisons / 337 files**, including all four raw
+manifests and existing original-assertion/FNV/audit/rules/snapshot readers.
+Primary Stock MSRV review
+`46d76339540633cd8c18b0ab9c6adef47098ac9574a98eaef0bdc11cb3d6d4c2`
+retains source-read cutoff **2026-12-29T11:45:54.904735Z**. The aggregate is a
+read-only review of recorded exchanges, not another native run.
+
+Stock MSRV production took **17.517s**, with **4** actual compile lines. Its
+subsequent public CLI executed both unchanged mandatory Cargo actions—service
+`build --locked` and the exact `engine_lifecycle` SDK-identity test—and each
+actually reported **0** new compile lines. Patched MSRV production retains
+**54** compile lines / **30.44s** Cargo time; its later mandatory SDK guard
+compiled **1** unit and passed **1** test, with **17** filtered out. Reuse counts
+are observed log facts, not an assumed cached result.
+
+The retained source correction passed **47** focused methods and independent
+source review
+`83e8a76db784dadd821ea20091cbbf0ae2c1d4fb1e19cacdfd06edf73082f640`.
+Its genuine canonical PASS log is
+`e23d64d468c3936303d3c092bd1d4452b4ba1c6d2b48650d8a5b1e53ed924aee`
+(**74.957s**); normal component publication is recorded in
+`a846edceaf8dfb774faaa5c2d9615287a2e2caf6cc13d27ed6a3824dbb64dfcd`.
+These source/canonical/publication checks are historical and are not rerun by
+this reader-only update. Coverage remains NOT_RUN without an installed
+`coverage.py`; no coverage percentage is claimed.
+
+The original snapshot-expectation FAIL, private `nlink == 1` STOP, first MSRV
+`PRIVATE_MONITOR_ABORT` from the ephemeral `.global-cache-journal` reader race
+and private reader-path/schema failures remain retained. The **684** partial
+files stay in their unchanged archive
+`f97feab5fca108bb7d80040a57fdd25b23f0faa7d953c3a5b5b9e30fc9652cd3`.
+No failed receipt is relabelled PASS, and no C/Rust/SDK defect is inferred from
+those caller/observer failures.
+
+Root closed the native window with
+`69e6d9ea0f5416564a3ece97301d77e6450e736f1e3f7c7c5f6793760df90697`: owned
+native/host/Cargo/CLI processes and sessions are **0**, actual owned ports are
+gone, and no further Lighttpd start is scheduled. Root handed the serial Cargo
+Home writer lease to Envoy. Only individual raw files and selected artifact
+records are frozen; **the complete Home and targets remain unsealed**. Stored
+live mappings qualify the recorded **UID0** execution context and PIDs only,
+with no nonroot or general process-isolation claim.
+
+All **38** recorded SDK bootstrap inputs retain their hashes, but independent
+bootstrap reproduction remains unproved. The SDK still maps system PCRE
+outside its full prefix, so complete SDK dependency closure is not established.
+No code, guard, original case, default selection, inventory/archive or revision
+pin changes belong to this result-documentation step. No new whole-Main, P2,
+threads, reload, load or full-profile qualification follows. **Full-profile
+acceptance remains 0/10**; the wider migration remains unfinished.
