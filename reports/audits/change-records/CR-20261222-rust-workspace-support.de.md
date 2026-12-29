@@ -2448,3 +2448,89 @@ vollständiger Go-Ersatz und vollständige Profilabnahme bleiben bei 0/10 offen.
 Dieser Nachtrag aktualisiert nur Readerdokumentation, ohne neue Host-, Build-,
 kanonische oder Scannerläufe und ohne Produkt-, Inventar-, Archiv-, geschützte
 Pin- oder MRTS-Änderungen.
+
+### HAProxy 3.2.28: zwei unveränderte Original-P1-Fälle mit beiden Compilern (2026-12-29)
+
+Der abgeschlossene begrenzte Meilenstein gehört zu Runtime-Produzent Parent
+`cbc0a6c23f6420417ed8f365f8f37ba7cba81e3c` und Framework
+`8d2c8b241aab4b48babb9c9ed51b935878fd9a55`. Seine Quellfingerprints lauten
+Parent Rust
+`8f7a86ff89853afa153a3ec6b0cbda1dcd2d2f5f7de03f77608a2d76ffbf8a13`
+und Framework Native
+`d195019801e5a6f629648cc1a31386bbb173ab814d5722e661d810c6b9543b57`.
+Die aufgezeichnete Entwicklungskombination enthält
+`connector_worktree_dirty=true` für den ausgewählten Framework-Gitlink und
+`framework_worktree_dirty=false`. Spätere Readercommits sind weder neue
+Hostqualifikation noch Behauptung eines sauberen Standardpaars. Dieser
+Dokumentationsnachtrag startet keinen neuen Build-, Host- oder Testlauf.
+
+Die vorhandenen Original-YAMLs bleiben
+`tests/cases/no-crs-baseline/deny_header_marker_403.yaml` und
+`tests/cases/no-crs-baseline/deny_with_alternative_status.yaml`. Ihre Regeln,
+Anfragen, Erwartungen und Dateibytes sind unverändert, ebenso
+`tests/rules/no-crs-baseline.conf`; nur ihre beiden vorhandenen Auditmakros
+werden gerendert. Das originale GET `/no-crs/deny` mit
+`X-Modsec-Smoke: block` liefert HTTP 403, Regel 1100001 und Auditmeldung
+`no-crs phase-1 deny`. Das originale GET `/no-crs/alternative-status` mit
+`X-Modsec-Smoke: alternative-status` liefert HTTP 429, Regel 1100002 und
+`no-crs phase-1 alternative status`. Der Caller ergänzt nur den erforderlichen
+Standard `Host: example.test` bei Fehlen; ein Korrelationsheader kommt nicht
+hinzu. Die Identität der Originalanfragen ist eine Quellserialisierungs-plus-
+Lauf-Aussage, verbunden über tatsächliche Methoden-/URI-/Stream-ID-Accessrecords
+mit `haproxy-htx-1` und `haproxy-htx-2`, ursprünglichen nativen Transaktionen
+und Auditregeln. Ein Paket- oder Syscalltrace wird nicht behauptet.
+
+Für physisches Rust 1.100.1 und 1.90.0 gibt es jeweils neue Stock-HAProxy-
+3.2.28-Host- und Rust-Staticlib-Builds mit exakt ausgewählten ABI-/Headerflags
+und ohne Wiederverwendung alter nativer Targets. Tatsächliche ELF-Produzenten-
+metadaten, beide Preflights im selben Kontext und beide nativen SDK-
+Identitätsproben bestehen mit unverändertem libModSecurity 3.0.19 über
+modsecurity-rs. Beide Stock-Quellkopien entsprechen den originalen Archivbytes
+und internen Symlinks; weder Stock-Quellpatch noch kopiertes C-Plugin kommen hinzu.
+
+| Physisches Rust | HTTP-Requests | Ursprüngliche native Transaktionen | Common-Events | Normale P5-Cleanups | Origin-Dispatches | Summary-SHA256 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 1.100.1 | 2 | 2 | 6 | 2 | 0 | `d98cdde4b7ebcd8307e1ff70fec2371c8a0888ab9aaac4b40091edbb33fdd82c` |
+| 1.90.0 | 2 | 2 | 6 | 2 | 0 | `7a0a3742487abbf0e7d289a2656db434a4adb89c9be8d58c526ac106c5cf3739` |
+| Gesamt | 4 | 4 | 12 | 4 | 0 | Zwei Definitionen, vier Ausführungen |
+
+Die vollständigen Clientbodys sind ungekürzt und haben unter beiden Compilern
+identische SHA256: HTTP 403 umfasst 93 Bytes,
+`0d3e98ca727fc1201b436170af5a63f23348aaf146a3ac6234f6c4da283e8b34`;
+HTTP 429 umfasst 117 Bytes,
+`ae138caf8767f7be2fe6f47f1663b0e2e28d903264707aa9b6f73bb7b223902c`.
+Alle Originalassertionen und Auditbeobachtungen bestehen. Unabhängige
+Neuberechnung prüft die 12 ursprünglichen Common-Eventhashes mit tatsächlicher
+Kette je Lauf und nativer Transaktionspartition. Jede ursprüngliche Transaktion
+hat genau einen normalen P5-Cleanup und keinen Origin-Dispatch.
+
+Beide Hostprozessgruppen enden ohne erzwungene Terminierung mit Exit null.
+Erfasste Host-/Controller-/Build-PIDs und Prozessgruppenmitglieder,
+Originthreads, alle vier TCP-Listener und die aktuelle private UDS-Wurzel sind
+abwesend. Ein früherer Setupaufruf bleibt separat mit Exit 2, null Hosts und
+null HTTP erhalten: Ihm fehlte `CONNECTOR_TEST_OUTPUT_ROOT`; vor den
+bestandenen Lanes wurde nur diese Umgebungsauswahl ergänzt. Dafür gab es keine
+Guard- oder Produktänderung. Die zehn Runtime-Quellen, drei Original-YAML-
+Eingaben und 17 historischen pausierten Records behalten ihre geprüften Bytes
+und Modi.
+
+Der SHA256 des finalen Produzentenbelegs lautet
+`f15723c83d9d1aa3538573697bac118cba2890630aa17c9079ca609f445a5086`.
+Der SHA256 seines Runtime-Belegmanifests lautet
+`132cb99c6af1953477b475e1cef27157a2f888521c05dfeffc9fb74032d6599c`
+mit 67 Dateien und 152027 Bytes. Die unabhängige rein lesende Prüfung besteht
+ohne Findings mit Beleg-SHA256
+`daf365827c9a6d0824e3142f64f8e63aade35b417c87ece30e9dab8320e3f9e5`
+und Cutoff 2026-12-29T05:26:57.416879Z. Sie liest tatsächliche Quell-, Artefakt-,
+ABI-, Compiler-/ELF-, SDK-, originale HTTP-/Audit-/Event- und Bereinigungsbindungen,
+statt nur ein Summarylabel anzunehmen. Der Reader startet keinen neuen Host-,
+Build-, Test-, Scanner- oder Tracelauf und hinterlässt null eigene Prozesse.
+
+Dieses Ergebnis qualifiziert nur die beiden Original-P1-Definitionen unter
+HTTP/1 mit `nbthread 1`. Originales gepuffertes P2 bleibt vor nativer Vorbereitung
+verweigert; Strict, Multithreading, Reload, SPOP, andere Hostversionen und
+vollständige Profilabnahme bleiben unqualifiziert. Native Heapgrenzen,
+Produktionsreife und Coverage sind nicht belegt. Die ältere Legacy-Beobachtung
+mit 47 Fällen unter 3.2.26 und weitere frühere versionsgebundene Beobachtungen
+qualifizieren nicht automatisch 3.2.28. Die Gesamtabnahme der Migration bleibt
+0/10; alle anderen offenen Kriterien bleiben bestehen.

@@ -1312,6 +1312,60 @@ Das Original `deny_request_body_marker_403.yaml` verlangt
 `request_body_buffered` und wird vor nativer Vorbereitung oder Traffic verweigert.
 Der Caller behält `nbthread 1`, Request-Streaming und Strict-Verweigerung des
 Direct-Pfads. Er ergänzt keine SPOP-, Worker-, Reload- oder Late-Abort-Qualifikation.
-Fokussierte Materialisierungs-/Assertionsguards bestehen; aktuelle 3.2.28-
-Hostabnahme mit beiden physischen Compilern bleibt an diesem Quellvorbereitungs-
-Checkpoint ausstehend.
+Fokussierte Materialisierungs-/Assertionsguards bestehen. Das begrenzte
+3.2.28-Hostergebnis mit beiden physischen Compilern ist unten festgehalten.
+
+### Zwei Original-P1-Fälle mit HAProxy 3.2.28 (2026-12-29)
+
+Das Runtime-Produzentenpaar lautet Parent
+`cbc0a6c23f6420417ed8f365f8f37ba7cba81e3c` / Framework
+`8d2c8b241aab4b48babb9c9ed51b935878fd9a55`. Beide unveränderten Original-P1-
+Fälle liefen mit frisch gebautem Stock-HAProxy 3.2.28 unter physischem Rust
+1.100.1 und 1.90.0 sowie dem unveränderten libModSecurity-3.0.19-SDK über
+modsecurity-rs. Je Compiler gibt es einen frischen Host und eine Rust-Staticlib,
+die ausgewählten 3.2.28-ABI-/Headerflags, einen Preflight im selben Kontext und
+eine tatsächliche SDK-Identitätsprobe; ELF-Produzentenmetadaten bestätigen den
+ausgewählten Compiler.
+
+| Physisches Rust | HTTP-Requests | Ursprüngliche native Transaktionen | Common-Events | Normale P5-Cleanups | Origin-Dispatches |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1.100.1 | 2 | 2 | 6 | 2 | 0 |
+| 1.90.0 | 2 | 2 | 6 | 2 | 0 |
+| Gesamt | 4 | 4 | 12 | 4 | 0 |
+
+Die beiden Definitionen bleiben `deny_header_marker_403.yaml` und
+`deny_with_alternative_status.yaml` unter
+`tests/cases/no-crs-baseline/` des Frameworks. Originalregeln, Eingaben,
+Erwartungen und YAML-Bytes sind unverändert. Regel 1100001 liefert HTTP 403 mit
+Auditmeldung `no-crs phase-1 deny`; Regel 1100002 liefert HTTP 429 mit
+`no-crs phase-1 alternative status`. Vorhandene Baseline-Preamble und
+Auditmakros bleiben erhalten. Die vollständigen Clientbodys haben unter beiden
+Compilern identische SHA256: 403 umfasst 93 Bytes mit
+`0d3e98ca727fc1201b436170af5a63f23348aaf146a3ac6234f6c4da283e8b34`;
+429 umfasst 117 Bytes mit
+`ae138caf8767f7be2fe6f47f1663b0e2e28d903264707aa9b6f73bb7b223902c`.
+Die Identität der Originalanfragen folgt aus unveränderter Quellserialisierung
+und tatsächlichen Methoden-/URI-/Access-, nativen Transaktions- und
+Regelbeobachtungen. Nur der erforderliche Standard-Host wird bei Fehlen ergänzt;
+ein Korrelationsheader wird nicht hinzugefügt. Ein Paket- oder Syscalltrace wird
+nicht behauptet.
+
+Die unabhängige rein lesende Prüfung besteht mit Cutoff
+2026-12-29T05:26:57.416879Z und Beleg-SHA256
+`daf365827c9a6d0824e3142f64f8e63aade35b417c87ece30e9dab8320e3f9e5`.
+Sie liest und prüft das Runtime-Belegmanifest mit 67 Dateien, 152027 Bytes und
+SHA256 `132cb99c6af1953477b475e1cef27157a2f888521c05dfeffc9fb74032d6599c`,
+einschließlich aller 12 originalen Common-Eventhashes und normaler Bereinigung.
+Alle erfassten Host-/Controller-/Build-PIDs und Prozessgruppen, Originthreads,
+vier TCP-Listener und die aktuelle private UDS-Wurzel sind ohne erzwungenes
+Hostende entfernt. Ein separater früherer Setupaufruf behält Exit 2, null Hosts
+und null HTTP-Requests; seine Korrektur ergänzte nur
+`CONNECTOR_TEST_OUTPUT_ROOT`.
+
+Damit sind diese beiden P1-Definitionen in vier HTTP/1-Ausführungen mit
+`nbthread 1` qualifiziert. Gepuffertes P2, Strict, Multithreading, Reload, SPOP,
+andere Hostversionen, native Heapgrenzen, Produktionsreife und vollständige
+Profilabnahme bleiben offen; Coverage ist nicht gemessen. Die ältere Legacy-
+Beobachtung mit 47 Fällen unter 3.2.26 ist keine neue 3.2.28-Qualifikation.
+Die Gesamtabnahme der Migration bleibt 0/10. Spätere Dokumentationscommits sind
+keine neuen Hostqualifikationen.
