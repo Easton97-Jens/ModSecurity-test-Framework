@@ -24,7 +24,7 @@ SOURCES = ("transaction_state.c", "decision.c", "decision_action.c", "interventi
            "block_statuses.c", "http_status.c", "error.c", "status.c", "event.c",
            "event_jsonl.c", "integrity_event.c", "json_escape.c", "memory.c",
            "body_policy.c", "flow_guard.c", "dos_guard.c", "resource_limits.c", "rule_id.c")
-PROFILES = ("haproxy-htx", "haproxy-spoe-spop", "envoy-ext-proc", "envoy-ext-authz",
+PROFILES = ("haproxy-htx", "envoy-ext-proc", "envoy-ext-authz",
             "traefik-native-uds", "traefik-forwardauth", "lighttpd-stock", "lighttpd-patched")
 
 

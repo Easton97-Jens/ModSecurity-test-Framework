@@ -168,6 +168,10 @@ class ConnectorActionPinsTests(unittest.TestCase):
 
     def test_current_amendments_retain_exact_immutable_migration_anchors(self):
         reviewed = {
+            ".github/actions/connector-ci/test-haproxy/haproxy-structure/action.yml": (
+                "f02d66fca9774d7e5f05f015b1d16234c564724fe78fe365786bfe62917dd660",
+                "53b7f5b96067957721a54463cd67b5768191318cb5f0345bcf635bb7514add7e",
+            ),
             LIGHTTPD_NAMESPACE_AMENDED: (
                 "e3ce730eac85162fcf68dfda70ecf6f84407cee5469dc72f332761c1df0b824f",
                 "1da61526058b9e236f7f0c4b110888cfa397eef09c936ed6973caf01f1a490dc",

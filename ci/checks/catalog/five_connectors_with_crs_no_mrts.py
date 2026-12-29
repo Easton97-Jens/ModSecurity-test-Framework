@@ -642,11 +642,14 @@ def _validate_json_schema_mapping(
 
 def _validate_identity_tuple_schema(schema: Mapping[str, Any], label: str) -> None:
     """Require a schema-level closed connector/adapter/mode relation."""
+    # The retired SPOP cell has no admitted schema identity. The separate
+    # full-profile availability gate still rejects that required legacy cell.
+    schema_connectors = tuple(item for item in CONNECTORS if item != "haproxy")
     branches = schema.get("oneOf")
-    if not isinstance(branches, list) or len(branches) != len(CONNECTORS):
-        raise _contract_error(f"{label}.oneOf must contain one branch per connector")
+    if not isinstance(branches, list) or len(branches) != len(schema_connectors):
+        raise _contract_error(f"{label}.oneOf must contain one branch per admitted connector")
     identity_fields = ("connector", "adapter_id", "integration_mode")
-    for connector, branch in zip(CONNECTORS, branches):
+    for connector, branch in zip(schema_connectors, branches):
         branch_mapping = _mapping(branch, f"{label}.oneOf[{connector}]")
         _exact_keys(
             branch_mapping,

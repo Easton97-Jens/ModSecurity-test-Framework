@@ -67,7 +67,7 @@ runs:
           --runner-temp "$RUNNER_TEMP" \
           --binary-name haproxy \
           --profile haproxy-htx \
-          --config examples/haproxy/safe/haproxy-htx.cfg \
+          --config modsecurity-connectors/haproxy/examples/direct-htx.cfg \
           --fixture modules/ModSecurity-test-Framework/connector_suite/adapters/haproxy/harness/fixtures/modsecurity-binding-lifecycle.conf
     - name: Upload sanitized host runtime evidence
       if: always()

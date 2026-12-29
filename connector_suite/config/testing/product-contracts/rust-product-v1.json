@@ -164,6 +164,7 @@
       "modsecurity-connectors/haproxy/README.de.md",
       "modsecurity-connectors/haproxy/README.md",
       "modsecurity-connectors/haproxy/build.rs",
+      "modsecurity-connectors/haproxy/examples/direct-htx.cfg",
       "modsecurity-connectors/haproxy/src/direct_engine.rs",
       "modsecurity-connectors/haproxy/src/htx.rs",
       "modsecurity-connectors/haproxy/src/lib.rs",

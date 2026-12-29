@@ -11,7 +11,6 @@ import stat
 import subprocess
 import tempfile
 import unittest
-from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -39,6 +38,7 @@ MRTS = "d" * 40
 CRS = "e" * 40
 RULE_SHA = "f" * 64
 RUN = "with-crs-no-mrts-123-1"
+AVAILABLE_CONNECTORS = tuple(connector for connector in PROFILE.CONNECTORS if connector != "haproxy")
 
 
 class ValidationPass(dict):
@@ -172,7 +172,14 @@ def aggregate_args(root: Path, output: Path, **changes: str) -> SimpleNamespace:
 
 def aggregate_with_args(root: Path, output: Path, **changes: str) -> dict[str, object]:
     """Run the strict aggregate using a separately prepared argument object."""
-    return AGGREGATE.aggregate(aggregate_args(root, output, **changes))
+    args = aggregate_args(root, output, **changes)
+    identity = {name: getattr(args, name) for name in (
+        "parent_sha", "base_sha", "profile_run_id", "github_run_id", "github_run_attempt",
+        "framework_sha", "mrts_sha", "crs_commit", "crs_rule_sha256")}
+    for directory in sorted(root.iterdir()):
+        if directory.is_dir() or directory.is_symlink():
+            AGGREGATE._parse_cell(directory, identity)
+    return AGGREGATE.aggregate(args)
 
 
 def producer_args(root: Path, connector: str, source: Path) -> SimpleNamespace:
@@ -183,12 +190,6 @@ def producer_args(root: Path, connector: str, source: Path) -> SimpleNamespace:
         connector=connector, profile_run_id=RUN, cell_run_id=f"crs-123-1-{connector}",
         parent_sha=HEAD, base_sha=BASE, github_run_id="123", github_run_attempt="1",
         framework_sha=FRAMEWORK, mrts_sha=MRTS, crs_commit=CRS, crs_rule_sha256=RULE_SHA,
-        haproxy_evidence_sha256=hashlib.sha256((source / "haproxy-runtime-evidence.json").read_bytes()).hexdigest()
-        if connector == "haproxy" else "0" * 64,
-        haproxy_manifest_sha256=hashlib.sha256((source / "manifest.json").read_bytes()).hexdigest()
-        if connector == "haproxy" else "0" * 64,
-        haproxy_evidence_uid=65534 if connector == "haproxy" else 65534,
-        haproxy_evidence_gid=65534 if connector == "haproxy" else 65534,
         crs_source_root=root / "crs", verified_root=verified_root,
         source_root=source_root, output_dir=verified_root / "profile-cell",
     )
@@ -281,21 +282,6 @@ def make_apache_source(root: Path) -> Path:
     return source
 
 
-def make_haproxy_source(root: Path) -> Path:
-    source = root / "haproxy-source"
-    evidence = {"schema_version": 1, "record_type": "haproxy_runtime_evidence", "case_id": PROFILE.CASE_ID,
-                "cell_run_id": "crs-123-1-haproxy", "cell_run_id_kind": "workflow_cell",
-                "connector": "haproxy", "connector_profile": "haproxy_spoe_spop_htx",
-                "integration_mode": PROFILE.INTEGRATION_MODES["haproxy"], "crs_mode": "with-crs", "mrts_mode": "no-mrts",
-                "parent_sha": HEAD, "framework_sha": FRAMEWORK, "mrts_sha": MRTS, "expected_status": 403,
-                "host_status": 403, "transport_result": "http_status", "requested_action": "deny",
-                "host_action": "enforced_reply", "rule_id": PROFILE.RULE_ID, "runtime_result": "success",
-                "cleanup_result": "complete", "engine_decision": "block", "observed_phases": ["P2"],
-                "phase_counts": {"P1": 0, "P2": 1, "P3": 0, "P4": 0}}
-    raw = private_json(source / "haproxy-runtime-evidence.json", evidence)
-    private_json(source / "manifest.json", {"schema_version": 1, "record_type": "haproxy_runtime_evidence_manifest",
-        "files": [{"name": "haproxy-runtime-evidence.json", "sha256": hashlib.sha256(raw).hexdigest(), "size_bytes": len(raw)}]})
-    return source
 
 
 def make_generic_source(root: Path, connector: str, run: str, *, crs_commit: str, crs_rule_sha: str,
@@ -353,61 +339,20 @@ class WithCrsNoMrtsProfileContractTest(unittest.TestCase):
             with self.subTest(near_miss=near_miss):
                 self.assertIsNone(PROFILE.APACHE_CRS_RULE_ID.search(near_miss))
 
-    def test_produce_accepts_apache_and_haproxy_source_contracts(self):
+    def test_produce_accepts_apache_and_rejects_retired_haproxy(self):
         with tempfile.TemporaryDirectory(prefix="profile-producer-") as temporary:
             root = Path(temporary)
             commit, digest = make_crs_checkout(root)
-            for connector, source_factory in (("apache", make_apache_source), ("haproxy", make_haproxy_source)):
-                args = producer_args(root, connector, source_factory(root))
-                args.crs_commit, args.crs_rule_sha256 = commit, digest
-                if connector == "haproxy":
-                    trusted_digests = {
-                        "haproxy-runtime-evidence.json": args.haproxy_evidence_sha256,
-                        "manifest.json": args.haproxy_manifest_sha256,
-                    }
-                    verifier_context = mock.patch.object(
-                        PROFILE.HAPROXY_PROJECTOR,
-                        "verify_staged_package",
-                        return_value=trusted_digests,
-                    )
-                else:
-                    verifier_context = nullcontext()
-                with verifier_context as verifier:
-                    receipt = PROFILE.produce(args)
-                    if connector == "haproxy":
-                        verifier.assert_called_once()
-                        trusted = verifier.call_args.kwargs["trusted"]
-                        self.assertEqual(trusted.parent_sha, args.parent_sha)
-                        self.assertEqual(trusted.framework_sha, args.framework_sha)
-                        self.assertEqual(trusted.mrts_sha, args.mrts_sha)
-                        self.assertEqual(trusted.cell_run_id, args.cell_run_id)
-                        self.assertEqual(verifier.call_args.kwargs["evidence_uid"], args.haproxy_evidence_uid)
-                        self.assertEqual(verifier.call_args.kwargs["evidence_gid"], args.haproxy_evidence_gid)
-                self.assertEqual(receipt["connector"], connector)
-                self.assertEqual(receipt["cell_run_id"], f"crs-123-1-{connector}")
-                self.assertEqual(set((args.output_dir).iterdir()), {
-                    args.output_dir / "functional-facts.json", args.output_dir / "profile-cell-receipt.json",
-                    args.output_dir / "manifest.json"})
-            mismatch_source = make_haproxy_source(root / "mismatch")
-            mismatch = producer_args(root / "mismatch", "haproxy", mismatch_source)
-            mismatch.crs_source_root = root / "crs"
-            mismatch.crs_commit, mismatch.crs_rule_sha256 = commit, digest
-            actual_digests = {
-                "haproxy-runtime-evidence.json": mismatch.haproxy_evidence_sha256,
-                "manifest.json": mismatch.haproxy_manifest_sha256,
-            }
-            mismatch.haproxy_evidence_sha256 = "0" * 64
-            with mock.patch.object(
-                PROFILE.HAPROXY_PROJECTOR, "verify_staged_package", return_value=actual_digests
-            ):
-                with self.assertRaisesRegex(ValueError, "source digests"):
-                    PROFILE.produce(mismatch)
-            incomplete = producer_args(root / "incomplete", "haproxy", make_haproxy_source(root / "incomplete"))
-            incomplete.crs_source_root = root / "crs"
-            incomplete.crs_commit, incomplete.crs_rule_sha256 = commit, digest
-            incomplete.haproxy_evidence_uid = 0
-            with self.assertRaisesRegex(ValueError, "evidence UID"):
-                PROFILE.produce(incomplete)
+            args = producer_args(root, "apache", make_apache_source(root))
+            args.crs_commit, args.crs_rule_sha256 = commit, digest
+            receipt = PROFILE.produce(args)
+            self.assertEqual(receipt["connector"], "apache")
+            self.assertEqual(receipt["cell_run_id"], "crs-123-1-apache")
+            self.assertEqual(set(args.output_dir.iterdir()), {
+                args.output_dir / "functional-facts.json", args.output_dir / "profile-cell-receipt.json",
+                args.output_dir / "manifest.json"})
+            with self.assertRaisesRegex(ValueError, "unavailable"):
+                PROFILE.produce(SimpleNamespace(connector="haproxy"))
 
     def test_produce_rejects_bad_cell_binding_and_hardlinked_source(self):
         with tempfile.TemporaryDirectory(prefix="profile-producer-reject-") as temporary:
@@ -425,11 +370,11 @@ class WithCrsNoMrtsProfileContractTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 PROFILE.produce(args)
 
-    def test_apache_and_haproxy_reject_missing_parent_workflow_run_binding(self):
+    def test_apache_rejects_missing_parent_workflow_run_binding(self):
         with tempfile.TemporaryDirectory(prefix="profile-parent-run-binding-") as temporary:
             root = Path(temporary)
             commit, digest = make_crs_checkout(root)
-            for connector, source_factory in (("apache", make_apache_source), ("haproxy", make_haproxy_source)):
+            for connector, source_factory in (("apache", make_apache_source),):
                 with self.subTest(connector=connector):
                     source = source_factory(root)
                     args = producer_args(root, connector, source)
@@ -695,85 +640,64 @@ class WithCrsNoMrtsProfileContractTest(unittest.TestCase):
             args.verified_root.mkdir(mode=0o700, parents=True)
             with self.assertRaises(ValueError):
                 PROFILE.produce(args)
-    def test_exact_five_cells_aggregate_and_matrix_disposition(self):
+    def test_available_cells_preserve_matrix_but_cannot_complete_five_cell_aggregate(self):
         with tempfile.TemporaryDirectory(prefix="profile-aggregate-") as temporary:
             root = Path(temporary)
-            for connector in PROFILE.CONNECTORS:
+            for connector in AVAILABLE_CONNECTORS:
                 cell(root, connector)
-            result = AGGREGATE.aggregate(aggregate_args(root, root / "aggregate"))
-            self.assertTrue(result["summary"]["technical_validity"]["exact_five"])
-            self.assertEqual(result["matrix"]["counts"], {"passed": 5, "failed": 0, "blocked": 6, "not_run": 13, "not_applicable": 0})
-            rows = result["matrix"]["rows"]
+            args = aggregate_args(root, root / "aggregate")
+            identity = {name: getattr(args, name) for name in (
+                "parent_sha", "base_sha", "profile_run_id", "github_run_id", "github_run_attempt",
+                "framework_sha", "mrts_sha", "crs_commit", "crs_rule_sha256")}
+            cells = dict(AGGREGATE._parse_cell(cell_directory(root, connector), identity)
+                         for connector in AVAILABLE_CONNECTORS)
+            self.assertEqual(set(cells), set(AVAILABLE_CONNECTORS))
+            with self.assertRaisesRegex(ValueError, "exactly five"):
+                AGGREGATE.aggregate(args)
+            with self.assertRaisesRegex(ValueError, "unavailable"):
+                PROFILE.produce(SimpleNamespace(connector="haproxy"))
+            rows = AGGREGATE._matrix_rows(cells, identity)
             self.assertEqual(len(rows), 24)
-            self.assertEqual(
-                {(row["connector"], row["profile"]) for row in rows},
-                {
-                    (connector, profile_name)
-                    for connector in AGGREGATE.MATRIX_CONNECTORS
-                    for profile_name, _crs, _mrts in AGGREGATE.MATRIX_VARIANTS
-                },
-            )
+            self.assertEqual({(row["connector"], row["profile"]) for row in rows}, {
+                (connector, profile_name) for connector in AGGREGATE.MATRIX_CONNECTORS
+                for profile_name, _crs, _mrts in AGGREGATE.MATRIX_VARIANTS})
             passed = {(row["connector"], row["profile"]) for row in rows if row["status"] == "passed"}
             blocked = {(row["connector"], row["profile"]) for row in rows if row["status"] == "blocked"}
             not_run = {(row["connector"], row["profile"]) for row in rows if row["status"] == "not_run"}
-            self.assertEqual(passed, {(connector, "with_crs_no_mrts") for connector in PROFILE.CONNECTORS})
-            self.assertEqual(
-                blocked,
-                {
-                    (connector, profile_name)
-                    for connector in ("envoy", "traefik", "lighttpd")
-                    for profile_name in ("no_crs_with_mrts", "with_crs_with_mrts")
-                },
-            )
-            self.assertEqual(len(not_run), 13)
+            self.assertEqual(passed, {(connector, "with_crs_no_mrts") for connector in AVAILABLE_CONNECTORS})
+            self.assertEqual(blocked, {(connector, profile_name) for connector in ("envoy", "traefik", "lighttpd")
+                                      for profile_name in ("no_crs_with_mrts", "with_crs_with_mrts")})
+            self.assertEqual(len(not_run), 14)
             self.assertFalse(any(row["status"] in {"failed", "not_applicable"} for row in rows))
             self.assertTrue(all(row["candidate_head"] == HEAD and row["base_sha"] == BASE for row in rows))
+            with self.assertRaises(ValueError):
+                AGGREGATE._counts(rows)
 
-    def test_exact_five_cells_are_produced_by_the_profile_boundary(self):
-        """Exercise every connector producer before the strict aggregate."""
-        with tempfile.TemporaryDirectory(prefix="profile-five-producers-") as temporary:
+    def test_available_producers_cannot_complete_legacy_five_cells(self):
+        """Keep every nonretired producer positive; the fifth required cell is unavailable."""
+        with tempfile.TemporaryDirectory(prefix="profile-four-producers-") as temporary:
             root = Path(temporary)
             commit, digest = make_crs_checkout(root)
-            sources = {
-                "apache": make_apache_source(root),
-                "haproxy": make_haproxy_source(root),
-            }
+            sources = {"apache": make_apache_source(root)}
             for connector in ("envoy", "lighttpd", "traefik"):
-                sources[connector] = make_generic_source(
-                    root, connector, f"crs-123-1-{connector}",
-                    crs_commit=commit, crs_rule_sha=digest, parent_sha=HEAD,
-                )
+                sources[connector] = make_generic_source(root, connector, f"crs-123-1-{connector}",
+                    crs_commit=commit, crs_rule_sha=digest, parent_sha=HEAD)
             artifact_root = root / "downloaded-cells"
             artifact_root.mkdir(mode=0o700)
-            for connector in PROFILE.CONNECTORS:
+            for connector in AVAILABLE_CONNECTORS:
                 args = producer_args(root, connector, sources[connector])
                 args.crs_commit, args.crs_rule_sha256 = commit, digest
-                if connector == "haproxy":
-                    verifier_context = mock.patch.object(
-                        PROFILE.HAPROXY_PROJECTOR,
-                        "verify_staged_package",
-                        return_value={
-                            "haproxy-runtime-evidence.json": args.haproxy_evidence_sha256,
-                            "manifest.json": args.haproxy_manifest_sha256,
-                        },
-                    )
-                else:
-                    verifier_context = nullcontext()
-                with verifier_context:
-                    receipt = PROFILE.produce(args)
+                receipt = PROFILE.produce(args)
                 self.assertEqual(receipt["technical_validation"], "PASS")
                 shutil.copytree(args.output_dir, cell_directory(artifact_root, connector))
-            result = AGGREGATE.aggregate(aggregate_args(
-                root=artifact_root, output=root / "aggregate", crs_commit=commit,
-                crs_rule_sha256=digest,
-            ))
-            self.assertTrue(result["summary"]["technical_validity"]["exact_five"])
-            self.assertEqual(result["summary"]["functional_success"]["connector_count"], 5)
+            with self.assertRaisesRegex(ValueError, "exactly five"):
+                aggregate_with_args(artifact_root, root / "aggregate", crs_commit=commit,
+                    crs_rule_sha256=digest)
 
     def test_aggregate_rejects_missing_duplicate_and_foreign_cells(self):
         with tempfile.TemporaryDirectory(prefix="profile-shape-") as temporary:
             root = Path(temporary)
-            for connector in PROFILE.CONNECTORS[:-1]:
+            for connector in AVAILABLE_CONNECTORS[:-1]:
                 cell(root, connector)
             with self.assertRaises(ValueError):
                 aggregate_with_args(root, root / "aggregate")
@@ -784,7 +708,7 @@ class WithCrsNoMrtsProfileContractTest(unittest.TestCase):
     def test_aggregate_rejects_renamed_foreign_evidence_directory(self):
         with tempfile.TemporaryDirectory(prefix="profile-foreign-directory-") as temporary:
             root = Path(temporary)
-            for connector in PROFILE.CONNECTORS:
+            for connector in AVAILABLE_CONNECTORS:
                 cell(root, connector)
             cell_directory(root, "apache").rename(root / "foreign-evidence")
             with self.assertRaises(ValueError):
@@ -796,7 +720,7 @@ class WithCrsNoMrtsProfileContractTest(unittest.TestCase):
                              ("github_run_id", "124"), ("github_run_attempt", "2")):
             with self.subTest(field=field), tempfile.TemporaryDirectory(prefix="profile-identity-") as temporary:
                 root = Path(temporary)
-                for connector in PROFILE.CONNECTORS:
+                for connector in AVAILABLE_CONNECTORS:
                     cell(root, connector)
                 with self.assertRaises(ValueError):
                     aggregate_with_args(root, root / "aggregate", **{field: value})
@@ -818,7 +742,7 @@ class WithCrsNoMrtsProfileContractTest(unittest.TestCase):
         for field, value in mutations:
             with self.subTest(field=field), tempfile.TemporaryDirectory(prefix="profile-mixed-cell-") as temporary:
                 root = Path(temporary)
-                for connector in PROFILE.CONNECTORS:
+                for connector in AVAILABLE_CONNECTORS:
                     cell(root, connector)
                 repack_cell(
                     cell_directory(root, "envoy"),
@@ -830,7 +754,7 @@ class WithCrsNoMrtsProfileContractTest(unittest.TestCase):
     def test_aggregate_rejects_manifest_hash_source_path_and_link_attacks(self):
         with tempfile.TemporaryDirectory(prefix="profile-integrity-") as temporary:
             root = Path(temporary)
-            for connector in PROFILE.CONNECTORS:
+            for connector in AVAILABLE_CONNECTORS:
                 cell(root, connector)
             manifest = cell_directory(root, "apache") / "manifest.json"
             value = json.loads(manifest.read_text())
@@ -840,7 +764,7 @@ class WithCrsNoMrtsProfileContractTest(unittest.TestCase):
                 aggregate_with_args(root, root / "aggregate")
         with tempfile.TemporaryDirectory(prefix="profile-link-") as temporary:
             root = Path(temporary)
-            for connector in PROFILE.CONNECTORS:
+            for connector in AVAILABLE_CONNECTORS:
                 cell(root, connector)
             target = root / "target"
             target.mkdir(mode=0o700)
@@ -858,7 +782,7 @@ class WithCrsNoMrtsProfileContractTest(unittest.TestCase):
         for name, mutate in receipt_mutations:
             with self.subTest(name=name), tempfile.TemporaryDirectory(prefix="profile-source-binding-") as temporary:
                 root = Path(temporary)
-                for connector in PROFILE.CONNECTORS:
+                for connector in AVAILABLE_CONNECTORS:
                     cell(root, connector)
                 repack_cell(cell_directory(root, "apache"), receipt_mutator=mutate)
                 with self.assertRaises(ValueError):
@@ -875,7 +799,7 @@ class WithCrsNoMrtsProfileContractTest(unittest.TestCase):
         ):
             with self.subTest(name=name), tempfile.TemporaryDirectory(prefix="profile-noncanonical-") as temporary:
                 root = Path(temporary)
-                for connector in PROFILE.CONNECTORS:
+                for connector in AVAILABLE_CONNECTORS:
                     cell(root, connector)
                 receipt_path = cell_directory(root, "apache") / "profile-cell-receipt.json"
                 receipt_path.write_bytes(mutate(receipt_path.read_bytes()))
@@ -973,7 +897,7 @@ class WithCrsNoMrtsProfileContractTest(unittest.TestCase):
         for name, connector, facts_mutator, receipt_mutator, manifest_mutator in mutations:
             with self.subTest(name=name), tempfile.TemporaryDirectory(prefix="profile-type-confusion-") as temporary:
                 root = Path(temporary)
-                for expected_connector in PROFILE.CONNECTORS:
+                for expected_connector in AVAILABLE_CONNECTORS:
                     cell(root, expected_connector)
                 directory = cell_directory(root, connector)
                 repack_cell(
@@ -1015,7 +939,7 @@ class WithCrsNoMrtsProfileContractTest(unittest.TestCase):
         no_crs_profile = load("no_crs_profile_fixture", source_path('ci/runtime/lifecycle/five-connector-no-crs-profile.py', root=ROOT))
         with tempfile.TemporaryDirectory(prefix="profile-no-crs-artifact-") as temporary:
             root = Path(temporary)
-            for connector in PROFILE.CONNECTORS:
+            for connector in AVAILABLE_CONNECTORS:
                 if connector != "apache":
                     cell(root, connector)
             artifact = cell_directory(root, "apache")

@@ -3684,3 +3684,39 @@ and the native host/current-source admission remains open until the final
 source checkpoint. Main Parentf329 separately passes both Rust CI jobs, with
 all19 native gRPC methods including the previously failing capacity-recovery
 case; that is CI proof for its own source head. Full acceptance remains0/9.
+
+### Final mixed-test and source-inventory reconciliation, 2026-12-29
+
+The remaining mixed vectors are now reconciled in14 test modules, including
+the portable CRS contract suite. Their260 definitions become242:27 old method
+names are removed,9 replacement names are added, and205 existing method ASTs
+remain byte-identical. Removed expectations depended on the retired profile;
+the other connector, HTX, phase, owner, byte and cleanup checks remain. No
+blanket skip, guard mock or replacement of old SPOP evidence with HTX proof is
+introduced. The existing portable workflow target passes all29 contract tests;
+the focused mixed selection also passes29 tests. Five compiler/SDK setups and
+the sanitizer class are not part of this source-only verification. The broader
+example matrix still lacks76 legacy Parent example paths across other profiles
+and remains an explicit gap.
+
+The final official authors and archive checks pass against Parent
+`9e6313c5c3aeae65ed633aa1a84523aaf1f89352`. Its new checked-in direct-HTX
+configuration adds one actual product source:312 Parent paths plus124 Framework
+bindings now form436 Rust source indices. Default remains byte-identical at
+70 executions/92 cases,1015 offline rows/2364 cases and494 bindings/79 Parent
+paths. The regenerated archive contains9859 definitions in742 source files,
+202 case-source files and88 native-source files;16 original extracted native
+definitions retain their identities. The27 retired method names have no active
+Default/Rust selector consumer, and the archive contains all9 replacement names.
+The17 infrastructure,5 setup and9 retirement tests pass again.
+
+The CRS schema checks its four remaining admitted identity tuples; the public
+five-connector aggregate still rejects the unavailable legacy HAProxy cell.
+It cannot produce a four-cell aggregate PASS. The reviewed current-source map
+records only the exact retained HTX action bytes and its unchanged immutable
+migration anchor; immutable action locks, action references and gate logic stay
+intact. Both focused exact-anchor tests pass. The action selects the new real
+configuration; an actual HAProxy configuration load passes without implying an
+HTTP result. Ruff/AST checks for the two changed metadata tests and actionlint
+pass. Source admission for the final Main pair, host/MSRV results and current
+CI gates remain separate requirements. Full profile acceptance remains0/9.
