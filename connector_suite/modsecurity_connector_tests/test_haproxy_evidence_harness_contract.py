@@ -360,9 +360,6 @@ cleanup_runtime_process() {
 cleanup
 [ "$RUNTIME_CLEANUP_COMPLETE" = 1 ]
 [ ! -e "$RUNTIME_ROOT/haproxy.pid" ]
-[ ! -e "$RUNTIME_ROOT/spoa.pid" ]
-[ ! -e "$RUNTIME_ROOT/spoa.port" ]
-[ ! -e "$RUNTIME_ROOT/spoa.ready" ]
 [ ! -e "$SHADOW_MARKER" ]
 '''
         with tempfile.TemporaryDirectory(prefix="haproxy-evidence-cleanup-path-") as directory:
@@ -374,7 +371,7 @@ cleanup
             library.write_text(cleanup_library, encoding="utf-8")
             shadow_path.mkdir()
             runtime_root.mkdir()
-            for state_name in ("haproxy.pid", "spoa.pid", "spoa.port", "spoa.ready"):
+            for state_name in ("haproxy.pid",):
                 (runtime_root / state_name).write_text("stale\n", encoding="utf-8")
             shadow_rm = shadow_path / "rm"
             shadow_rm.write_text(
@@ -402,7 +399,7 @@ cleanup
 
     def test_receipt_path_starts_and_cleans_up_separate_process_groups(self) -> None:
         source = self.source()
-        for name in ("BACKEND_PID", "AGENT_PID", "HAPROXY_PID"):
+        for name in ("BACKEND_PID", "HAPROXY_PID"):
             self.assertIn(f"{name}=", source)
             self.assertIn('cleanup_runtime_process', source)
         self.assertIn("RUNTIME_SETSID_BIN", source)
@@ -730,7 +727,6 @@ trap - EXIT INT TERM
         self.assertIn('source_root="$LOG_DIR/haproxy-runtime-evidence-source"', receipt)
         self.assertIn('"$RUNTIME_CLEANUP_COMPLETE" = "1"', receipt)
         self.assertIn("require_runtime_process_stopped haproxy", receipt)
-        self.assertIn("require_runtime_process_stopped spoa", receipt)
         self.assertIn("require_runtime_process_stopped backend", receipt)
         self.assertIn("1:crs_sqli_anomaly_block:with-crs:no-mrts:403:403", receipt)
         self.assertIn("write-source-receipt", receipt)

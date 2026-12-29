@@ -4043,3 +4043,56 @@ exakten Versions-/Hashprüfungen bleiben erhalten. Der vorhandene Stempelautor
 markiert beide Sprachfassungen als veraltet und erhält ihre historischen
 Zahlen und Quellrevision; neue Abdeckung wird nicht behauptet. Beide Fehler
 werden zuerst lokal reproduziert.
+
+### Weitere aktive CLI-, Port- und Testverbraucher, 2026-12-29
+
+Der spätere Lint und die Prüfung von Quellverweisen fanden weitere aktive
+Verbraucher des eingestellten Dienstes. Der Start ruft keine SPOA-Builder mehr
+auf. Alter generischer HAProxy-Stage, Provisioner und Full-Matrix-Pfad melden
+jetzt vor Build, Installation oder Artefaktbehauptung ausdrücklich blockiert.
+Der getrennte bestehende direkte Rust-HTX-Builder und seine nativen Caller
+bleiben verfügbar. Die Full-Matrix-Zuteilung erhält Frontend-/Backendbänke
+samt Kollisions-/Bereichsprüfungen; das eingestellte SPOA-Portargument wird
+abgewiesen. Readiness verlangt weiter echte native HAProxy-Nachweise;
+historische SPOA-Metadaten behalten ihren Originalstatus als nicht
+qualifizierende Historie.
+
+Die H2-Registry entfernt genau acht SPOP-Fälle: Alle59 anderen Datensätze bleiben
+identisch, einschließlich acht HTX-Fällen. Sync-Prüfungen erhalten die echte
+HTX-Releaseidentität und verhindern die Wiederanlage des eingestellten Eintrags.
+Alle22 bestehenden gezielten Sync-/H2-Tests bestehen. Die Laufzeitlocktests
+bestehen13/13, nachdem ihre Fixture für ungültige Digests das verbliebene
+HTX-Profil wählt; die Validierung bleibt unverändert.
+
+Sieben gemischte Module importieren den entfernten SPOP-Quellhelfer nicht mehr.
+Ihre24 SPOP-abhängigen Methoden entfallen;54 abgegrenzte Funktions-ASTs bleiben
+identisch, und nur drei erhaltene Helfer verlieren ihren SPOP-Zweig. Sechs
+Module lassen sich importieren; eine separate vorbestehende Legacy-Abhängigkeit
+verhindert weiter den siebten Import. Ein weiterer Acht-Dateien-Abgleich erhält
+I12-Module und ihre HTX-/generischen Tests und entfernt nur SPOP-Teile; I12 wird
+nicht ausgeführt. Synthetische Receipt-Fixtures verwenden die tatsächliche
+HTX-Form mit expliziten nativen Probeverweisen; Validatoren und historische
+Rohdaten bleiben unverändert. Alle12 ausgewählten reinen Receipt-/Dokumentations-
+tests bestehen. Der Konfigurationsgenerator verweist auf das echte direkte
+HTX-Beispiel. Bestehende Legacy-Setup-Lücken bleiben ausdrücklich ungeprüft.
+
+Die Runtimeänderungen bestehen18 gezielte Prüfungen, Shellsyntax und Python-
+AST/Ruff. Ein bestehender kombinierter Wiringtest besteht seinen HAProxy-Teil
+und scheitert später am unveränderten Traefik-Fixture-Setup; dieser Fehler
+bleibt erhalten, ebenso die Assertions der anderen Connectoren. C-Kompilierung,
+nativer Host, Downloads, Installation oder Scannerkampagnen gehören nicht zu
+diesen zusätzlichen Prüfungen. Finale Inventarautoren, aktuelle Quellaufnahme
+und CI-Rücklesen bleiben eigene Meilensteine. Vollständige Migrationsabnahme
+bleibt0/9.
+
+Die finale aliasbewusste Prüfung findet38 entfernte und5 neue Klassen-/Methoden-
+identitäten ohne aktiven Verbraucher unter1045 Python-Selektoren; auch die acht
+eingestellten H2-Fall-IDs haben keinen aktiven Selektorverbraucher. Offizielle
+Autoren aktualisieren acht konsumierte Default-Quellhashes und die abgeleitete
+Rust-Bindung ohne Selektor- oder Falländerung. Default bleibt70/92, offline
+1015/2364 und Rust312+124=436. Das Archiv enthält jetzt9826 Definitionen in742
+Quelldateien, mit202 Fallquellen,88 nativen Quellen und16 erhaltenen ursprünglichen
+Definitionen. Autoren-/Archivprüfungen und17 Infrastruktur-/9 Retirementtests
+bestehen. Die unveränderten fünf CI-Setuptests werden nicht wiederholt. Finale
+18-Quellen- und separate7-Quellen-Reviews finden keine funktionalen Fehler;
+keine bestehende Setup-Lücke wird als bestandener Test gezählt.

@@ -172,7 +172,7 @@ def component_status_rows(components: dict[str, Any]) -> list[dict[str, Any]]:
         rows.append(
             {
                 "name": name,
-                "status": item.get("status", "missing"),
+                "status": "historical" if name == "haproxy" and "spoa_runtime_bin" in item else item.get("status", "missing"),
                 "build_id": contract.get("build_id") or item.get("build_id") or item.get("connector_build_id") or "-",
                 "source_ref": contract.get("source_ref") or item.get("source_ref") or item.get("expected_ref") or item.get("release_tag") or "-",
                 "path": contract.get("binary_path") or item.get("prefix") or item.get("path") or item.get("build_path") or item.get("binary") or "-",
@@ -200,8 +200,7 @@ def important_cache_files(component_manifest: dict[str, Any], build_cache: dict[
         proof("apache_mod_security3", apache.get("module_file")),
         proof("nginx", nginx_contract.get("binary_path") or nginx.get("nginx_bin") or nginx.get("local_nginx_bin")),
         proof("nginx_modsecurity_module", nginx.get("module_file") or nginx.get("local_module_file")),
-        proof("haproxy", haproxy.get("haproxy_bin")),
-        proof("haproxy_spoa", haproxy.get("spoa_runtime_bin")),
+        proof("haproxy", None if "spoa_runtime_bin" in haproxy else haproxy.get("haproxy_bin")),
         proof("go-ftw", go_ftw.get("binary") or go_ftw.get("path")),
         proof("albedo", albedo.get("binary") or albedo.get("path")),
         proof("expat_header", expat.get("include") or expat.get("expat_h")),
@@ -221,6 +220,14 @@ def runtime_cache_index_payload(cache_root: Path, component_manifest: dict[str, 
     component_status = component_status_rows(component_manifest)
     important_files = important_cache_files(component_manifest, build_cache, inputs=inputs)
     nginx = component_manifest.get("nginx") if isinstance(component_manifest.get("nginx"), dict) else {}
+    haproxy = component_manifest.get("haproxy") if isinstance(component_manifest.get("haproxy"), dict) else {}
+    historical_haproxy = (
+        {"status": "historical", "recorded_status": haproxy.get("status", "unknown"),
+         "qualifies_current_htx": False,
+         "haproxy_bin": haproxy.get("haproxy_bin", ""),
+         "spoa_runtime_bin": haproxy.get("spoa_runtime_bin", "")}
+        if "spoa_runtime_bin" in haproxy else {}
+    )
     return {
         "report_kind": "runtime-cache-index",
         "status": "generated",
@@ -239,6 +246,7 @@ def runtime_cache_index_payload(cache_root: Path, component_manifest: dict[str, 
         "components": component_status,
         "nginx_runtime_contract": nginx_runtime_contract(nginx),
         "important_files": important_files,
+        "historical_haproxy_runtime": historical_haproxy,
         "summary": {
             "components_present": sum(1 for item in component_status if item["status"] in {"present", "built", "reused"}),
             "components_total": len(component_status),

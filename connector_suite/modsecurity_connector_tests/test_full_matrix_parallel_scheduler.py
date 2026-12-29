@@ -34,7 +34,6 @@ class FullMatrixParallelSchedulerTest(unittest.TestCase):
         self,
         *,
         span: int = 1000,
-        haproxy_spoa_offset: int = 12000,
         haproxy_backend_offset: int = 24000,
         jobs: tuple[str, ...] | None = None,
     ) -> list[str]:
@@ -48,8 +47,6 @@ class FullMatrixParallelSchedulerTest(unittest.TestCase):
             str(PORT_PLANNER),
             "--port-span",
             str(span),
-            "--haproxy-spoa-offset",
-            str(haproxy_spoa_offset),
             "--haproxy-backend-offset",
             str(haproxy_backend_offset),
             "--case-count",
@@ -65,7 +62,7 @@ class FullMatrixParallelSchedulerTest(unittest.TestCase):
 
     @staticmethod
     def planned_intervals(connector: str, base_port: int, *, case_count: int = 64, span: int = 1000) -> list[tuple[int, int]]:
-        offsets = (0, 1000) if connector in {"apache", "nginx"} else (0, 12000, 24000)
+        offsets = (0, 1000) if connector in {"apache", "nginx"} else (0, 24000)
         width = case_count + (2 * span) - 2
         return [(base_port + offset, base_port + offset + width - 1) for offset in offsets]
 
@@ -105,6 +102,15 @@ class FullMatrixParallelSchedulerTest(unittest.TestCase):
             for variant in DEFAULT_VARIANTS
             for connector in ("apache", "nginx", "haproxy")
         )
+
+    def test_planner_rejects_retired_service_option_before_runtime(self) -> None:
+        process = subprocess.run(
+            self.planner_command(jobs=("no-crs/no-mrts:haproxy",))
+            + ["--haproxy-spoa-offset", "12000"],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(process.returncode, 2)
+        self.assertIn("unrecognized arguments", process.stderr)
 
     def test_planner_rejects_same_case_listener_overlap_before_runtime(self) -> None:
         process = subprocess.run(

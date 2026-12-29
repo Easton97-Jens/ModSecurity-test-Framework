@@ -3728,3 +3728,50 @@ test now expects the actual eight registrations with its exact version/hash
 checks preserved. The existing coverage-stamp author marks both language
 summaries stale while retaining their historical counts and source revision;
 no fresh coverage is claimed. Both failures are first reproduced locally.
+
+### Additional active CLI, port and test consumers, 2026-12-29
+
+The later lint and source-reference review found more live consumers of the
+retired service. Startup no longer calls SPOA builders. The old generic HAProxy
+stage, provisioner and full-matrix path now report blocked before building,
+installing or claiming legacy artifacts. The separate existing Rust direct-HTX
+builder and native callers remain available. Full-matrix allocation retains its
+frontend/backend banks and their collision/range checks; the retired SPOA port
+argument is rejected. Readiness still requires actual HAProxy native evidence,
+and historical SPOA metadata keeps its original status as nonqualifying history.
+
+The H2 registry removes exactly eight SPOP cases: all59 other records remain
+identical, including eight HTX cases. Sync checks retain the real HTX release
+identity and reject recreation of the retired registration. All22 existing
+focused Sync/H2 tests pass. The runtime-lock tests pass13/13 after their invalid-
+digest fixture selects the retained HTX profile, with validation unchanged.
+
+Seven mixed modules no longer import the removed SPOP source helper. Their24
+SPOP-dependent methods are retired;54 scoped function ASTs remain identical,
+and only three retained helpers lose their SPOP branch. Six modules import
+successfully; a separate preexisting Legacy dependency still prevents the
+seventh import. Another eight-file reconciliation retains I12 modules and their
+HTX/generic tests while removing only SPOP parts; no I12 execution occurs.
+Synthetic receipt fixtures use the actual HTX shape and explicit native probe
+references; no validator or historical raw evidence is changed. All12 selected
+pure receipt/documentation tests pass. The configuration generator points to
+the real direct-HTX example. Existing Legacy setup gaps remain explicitly unrun.
+
+The runtime changes pass18 focused checks, shell syntax and Python AST/Ruff
+checks. A combined existing wiring test passes its HAProxy checks and later
+fails in the unchanged Traefik fixture setup; that failure is retained, and the
+other connector assertions remain unchanged. No C compilation, native host,
+download, install or scanner campaign is part of these additional checks.
+Final inventory authors, current-source admission and CI readback remain
+separate milestones. Full migration acceptance remains0/9.
+
+The final alias-aware audit finds38 removed and5 added class/method identities,
+with no active consumer among1045 Python selectors; the eight retired H2 case
+IDs also have no active selector consumer. Official authors update eight
+consumed Default source hashes and the derived Rust binding without changing
+selectors or cases. Default remains70/92, offline1015/2364 and Rust312+124=436.
+The archive now contains9826 definitions in742 source files, with202 case
+sources,88 native sources and16 preserved original definitions. Author/archive
+checks and17 infrastructure/9 retirement tests pass. The unchanged five CI
+setup tests are not repeated. The final18-source and separate7-source reviews
+find no functional issues; no baseline setup gap is counted as a passing test.
