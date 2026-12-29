@@ -657,12 +657,22 @@ class PublicContractApiTests(unittest.TestCase):
             environment=environment,
         )
         self.assertEqual(no_crs.returncode, 0)
-        profile = self._run(
+        profile = subprocess.run(
             [sys.executable, str(ROOT / "ci/checks/catalog/five_connectors_with_crs_no_mrts.py"), "profile"],
             cwd=self.external_cwd,
-            environment=environment,
+            env=environment,
+            check=False,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=10,
         )
-        self.assertEqual(json.loads(profile.stdout)["profile"], "five-connectors-with-crs-no-mrts")
+        self.assertEqual(profile.returncode, 1)
+        self.assertEqual(profile.stdout, "")
+        self.assertIn(
+            "unavailable: the legacy CRS HAProxy cell retired with SPOP",
+            profile.stderr,
+        )
 
     def test_direct_legacy_module_load_no_longer_loses_its_sibling(self) -> None:
         script = ROOT / "ci/checks/catalog/five_connectors_with_crs_no_mrts.py"

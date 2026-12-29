@@ -14169,7 +14169,7 @@
         "modsecurity_test_framework.selftests.contract_api.test_public_contract_api.PublicContractApiTests.test_direct_legacy_module_load_no_longer_loses_its_sibling"
       ],
       "source": "framework/tests/contract_api/test_public_contract_api.py",
-      "source_sha256": "0d72ea5ff5e5d1d2ee6ef3ab3967b0209c17dd5e93d673cec042c6dc4aa232f4"
+      "source_sha256": "d2539f3487df8b54ee0cd444451bfe7ce7c1834cfa653d89144ca9208de85997"
     },
     {
       "contains_selected_definitions": [],
