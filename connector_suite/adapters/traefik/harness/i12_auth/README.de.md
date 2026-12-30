@@ -42,8 +42,8 @@ Unterpfad sein; vorhandene Vorfahren innerhalb dieser Wurzel müssen der
 aufrufenden UID gehören und Schreibzugriff für Gruppe und andere verbieten.
 
 ```sh
-rtk proxy "$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/adapters/traefik/harness/i12_auth/prepare.py" --repository "$CONNECTOR_ROOT" --output "$CODEX_TEMP_ROOT/your-run/auth-inputs" --leg traefik-forwardauth-request
-ON_DEMAND_TESTS=1 rtk proxy "$FRAMEWORK_PYTHON" -P -B -m unittest -v modsecurity_connector_tests.test_traefik_i12_auth
+"$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/adapters/traefik/harness/i12_auth/prepare.py" --repository "$CONNECTOR_ROOT" --output "$CODEX_TEMP_ROOT/your-run/auth-inputs" --leg traefik-forwardauth-request
+ON_DEMAND_TESTS=1 "$FRAMEWORK_PYTHON" -P -B -m unittest -v modsecurity_connector_tests.test_traefik_i12_auth
 ```
 
 Für einen unabhängigen Companion-Lauf dient
@@ -133,7 +133,7 @@ Versionen oder eine fehlende Version ab. Das Profilnamen-Mapping aus Version1
 wird nicht mehr zugelassen.
 
 ```sh
-rtk bypass "$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/adapters/traefik/harness/i12/regenerate_capture.py" --check
+"$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/adapters/traefik/harness/i12/regenerate_capture.py" --check
 ```
 
 Die Regenerierung benötigt die gewählten Checkouts und die im Rezept benannten

@@ -186,8 +186,6 @@ class NginxExactHeadGateContractTest(unittest.TestCase):
                 "modules/ModSecurity-test-Framework/connector_native_tests/__init__.py",
                 "modules/ModSecurity-test-Framework/connector_native_tests/connectors/envoy/src/envoy_bridge.inc",
                 "modules/ModSecurity-test-Framework/connector_native_tests/connectors/haproxy/src/haproxy_modsecurity_binding.inc",
-                "modules/ModSecurity-test-Framework/connector_native_tests/connectors/haproxy/src/haproxy_spoa_agent_starter.inc",
-                "modules/ModSecurity-test-Framework/connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
                 "modules/ModSecurity-test-Framework/connector_native_tests/connectors/lighttpd/src/lighttpd_bridge.inc",
                 "modules/ModSecurity-test-Framework/connector_native_tests/connectors/traefik/src/traefik_decision_service.inc",
                 "modules/ModSecurity-test-Framework/connector_native_tests/connectors/traefik/src/traefik_engine_protocol_helpers.inc",

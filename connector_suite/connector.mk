@@ -1,5 +1,39 @@
 # Framework-owned connector test orchestration. Invoke through Connector Make
 # or make -f <this file> -C <explicit Connector checkout> with explicit roots.
+# Product selection is an explicit Make invocation input. Never expand a
+# caller's Make expression while discovering roots or exporting variables.
+override FRAMEWORK_PRODUCT_INPUTS := CONNECTOR_TEST_PRODUCT_CONTRACT CONNECTOR_TEST_EXPECTED_PRODUCT_CONTRACT CONNECTOR_TEST_DEVELOPMENT_FRAMEWORK_REVISION
+$(foreach product_input,$(FRAMEWORK_PRODUCT_INPUTS),$(if $(filter environment,$(origin $(product_input))),$(error $(product_input) must be an explicit Make input)))
+CONNECTOR_TEST_PRODUCT_CONTRACT ?= legacy-c
+CONNECTOR_TEST_EXPECTED_PRODUCT_CONTRACT ?= legacy-c
+CONNECTOR_TEST_DEVELOPMENT_FRAMEWORK_REVISION ?=
+ifneq ($(words $(value CONNECTOR_TEST_PRODUCT_CONTRACT)),1)
+$(error CONNECTOR_TEST_PRODUCT_CONTRACT must be one closed product identifier)
+endif
+ifneq ($(filter legacy-c rust-product-v1,$(value CONNECTOR_TEST_PRODUCT_CONTRACT)),$(value CONNECTOR_TEST_PRODUCT_CONTRACT))
+$(error CONNECTOR_TEST_PRODUCT_CONTRACT must be one closed product identifier)
+endif
+ifneq ($(value CONNECTOR_TEST_PRODUCT_CONTRACT),$(value CONNECTOR_TEST_EXPECTED_PRODUCT_CONTRACT))
+$(error selected product differs from CONNECTOR_TEST_EXPECTED_PRODUCT_CONTRACT)
+endif
+# The only characters allowed before invoking even a shell builtin are hex
+# digits and whitespace. The subsequent literal-value check rejects whitespace
+# as well; quotes, dollars, backticks and Make functions never reach a shell.
+override FRAMEWORK_DEVELOPMENT_NONHEX := $(subst f,,$(subst e,,$(subst d,,$(subst c,,$(subst b,,$(subst a,,$(subst 9,,$(subst 8,,$(subst 7,,$(subst 6,,$(subst 5,,$(subst 4,,$(subst 3,,$(subst 2,,$(subst 1,,$(subst 0,,$(value CONNECTOR_TEST_DEVELOPMENT_FRAMEWORK_REVISION)))))))))))))))))
+ifneq ($(strip $(FRAMEWORK_DEVELOPMENT_NONHEX)),)
+$(error CONNECTOR_TEST_DEVELOPMENT_FRAMEWORK_REVISION must be a full lowercase hexadecimal revision)
+endif
+override CONNECTOR_TEST_PRODUCT_CONTRACT := $(value CONNECTOR_TEST_PRODUCT_CONTRACT)
+override CONNECTOR_TEST_EXPECTED_PRODUCT_CONTRACT := $(value CONNECTOR_TEST_EXPECTED_PRODUCT_CONTRACT)
+override CONNECTOR_TEST_DEVELOPMENT_FRAMEWORK_REVISION := $(value CONNECTOR_TEST_DEVELOPMENT_FRAMEWORK_REVISION)
+ifneq ($(value CONNECTOR_TEST_DEVELOPMENT_FRAMEWORK_REVISION),)
+ifneq ($(CONNECTOR_TEST_PRODUCT_CONTRACT),rust-product-v1)
+$(error development selection requires the explicit Rust product contract)
+endif
+ifneq ($(shell framework_product_revision='$(value CONNECTOR_TEST_DEVELOPMENT_FRAMEWORK_REVISION)'; test "$$framework_product_revision" = "$${framework_product_revision##*[!0-9a-f]*}" && test "$${#framework_product_revision}" -eq 40 && printf valid),valid)
+$(error CONNECTOR_TEST_DEVELOPMENT_FRAMEWORK_REVISION must be an exact full revision)
+endif
+endif
 TEST_ROOT ?= $(FRAMEWORK_ROOT)
 CONNECTOR_REVISION ?= $(shell git -C "$(CONNECTOR_ROOT)" rev-parse HEAD)
 FRAMEWORK_REVISION ?= $(shell git -C "$(TEST_ROOT)" rev-parse HEAD)
@@ -11,7 +45,10 @@ export PYTHONPATH := $(TEST_ROOT):$(TEST_ROOT)/connector_suite
 # Sonar workflow retains its own Python, Go and Common native assessment.
 # Specialist commands require an explicit on-demand invocation; they are not a
 # second automatic catalogue. Static compilation/analysis gates stay independent.
-ACTIVE_TEST_RUNNER = $(PYTHON) -P -m modsecurity_test_framework.connector --connector-root "$(CONNECTOR_ROOT)" --connector-revision "$(CONNECTOR_REVISION)" --test-root "$(TEST_ROOT)" --profile "$(CONNECTOR_TEST_PROFILE)" --output-root "$(CONNECTOR_TEST_OUTPUT_ROOT)" --strict-skips
+ACTIVE_TEST_RUNNER_BASE = $(PYTHON) -P -m modsecurity_test_framework.connector --connector-root "$(CONNECTOR_ROOT)" --connector-revision "$(CONNECTOR_REVISION)" --test-root "$(TEST_ROOT)" --profile "$(CONNECTOR_TEST_PROFILE)" --output-root "$(CONNECTOR_TEST_OUTPUT_ROOT)" --strict-skips
+override FRAMEWORK_PRODUCT_ARGS = --product-contract "$(CONNECTOR_TEST_PRODUCT_CONTRACT)" --expected-product-contract "$(CONNECTOR_TEST_EXPECTED_PRODUCT_CONTRACT)"
+override FRAMEWORK_DEVELOPMENT_ARG = $(if $(CONNECTOR_TEST_DEVELOPMENT_FRAMEWORK_REVISION),--development-framework-revision "$(CONNECTOR_TEST_DEVELOPMENT_FRAMEWORK_REVISION)",)
+ACTIVE_TEST_RUNNER = $(ACTIVE_TEST_RUNNER_BASE) $(FRAMEWORK_PRODUCT_ARGS) $(FRAMEWORK_DEVELOPMENT_ARG)
 ON_DEMAND_TESTS ?= 0
 export ON_DEMAND_TESTS
 
@@ -1726,6 +1763,14 @@ test-host-smoke:
 test-framework-integration-probe:
 	$(ACTIVE_TEST_RUNNER) --check
 	$(ACTIVE_TEST_RUNNER) --execution common.header-valid-length
+
+# Explicit Rust product admission remains separate from the selected host lane.
+RUST_COMMON_TOOL_ARGS = --rust-cargo "$(RUST_COMMON_CARGO)" --rust-rustc "$(RUST_COMMON_RUSTC)" --rust-cargo-home "$(RUST_COMMON_CARGO_HOME)" --rust-version "$(RUST_COMMON_VERSION)" --rust-host "$(RUST_COMMON_HOST)"
+RUST_COMMON_DEVELOPMENT_ARG = $(if $(RUST_COMMON_DEVELOPMENT_FRAMEWORK_REVISION),--development-framework-revision "$(RUST_COMMON_DEVELOPMENT_FRAMEWORK_REVISION)",)
+.PHONY: test-rust-common-framework-probe
+test-rust-common-framework-probe:
+	$(ACTIVE_TEST_RUNNER_BASE) --product-contract rust-product-v1 --expected-product-contract rust-product-v1 $(RUST_COMMON_TOOL_ARGS) $(RUST_COMMON_DEVELOPMENT_ARG) --check
+	$(ACTIVE_TEST_RUNNER_BASE) --product-contract rust-product-v1 --expected-product-contract rust-product-v1 $(RUST_COMMON_TOOL_ARGS) $(RUST_COMMON_DEVELOPMENT_ARG) --on-demand --execution common.header-valid-length --execution common.header-duplicate-length --execution rust.common.header-overflow-length
 
 check-common-helpers-c23:
 	@flag="$$(python3 ci/provisioning/toolchains/detect-c-standard.py --profile c23 --compiler "$(MSCONNECTOR_COMPILER_ID)")" || { rc="$$?"; if [ "$$rc" = "77" ]; then echo "SKIPPED: optional C23 check — compiler does not support c23 or c2x"; exit 0; fi; exit "$$rc"; }; \

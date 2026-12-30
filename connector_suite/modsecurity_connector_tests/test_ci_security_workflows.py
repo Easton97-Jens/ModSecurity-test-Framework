@@ -1,7 +1,7 @@
 """Focused static contracts for the repository's CI-security workflows."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_source
 
 import ast
 import json
@@ -14,7 +14,6 @@ from hashlib import sha256
 from pathlib import Path
 
 import yaml
-from modsecurity_test_framework.sonar_diagnostics_contract import PARENT_REFERENCES as SONAR_PARENT_REFERENCES, scanner_allowed
 from modsecurity_test_framework.workflow_sources import (
     WorkflowSourceError, expand_workflow_source, read_connector_workflow,
 )
@@ -64,8 +63,12 @@ LOCKED_ACTION_USE = re.compile(
     r"(?P<prefix>uses:\s+[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?@)"
     r"(?P<sha>[a-f0-9]{40})(?:\s+#\s*v[^\n]+)?"
 )
-SUBMODULE_PUBLISHER_NORMALIZED_SHA256 = "57af01511903bddd3adc117ed43f0202e74a317d7254eaf023600666475ae44c"
-SONAR_NATIVE_WORKFLOW_NORMALIZED_SHA256 = "8a83e0ba81d06356688e4932fc7195a49fc4656e8715e353f8df16bf744ab0c1"
+SUBMODULE_PUBLISHER_NORMALIZED_SHA256 = "246cd41822c306d95641ba2e1d475d14b7c2830a3c72ba970b2286f71c78cc23"
+# Reviewed PR #628 route and immutable-baseline scripts, normalized for layout.
+SUBMODULE_ROUTE_SCRIPT_SHA256 = "9f51e14a6c1216d77a010a34ea28f9a71568f3ac4efa33581ff2aa192453a8bf"
+SUBMODULE_PARENT_CAPTURE_SHA256 = "1f827c87e9711458ad9cff57a637d91387a712b856f3f402cf0ae5fa8c3a56a9"
+SUBMODULE_PARENT_VALIDATE_SHA256 = "4de15e04ba1a2a0f39d7bfea42eb209fad8d868a37dd9f274438ef8b57f210e9"
+SUBMODULE_PARENT_PUBLISH_SHA256 = "cd5265fe0b8b6e79043ec3558f42a25f98386b891ba274608fb2f9fc9c602d95"
 SUBMODULE_PUBLISHER_APP_TOKEN_ACTION = "actions/create-github-app-token"
 SUBMODULE_PUBLISHER_APP_TOKEN_INPUTS = {
     "client-id": "${{ vars.WORKFLOW_UPDATER_APP_CLIENT_ID }}",
@@ -191,8 +194,13 @@ SUBMODULE_VALIDATE_ONLY_PROTECTED_MASTER = (
     "github.event.repository.default_branch == 'master' && "
     f"{SUBMODULE_VALIDATE_ONLY_PROTECTED_FLAG})"
 )
+SUBMODULE_VALIDATE_ONLY_PROTECTED_RUST = (
+    "(github.ref == 'refs/heads/rust' && "
+    f"{SUBMODULE_VALIDATE_ONLY_PROTECTED_FLAG})"
+)
 SUBMODULE_VALIDATE_ONLY_REF_ALLOWLIST = (
-    f"({SUBMODULE_VALIDATE_ONLY_BRANCH} || {SUBMODULE_VALIDATE_ONLY_PROTECTED_MASTER})"
+    f"( {SUBMODULE_VALIDATE_ONLY_BRANCH} || {SUBMODULE_VALIDATE_ONLY_PROTECTED_MASTER} || "
+    f"{SUBMODULE_VALIDATE_ONLY_PROTECTED_RUST} )"
 )
 SUBMODULE_VALIDATE_ONLY_MANUAL_PREDICATE = (
     f"{SUBMODULE_VALIDATE_ONLY_EVENT} && "
@@ -205,16 +213,19 @@ SUBMODULE_VALIDATE_ONLY_MASTER_EXCLUSION = (
     "github.event.inputs.validate_only != 'true')"
 )
 SUBMODULE_VALIDATE_ONLY_CHECKOUT_REF = (
-    f"ref: ${{{{ {SUBMODULE_VALIDATE_ONLY_MANUAL_PREDICATE} && github.sha || "
-    "github.event.repository.default_branch }}"
+    "ref: ${{ steps.route.outputs.checkout_ref }}"
+)
+SUBMODULE_RESOLVED_PARENT_CHECKOUT_REF = (
+    "ref: ${{ needs.resolve-submodule-update.outputs.parent_sha }}"
 )
 SUBMODULE_RESOLVER_GATE = (
     f"{SUBMODULE_VALIDATE_ONLY_REPOSITORY} && github.event.repository.fork == false && "
-    "( ( github.ref == 'refs/heads/master' && "
-    "github.event.repository.default_branch == 'master' && "
+    "( ( ( (github.ref == 'refs/heads/master' && "
+    "github.event.repository.default_branch == 'master') || "
+    "github.ref == 'refs/heads/rust' ) && "
     f"{SUBMODULE_VALIDATE_ONLY_MASTER_EXCLUSION} ) || "
     f"( {SUBMODULE_VALIDATE_ONLY_EVENT} && "
-    f"( {SUBMODULE_VALIDATE_ONLY_BRANCH} || {SUBMODULE_VALIDATE_ONLY_PROTECTED_MASTER} ) ) )"
+    f"{SUBMODULE_VALIDATE_ONLY_REF_ALLOWLIST} ) )"
 )
 SUBMODULE_VALIDATOR_GATE = (
     "needs.resolve-submodule-update.result == 'success' && "
@@ -1085,10 +1096,10 @@ def update_submodule_validate_only_errors(text: str) -> list[str]:
         errors.append("submodule updater must have only workflow_dispatch")
     if text.count(SUBMODULE_VALIDATE_ONLY_INPUT) != 1:
         errors.append("validate_only must be one exact optional-false boolean input")
-    if text.count(SUBMODULE_VALIDATE_ONLY_PROTECTED_FLAG) != 4:
-        errors.append("protected-master validation must have four exact ref-protection checks")
-    if text.count(SUBMODULE_VALIDATE_ONLY_BRANCH) != 4:
-        errors.append("repair-branch validation admission must have four exact branch checks")
+    if text.count(SUBMODULE_VALIDATE_ONLY_PROTECTED_FLAG) != 2:
+        errors.append("master and rust validation must retain both exact protected-ref clauses")
+    if text.count(SUBMODULE_VALIDATE_ONLY_BRANCH) != 1:
+        errors.append("repair-branch validation admission must retain its exact ref clause")
     if SUBMODULE_VALIDATE_ONLY_RETIRED_PR280_BRANCH in text:
         errors.append("retired PR #280 validation-only branch must not be admitted")
 
@@ -1109,8 +1120,84 @@ def update_submodule_validate_only_errors(text: str) -> list[str]:
     normalized_resolver = normalize_shell_script(resolver)
     normalized_outcome = normalize_shell_script(outcome)
 
+    try:
+        payload = yaml.safe_load(text)
+        typed_jobs = payload["jobs"]
+        route_jobs = {name: typed_jobs[name] for name in required_jobs}
+    except (yaml.YAMLError, KeyError, TypeError):
+        return errors + ["updater route requires the exact parsed job mappings"]
+    expected_outputs = {
+        name: "${{ steps.resolve.outputs." + name + " }}"
+        for name in ("candidate_sha", "current_sha", "changed", "resolver_status", "validation_only")
+    }
+    route_names = ("base_branch", "submodule_ref", "update_branch", "pr_title", "pr_marker")
+    expected_outputs.update({
+        name: "${{ steps.route.outputs." + name + " }}" for name in route_names
+    })
+    expected_outputs["parent_sha"] = "${{ steps.parent-baseline.outputs.parent_sha }}"
+    if route_jobs["resolve-submodule-update"].get("outputs") != expected_outputs:
+        errors.append("resolver must expose only the exact candidate, route and Parent identities")
+    expected_env = {
+        "CANDIDATE_SHA": "${{ needs.resolve-submodule-update.outputs.candidate_sha }}",
+        "CURRENT_GITLINK_SHA": "${{ needs.resolve-submodule-update.outputs.current_sha }}",
+        "RESOLVED_PARENT_SHA": "${{ needs.resolve-submodule-update.outputs.parent_sha }}",
+        **{
+            key: "${{ needs.resolve-submodule-update.outputs." + value + " }}"
+            for key, value in zip(
+                ("DEFAULT_BRANCH", "SUBMODULE_REF", "UPDATE_BRANCH", "PR_TITLE", "PR_MARKER"),
+                route_names,
+            )
+        },
+    }
+    for role in ("validate-submodule-update", "create-submodule-update-pr"):
+        if route_jobs[role].get("env") != expected_env:
+            errors.append(f"{role} must bind the exact resolver-derived route and Parent SHA")
+    route_env = {
+        "REPOSITORY_IS_FORK": "${{ github.event.repository.fork }}",
+        "REPOSITORY_DEFAULT_BRANCH": "${{ github.event.repository.default_branch }}",
+        "REF_PROTECTED": "${{ github.ref_protected }}",
+        "REQUESTED_VALIDATION_ONLY": "${{ github.event.inputs.validate_only == 'true' && 'true' || 'false' }}",
+    }
+    reviewed_steps = (
+        ("resolve-submodule-update", "Select the official updater route", "route", route_env,
+         SUBMODULE_ROUTE_SCRIPT_SHA256),
+        ("resolve-submodule-update", "Capture the selected Parent baseline", "parent-baseline", None,
+         SUBMODULE_PARENT_CAPTURE_SHA256),
+        ("validate-submodule-update", "Verify the resolved Parent baseline", None, None,
+         SUBMODULE_PARENT_VALIDATE_SHA256),
+        ("create-submodule-update-pr", "Verify the resolved Parent baseline", None, None,
+         SUBMODULE_PARENT_PUBLISH_SHA256),
+    )
+    for role, name, identity, environment, digest in reviewed_steps:
+        selected = [step for step in route_jobs[role].get("steps", [])
+                    if isinstance(step, dict) and step.get("name") == name]
+        keys = {"name", "shell", "run"}
+        if identity is not None:
+            keys.add("id")
+        if environment is not None:
+            keys.add("env")
+        if len(selected) != 1:
+            errors.append(f"{role} must retain one reviewed {name} step")
+            continue
+        step = selected[0]
+        run = step.get("run")
+        if (set(step) != keys or step.get("id") != identity or step.get("shell") != "bash"
+                or step.get("env") != environment or not isinstance(run, str)
+                or sha256(normalize_shell_script(run).encode()).hexdigest() != digest):
+            errors.append(f"{role} must preserve the reviewed {name} identity and admission")
+    for variable, labels in (
+        ("$DEFAULT_BRANCH:$OPEN_PR_COUNT:$UPDATE_BRANCH_PRESENT",
+         ["master:0:false|rust:0:false", "master:1:true", "master:0:true", "*"]),
+        ("$DEFAULT_BRANCH:$BRANCH_STATE", ["master:A|rust:A", "master:B", "master:C", "*"]),
+    ):
+        match = re.search(
+            rf'(?ms)^          case "{re.escape(variable)}" in\n(.*?)^          esac', publisher
+        )
+        if match is None or re.findall(r"(?m)^            ([^\n]+)\)$", match.group(1)) != labels:
+            errors.append("Rust publishing must remain create-only; reuse is Master-only")
+
     if job_if_expression(resolver) != SUBMODULE_RESOLVER_GATE:
-        errors.append("resolver must allow only same-repository master or manual validate_only")
+        errors.append("resolver must allow only the exact official Master/Rust or validate_only routes")
     if job_if_expression(validator) != SUBMODULE_VALIDATOR_GATE:
         errors.append("validator must retain its successful changed-candidate gate")
     if job_if_expression(publisher) != SUBMODULE_PUBLISHER_GATE:
@@ -1119,27 +1206,28 @@ def update_submodule_validate_only_errors(text: str) -> list[str]:
         errors.append("outcome reporter must inspect every terminal job state")
 
     checkout_contracts = (
-        ("resolver", resolver, "Checkout Parent metadata"),
-        ("validator", validator, "Checkout candidate for read-only validation"),
+        ("resolver", resolver, "Checkout Parent metadata", SUBMODULE_VALIDATE_ONLY_CHECKOUT_REF),
+        ("validator", validator, "Checkout candidate for read-only validation",
+         SUBMODULE_RESOLVED_PARENT_CHECKOUT_REF),
     )
-    for name, job, step_name in checkout_contracts:
+    for name, job, step_name, checkout_ref in checkout_contracts:
         checkout_steps = checkout_step_blocks(job)
         if (
             len(checkout_steps) != 1
             or f"- name: {step_name}" not in checkout_steps[0]
-            or checkout_steps[0].count(SUBMODULE_VALIDATE_ONLY_CHECKOUT_REF) != 1
+            or checkout_steps[0].count(checkout_ref) != 1
         ):
             errors.append(
-                f"{name} named checkout must use the dispatched SHA only for validate_only"
+                f"{name} named checkout must use only its admitted route or resolved Parent SHA"
             )
     if SUBMODULE_VALIDATE_ONLY_CHECKOUT_REF in publisher:
         errors.append("publisher must never check out the dispatched validate_only SHA")
-    if "ref: ${{ github.event.repository.default_branch }}" not in publisher:
-        errors.append("publisher must retain the default-branch checkout")
+    if publisher.count(SUBMODULE_RESOLVED_PARENT_CHECKOUT_REF) != 1:
+        errors.append("publisher must check out the one resolved immutable Parent SHA")
 
     activation = (
         "validation_only=false "
-        f'if [ "${{{{ {SUBMODULE_VALIDATE_ONLY_MANUAL_PREDICATE} }}}}" = true ]; then '
+        'if [ "${{ steps.route.outputs.validation_only }}" = true ]; then '
         "validation_only=true fi"
     )
     force_changed = 'if [ "$validation_only" = true ]; then changed=true fi'
@@ -1582,104 +1670,8 @@ def locked_action_reference_with_version(name: str) -> str:
     return f"{locked_action_pin(name)} # {record['version']}"
 
 
-def sonar_pr_secret_errors(text: str) -> list[str]:
-    """Admit only the fixed same-repository scanner's step-local secret."""
-    try:
-        workflow = yaml.load(text, Loader=yaml.BaseLoader)
-        jobs = workflow["jobs"]
-        job = jobs["analysis"]
-        steps = job["steps"]
-        scanner_steps = [step for step in steps if "SONAR_TOKEN" in step.get("env", {})]
-        scanner = scanner_steps[0]
-        strategy = job["strategy"]
-    except (KeyError, IndexError, TypeError, yaml.YAMLError):
-        return ["missing fixed Sonar scanner structure"]
-    expected_guard = (
-        "github.repository == 'Easton97-Jens/ModSecurity-conector' && "
-        "(github.event_name == 'push' || "
-        "github.event.pull_request.head.repo.full_name == github.repository)"
-    )
-    expected_variants = [
-        {"cpp": "17", "project": "Easton97-Jens_ModSecurity-conector", "advisory": "false"},
-        {"cpp": "20", "project": "Easton97-Jens_ModSecurity-conector_cpp20_advisory", "advisory": "true"},
-        {"cpp": "23", "project": "Easton97-Jens_ModSecurity-conector_cpp23_advisory", "advisory": "true"},
-    ]
-    checks = {
-        "only the fixed analysis job is permitted": set(jobs) == {"analysis"},
-        "same-repository guard must match exactly": " ".join(job.get("if", "").split()) == expected_guard,
-        "workflow permissions must default deny": workflow.get("permissions") == {},
-        "scanner job must be read only": job.get("permissions") == {"contents": "read"},
-        "standard/project/gating matrix must match exactly": strategy.get("matrix", {}).get("include") == expected_variants,
-        "branch and PR identity must come from the actual GitHub event": (
-            re.search(r"-Dsonar\.(?:branch|pullrequest)\.", scanner.get("with", {}).get("args", "")) is None
-        ),
-        "only higher standards may be advisory": job.get("continue-on-error") == "${{ matrix.advisory }}",
-        "all standard analyses must finish independently": strategy.get("fail-fast") == "false",
-        "only push/master and ordinary pull requests are permitted": workflow.get("on") == {
-            "push": {"branches": ["master"]}, "pull_request": "",
-        },
-        "secret must be on one immutable scanner action": (
-            len(scanner_steps) == 1
-            and scanner_allowed(scanner, "parent", locked_action_pin("SonarSource/sonarqube-scan-action"))
-            and "run" not in scanner
-        ),
-        "scanner secret mapping must be exact": scanner.get("env") == {
-            "SONAR_TOKEN": "${{ secrets.SONAR_TOKEN }}",
-        },
-        "no other secret expression is permitted": (
-            text.count("${{ secrets.SONAR_TOKEN }}") == 1
-            and re.search(r"\bsecrets\b", text.replace("${{ secrets.SONAR_TOKEN }}", "", 1), re.IGNORECASE) is None
-        ),
-        "workflow and job environments must not receive the token": all(
-            "SONAR_TOKEN" not in item.get("env", {}) for item in (workflow, job)
-        ),
-    }
-    return [message for message, valid in checks.items() if not valid]
 
 
-def sonar_native_pr_secret_errors(text: str) -> list[str]:
-    """Admit only the complete reviewed twelve-project native scanner workflow.
-
-    The structural digest closes every source-changing step, script, argument,
-    default, environment and matrix field. Only exact canonical Action identity
-    and release updates are normalized; arbitrary pinned actions are rejected.
-    """
-    try:
-        workflow = yaml.load(text, Loader=yaml.BaseLoader)
-        sdk, native = workflow["jobs"]["sdk"], workflow["jobs"]["native"]
-        scanner = next(step for step in native["steps"] if step.get("id") == "scan")
-        allowed_actions = {"actions/checkout", "actions/setup-python", "actions/setup-go",
-                           "actions/upload-artifact", "actions/download-artifact",
-                           "SonarSource/sonarqube-scan-action"}
-        for match in LOCKED_ACTION_USE.finditer(text):
-            action = match.group("prefix").split("uses:", 1)[1].strip().removesuffix("@")
-            if (action not in allowed_actions
-                    or match.group(0) != "uses: " + locked_action_reference_with_version(action)):
-                return ["native workflow Action differs from its exact canonical source/lock identity"]
-        guard = ("github.repository == 'Easton97-Jens/ModSecurity-conector' && "
-                 "(github.event_name == 'push' || "
-                 "github.event.pull_request.head.repo.full_name == github.repository)")
-        if any(" ".join(job.get("if", "").split()) != guard for job in (sdk, native)):
-            return ["native workflow must restrict both jobs to the exact same-repository guard"]
-        if (scanner["env"] != {"SONAR_TOKEN": "${{ secrets.SONAR_TOKEN }}", "SONAR_SCANNER_JAVA_OPTS": "-Xmx2g",
-                               "SONAR_USER_HOME": "${{ runner.temp }}/native-sonar-cache"}
-                or text.count("${{ secrets.SONAR_TOKEN }}") != 1
-                or re.search(r"\bsecrets\b", text.replace("${{ secrets.SONAR_TOKEN }}", ""), re.IGNORECASE)):
-            return ["native workflow credentials must exist only on the exact pinned scanner step"]
-        for job in (sdk, native):
-            authentication = next(step for step in job["steps"] if step.get("name") ==
-                                  "Authenticate pinned Framework before interpreter verification")
-            context = next(step for step in job["steps"] if step.get("name") ==
-                           "Bind source revisions and private external test output")
-            expected_framework = PROJECT_VERSION_PINS["framework_sha"]
-            if (f"expected_framework={expected_framework}\n" not in authentication.get("run", "")
-                    or context.get("env") != {"EXPECTED_FRAMEWORK_REVISION": expected_framework}):
-                return ["native Framework bootstrap and context must retain the exact independent lock pin"]
-        if sha256(normalize_locked_action_pins(text).encode()).hexdigest() != SONAR_NATIVE_WORKFLOW_NORMALIZED_SHA256:
-            return ["native workflow differs from its closed reviewed source/steps/env/matrix/SCM contract"]
-    except (KeyError, StopIteration, TypeError, AssertionError, yaml.YAMLError):
-        return ["native workflow is missing its closed reviewed structure"]
-    return []
 
 
 class CiSecurityWorkflowTest(unittest.TestCase):
@@ -1705,10 +1697,6 @@ class CiSecurityWorkflowTest(unittest.TestCase):
                 reference = line.split("uses:", 1)[1].strip()
                 framework_owner = "Easton97-Jens/ModSecurity-test-Framework/"
                 if reference.startswith(framework_owner):
-                    if reference in SONAR_PARENT_REFERENCES:
-                        self.assertEqual(path.name, "sonarqube.yml")
-                        self.assertEqual(sonar_pr_secret_errors(path.read_text(encoding="utf-8")), [])
-                        continue
                     self.assertRegex(
                         reference,
                         re.escape(framework_owner)
@@ -2933,10 +2921,9 @@ jobs:
             self.assertNotIn("workflow_run:", text, path.name)
             if not re.search(r"(?m)^\s*pull_request:", text):
                 continue
-            if path.name == "sonarqube.yml":
-                self.assertEqual(sonar_pr_secret_errors(text), [], path.name)
-            elif path.name == "sonar-native-security.yml":
-                self.assertEqual(sonar_native_pr_secret_errors(self.workflow(path.name)), [], path.name)
+            if re.search(r"\bsecrets\s*[\[.]", text, re.IGNORECASE):
+                checker = load_source(test_root() / "ci/checks/security/check-github-actions-workflows.py")
+                self.assertTrue(checker.reviewed_action_secret_jobs_allowed(yaml.safe_load(text)), path.name)
             else:
                 self.assertNotIn("secrets.", text, path.name)
             for job_name, job in job_blocks(text).items():
@@ -2952,168 +2939,17 @@ jobs:
                 if path.name == "ci-security-scorecard.yml":
                     self.assertIn("github.event_name != 'pull_request'", job)
 
-    def test_sonar_secret_contract_rejects_fork_guard_bypass(self) -> None:
-        text = self.workflow("sonarqube.yml")
-        unsafe = text.replace(
-            "github.repository == 'Easton97-Jens/ModSecurity-conector' &&",
-            "true || github.repository == 'Easton97-Jens/ModSecurity-conector' &&",
-            1,
-        )
-        self.assertNotEqual(sonar_pr_secret_errors(unsafe), [])
 
-    def test_native_sonar_workflow_meets_closed_contract(self) -> None:
-        self.assertEqual(sonar_native_pr_secret_errors(self.workflow("sonar-native-security.yml")), [])
 
-    def test_native_sonar_workflow_rejects_contract_mutations(self) -> None:
-        text = self.workflow("sonar-native-security.yml")
-        mutations = [
-            ("fork guard", "github.repository == 'Easton97-Jens/ModSecurity-conector' &&", "true || github.repository == 'Easton97-Jens/ModSecurity-conector' &&"),
-            ("second checkout", "      - name: Set up canonical Python", "      - uses: " + locked_action_reference_with_version("actions/checkout") + "\n        with:\n          ref: master\n          persist-credentials: false\n      - name: Set up canonical Python"),
-            ("inserted git checkout", "          set -euo pipefail", "          set -euo pipefail\n          git checkout master"),
-            ("different preparation wrapper", "prepare-sonar-native-ci.py analyze", "unreviewed-native-wrapper.py analyze"),
-            ("global token", "permissions: {}", "env:\n  SONAR_TOKEN: '${{ secrets.SONAR_TOKEN }}'\npermissions: {}"),
-            ("global source environment", "env:\n  NATIVE_CI_ROOT:", "env:\n  BASH_ENV: /unreviewed.sh\n  NATIVE_CI_ROOT:"),
-            ("different storage root", "  TEST_STORAGE_ROOT: /var/tmp/codex/ModSecurity-conector\n", "  TEST_STORAGE_ROOT: /var/tmp\n"),
-            ("write permission", "      contents: read", "      contents: write"),
-            ("wrong source revision", "ref: ${{ github.event.pull_request.head.sha || github.sha }}", "ref: master"),
-            ("persisted credentials", "persist-credentials: false", "persist-credentials: true"),
-            ("unexpected recursive submodules", "submodules: true", "submodules: recursive"),
-            ("different project", "project: Easton97-Jens_ModSecurity-conector_native_haproxy_htx", "project: Easton97-Jens_ModSecurity-conector"),
-            ("different target", "target: haproxy-htx", "target: apache-native-module"),
-            ("different concurrency", "max-parallel: 2", "max-parallel: 11"),
-            ("masked native failure", "    needs: sdk", "    continue-on-error: true\n    needs: sdk"),
-            ("scanner argument injection", "-Dsonar.projectKey=${{ matrix.project }}", "-Dsonar.projectKey=${{ matrix.project }} -Dsonar.cfamily.taintAnalysis=false"),
-            ("wrong SCM identity", "-Dsonar.scm.revision=${{ github.event.pull_request.head.sha || github.sha }}", "-Dsonar.scm.revision=master"),
-            ("token in shell", "          umask 077", "          umask 077\n          echo '${{ secrets.SONAR_TOKEN }}'"),
-            ("different scanner Action", "uses: SonarSource/sonarqube-scan-action@", "uses: other/scanner@"),
-            ("source-controlled shell default", "    shell: bash", "    shell: python"),
-            ("privileged event", "  pull_request:", "  pull_request_target:"),
-            ("wrong Framework authentication pin", f"expected_framework={WITH_CRS_NO_MRTS_FRAMEWORK_SHA}", "expected_framework=" + "0" * 40),
-            ("missing Framework authentication pin", f"expected_framework={WITH_CRS_NO_MRTS_FRAMEWORK_SHA}", ": # missing pin"),
-            ("literal normalized authentication pin", f"expected_framework={WITH_CRS_NO_MRTS_FRAMEWORK_SHA}", "expected_framework=<locked-framework>"),
-            ("wrong Framework context pin", f"EXPECTED_FRAMEWORK_REVISION: {WITH_CRS_NO_MRTS_FRAMEWORK_SHA}", "EXPECTED_FRAMEWORK_REVISION: " + "0" * 40),
-            ("missing Framework context pin", f"EXPECTED_FRAMEWORK_REVISION: {WITH_CRS_NO_MRTS_FRAMEWORK_SHA}", "UNREVIEWED_REVISION: " + WITH_CRS_NO_MRTS_FRAMEWORK_SHA),
-            ("literal normalized context pin", f"EXPECTED_FRAMEWORK_REVISION: {WITH_CRS_NO_MRTS_FRAMEWORK_SHA}", "EXPECTED_FRAMEWORK_REVISION: <locked-framework>"),
-        ]
-        for name, original, replacement in mutations:
-            case_id = "offline.sonar-native-ci.workflow-negative." + name.lower().replace(" ", "-")
-            with self.subTest(name=name, inventory_case_id=case_id):
-                self.assertIn(original, text)
-                self.assertNotEqual(sonar_native_pr_secret_errors(text.replace(original, replacement, 1)), [])
 
-    def test_native_sonar_action_updates_require_matching_canonical_lock(self) -> None:
-        text = self.workflow("sonar-native-security.yml")
-        original = locked_action_reference_with_version("SonarSource/sonarqube-scan-action")
-        replacement = "SonarSource/sonarqube-scan-action@" + "a" * 40 + " # v99.0.0"
-        self.assertNotEqual(sonar_native_pr_secret_errors(text.replace(original, replacement)), [])
-        with tempfile.TemporaryDirectory() as temporary:
-            lock = Path(temporary) / "security-tools.lock.yml"
-            value = yaml.safe_load(LOCK_PATH.read_text())
-            value["pinned_actions"]["SonarSource/sonarqube-scan-action"].update({"commit_sha": "a" * 40, "version": "v99.0.0"})
-            lock.write_text(yaml.safe_dump(value))
-            from unittest.mock import patch
-            with patch.dict(globals(), LOCK_PATH=lock):
-                self.assertEqual(sonar_native_pr_secret_errors(text.replace(original, replacement)), [])
-                self.assertNotEqual(sonar_native_pr_secret_errors(text), [])
 
-    def test_native_sonar_retry_reuses_successful_sdk_identity(self) -> None:
-        text = self.workflow("sonar-native-security.yml")
-        workflow = yaml.load(text, Loader=yaml.BaseLoader)
-        sdk, native = workflow["jobs"]["sdk"], workflow["jobs"]["native"]
-        self.assertEqual(sdk["outputs"], {
-            "artifact_id": "${{ steps.upload-sdk.outputs.artifact-id }}",
-            "producer_root": "${{ steps.prepare-sdk.outputs.producer_root }}",
-        })
-        prepare = next(step for step in sdk["steps"] if step.get("id") == "prepare-sdk")
-        self.assertIn('printf \'producer_root=%s\\n\' "$NATIVE_CI_ROOT" >> "$GITHUB_OUTPUT"', prepare["run"])
-        root_template = workflow["env"]["NATIVE_CI_ROOT"].replace("${{ github.run_id }}", "123")
-        successful_sdk = {"producer_root": root_template.replace("${{ github.run_attempt }}", "1"),
-                          "artifact_id": "456"}
-        retry_global_root = root_template.replace("${{ github.run_attempt }}", "2")
-        download = next(step for step in native["steps"] if str(step.get("uses", "")).startswith("actions/download-artifact@"))
-        references = {"root": native["env"]["NATIVE_CI_ROOT"], "artifact": download["with"]["artifact-ids"]}
-        resolved = {name: successful_sdk[expression.removeprefix("${{ needs.sdk.outputs.").removesuffix(" }}")]
-                    for name, expression in references.items()}
-        self.assertEqual(resolved, {"root": successful_sdk["producer_root"], "artifact": "456"})
-        self.assertNotEqual(resolved["root"], retry_global_root)
-        self.assertEqual(download["with"]["merge-multiple"], "true")
-        self.assertNotIn("name", download["with"])
-        self.assertNotIn("run-id", download["with"])
-        self.assertEqual(sonar_native_pr_secret_errors(text), [])
 
-    def test_sonar_secret_contract_rejects_global_token(self) -> None:
-        text = self.workflow("sonarqube.yml")
-        unsafe = text.replace("permissions: {}", "env:\n  SONAR_TOKEN: '${{ secrets.SONAR_TOKEN }}'\n\npermissions: {}", 1)
-        self.assertNotEqual(sonar_pr_secret_errors(unsafe), [])
 
-    def test_sonar_secret_contract_rejects_secret_in_shell(self) -> None:
-        text = self.workflow("sonarqube.yml")
-        unsafe = text.replace("          set -euo pipefail", "          set -euo pipefail\n          echo '${{ secrets.SONAR_TOKEN }}'", 1)
-        self.assertNotEqual(sonar_pr_secret_errors(unsafe), [])
 
-    def test_sonar_secret_contract_rejects_other_action(self) -> None:
-        text = self.workflow("sonarqube.yml")
-        workflow = yaml.load(text, Loader=yaml.BaseLoader)
-        scanner = next(step for step in workflow["jobs"]["analysis"]["steps"] if step.get("id") == "scan")
-        scanner["uses"] = "unknown/scanner@" + "a" * 40
-        unsafe = yaml.safe_dump(workflow)
-        self.assertNotEqual(sonar_pr_secret_errors(unsafe), [])
 
-    def test_sonar_standard_matrix_keeps_full_parent_scope(self) -> None:
-        text = self.workflow("sonarqube.yml")
-        self.assertEqual(sonar_pr_secret_errors(text), [])
-        workflow = yaml.load(text, Loader=yaml.BaseLoader)
-        scanner = next(step for step in workflow["jobs"]["analysis"]["steps"] if step.get("id") == "scan")
-        args = scanner["with"]["args"]
-        self.assertIn("-Dsonar.projectKey=${{ matrix.project }}", args)
-        self.assertIn("-Dsonar.cfamily.reportingCppStandardOverride=c++${{ matrix.cpp }}", args)
-        self.assertNotRegex(args, r"-D(?:sonar\.(?:sources|tests|inclusions|exclusions)|project\.settings)=")
-        self.assertNotIn("projectBaseDir", scanner["with"])
-        self.assertNotIn("run-sonar-coverage.py", text)
-        self.assertNotIn("ON_DEMAND_TESTS", text)
-        self.assertNotIn("unittest", text)
-        self.assertNotIn("go test", text)
-        self.assertNotIn("check-common-helpers.sh", text)
-        self.assertIn("ci/checks/analysis/check-sonar-scope.py", text)
-        self.assertIn("-Dsonar.qualitygate.wait=true", args)
 
-    def test_sonar_standard_matrix_rejects_decisive_higher_standards(self) -> None:
-        text = self.workflow("sonarqube.yml")
-        self.assertNotEqual(sonar_pr_secret_errors(text.replace("advisory: true", "advisory: false", 1)), [])
 
-    def test_sonar_standard_matrix_rejects_context_overrides(self) -> None:
-        text = (WORKFLOWS / "sonarqube.yml").read_text(encoding="utf-8")
-        self.assertEqual(sonar_pr_secret_errors(text), [])
-        for index in range(3):
-            with self.subTest(matrix_index=index):
-                workflow = yaml.load(text, Loader=yaml.BaseLoader)
-                variant = workflow["jobs"]["analysis"]["strategy"]["matrix"]["include"][index]
-                self.assertNotIn("branch_args", variant)
-                variant["branch_args"] = "-Dsonar.branch.name=master"
-                mutated = yaml.safe_dump(workflow)
-                self.assertNotEqual(mutated, text)
-                self.assertNotEqual(sonar_pr_secret_errors(mutated), [])
-        for parameter in ("branch.name", "branch.target", "pullrequest.key", "pullrequest.branch", "pullrequest.base"):
-            with self.subTest(parameter=parameter):
-                workflow = yaml.load(text, Loader=yaml.BaseLoader)
-                scanner = next(step for step in workflow["jobs"]["analysis"]["steps"] if step.get("id") == "scan")
-                original = scanner["with"]["args"]
-                scanner["with"]["args"] = original + f" -Dsonar.{parameter}=unrelated"
-                self.assertNotEqual(scanner["with"]["args"], original)
-                mutated = yaml.safe_dump(workflow)
-                self.assertNotEqual(mutated, text)
-                self.assertNotEqual(sonar_pr_secret_errors(mutated), [])
 
-    def test_sonar_secret_contract_rejects_alternate_secret_access(self) -> None:
-        text = self.workflow("sonarqube.yml")
-        for expression in ("secrets['OTHER']", "secrets [ 'OTHER' ]", "toJSON(secrets)"):
-            with self.subTest(expression=expression):
-                unsafe = text.replace(
-                    "          set -euo pipefail",
-                    "          set -euo pipefail\n          echo '${{ " + expression + " }}'",
-                    1,
-                )
-                self.assertNotEqual(sonar_pr_secret_errors(unsafe), [])
 
     def test_cleanup_jobs_do_not_checkout_or_execute_project_code(self) -> None:
         for workflow_name in ("cleanup-artifacts.yml", "test-full-smoke-sequential.yml"):
@@ -3147,8 +2983,10 @@ jobs:
         for name, candidate_status, output, expected_status in cases:
             with self.subTest(name=name), tempfile.TemporaryDirectory() as raw:
                 root = Path(raw)
-                mock_bin = root / "bin"; mock_bin.mkdir()
-                namespace_root = root / "namespace parents"; namespace_root.mkdir()
+                mock_bin = root / "bin"
+                mock_bin.mkdir()
+                namespace_root = root / "namespace parents"
+                namespace_root.mkdir()
                 created_paths = root / "created-paths.log"
                 sudo_log = root / "sudo.log"
                 mock_sudo = mock_bin / "sudo"
@@ -3221,9 +3059,10 @@ jobs:
         self.assertEqual(submodule_publisher_token_errors(workflow), [])
         self.assertEqual(job_if_expression(resolver), SUBMODULE_RESOLVER_GATE)
         self.assertEqual(resolver.count(SUBMODULE_VALIDATE_ONLY_CHECKOUT_REF), 1)
-        self.assertEqual(validator.count(SUBMODULE_VALIDATE_ONLY_CHECKOUT_REF), 1)
+        self.assertEqual(validator.count(SUBMODULE_RESOLVED_PARENT_CHECKOUT_REF), 1)
         self.assertIn("github.ref == 'refs/heads/master'", resolver)
         self.assertIn("github.event.repository.default_branch == 'master'", resolver)
+        self.assertIn("github.ref == 'refs/heads/rust'", resolver)
         self.assertIn("github.event.repository.fork == false", resolver)
         self.assertIn("remote_ref_count", resolver)
         self.assertIn('if [ "$remote_ref_count" != "1" ]; then', resolver)
@@ -3436,8 +3275,10 @@ namespace_status=0
 
         with tempfile.TemporaryDirectory() as temporary_directory:
             temporary_root = Path(temporary_directory)
-            mock_bin = temporary_root / "bin"; mock_bin.mkdir()
-            namespace_root = temporary_root / "namespace-parents"; namespace_root.mkdir()
+            mock_bin = temporary_root / "bin"
+            mock_bin.mkdir()
+            namespace_root = temporary_root / "namespace-parents"
+            namespace_root.mkdir()
             sudo_log = temporary_root / "sudo.log"
             created_paths = temporary_root / "created-paths.log"
             mock_sudo = mock_bin / "sudo"
@@ -3799,17 +3640,56 @@ namespace_status=0
                 "true",
             ),
             "scheduled run admitted through manual test gate": (
-                SUBMODULE_VALIDATE_ONLY_EVENT,
-                "github.event_name == 'schedule' && "
-                "github.event.inputs.validate_only == 'true'",
+                "github.event_name == 'workflow_dispatch'",
+                "github.event_name == 'schedule'",
             ),
             "resolver validates default branch instead of dispatched SHA": (
                 SUBMODULE_VALIDATE_ONLY_CHECKOUT_REF,
                 "ref: ${{ github.event.repository.default_branch }}",
             ),
             "resolver activation omits hosted-proof constraints": (
-                f'if [ "${{{{ {SUBMODULE_VALIDATE_ONLY_MANUAL_PREDICATE} }}}}" = true ]; then',
+                'if [ "${{ steps.route.outputs.validation_only }}" = true ]; then',
                 f'if [ "${{{{ {SUBMODULE_VALIDATE_ONLY_EVENT} }}}}" = true ]; then',
+            ),
+            "protected rust removed from validate_only allowlist": (
+                SUBMODULE_VALIDATE_ONLY_PROTECTED_RUST,
+                "false",
+            ),
+            "rust gate admits an arbitrary branch": (
+                "github.ref == 'refs/heads/rust'",
+                "github.ref == 'refs/heads/arbitrary-updater'",
+            ),
+            "route bypasses the official repository": (
+                '[ "$GITHUB_REPOSITORY" != Easton97-Jens/ModSecurity-conector ]',
+                '[ "$GITHUB_REPOSITORY" = Easton97-Jens/ModSecurity-conector ]',
+            ),
+            "route admits an unprotected rust validation": (
+                '[ "$REF_PROTECTED" != true ]',
+                '[ "$REF_PROTECTED" = true ]',
+            ),
+            "route does not bind the run attempt": (
+                '[[ "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]',
+                '[[ "$GITHUB_RUN_ATTEMPT" =~ [1-9][0-9]* ]]',
+            ),
+            "validator or publisher follows a mutable Parent ref": (
+                SUBMODULE_RESOLVED_PARENT_CHECKOUT_REF,
+                "ref: ${{ github.event.repository.default_branch }}",
+            ),
+            "downstream Parent identity comes from the Framework candidate": (
+                "RESOLVED_PARENT_SHA: ${{ needs.resolve-submodule-update.outputs.parent_sha }}",
+                "RESOLVED_PARENT_SHA: ${{ needs.resolve-submodule-update.outputs.candidate_sha }}",
+            ),
+            "Parent capture drops the dispatched SHA binding": (
+                '[ "$parent_sha" != "$GITHUB_SHA" ]',
+                '[ "$parent_sha" = "$GITHUB_SHA" ]',
+            ),
+            "rust publisher permits an existing draft branch": (
+                "            master:1:true)",
+                "            master:1:true|rust:1:true)",
+            ),
+            "rust publisher permits a lease-bound update": (
+                "            master:B)",
+                "            master:B|rust:B)",
             ),
             "validate_only does not force existing gitlink validation": (
                 'if [ "$validation_only" = true ]; then\n'
@@ -3939,7 +3819,7 @@ namespace_status=0
         self.assertIn("CANDIDATE_SHA", publisher)
         self.assertIn("CURRENT_GITLINK_SHA", publisher)
         self.assertIn("MASTER_OLD_SHA", publisher)
-        self.assertIn("Parent master Framework gitlink changed after resolution", publisher)
+        self.assertIn("Parent base Framework gitlink changed after resolution", publisher)
         self.assertIn("PR_MARKER", publisher)
         self.assertIn("--draft", publisher)
         self.assertIn(".auto_merge", publisher)
@@ -3994,7 +3874,7 @@ namespace_status=0
             'git merge-base --is-ancestor "$pr_merge_sha" "origin/$DEFAULT_BRANCH"',
         ):
             self.assertIn(required_check, merged_guard.group(0))
-        merged_state = re.search(r"(?ms)^            0:true\)\n(.*?)^              ;;", publisher)
+        merged_state = re.search(r"(?ms)^            master:0:true\)\n(.*?)^              ;;", publisher)
         self.assertIsNotNone(merged_state)
         assert merged_state is not None
         self.assertNotIn("require_single_updater_commit", merged_state.group(1))
@@ -4002,7 +3882,14 @@ namespace_status=0
         self.assertIn("require_single_updater_commit", publisher)
         self.assertIn("git rev-list --reverse", publisher)
         self.assertIn("read_matching_merged_pr", publisher)
-        self.assertIn('case "$OPEN_PR_COUNT:$UPDATE_BRANCH_PRESENT" in', publisher)
+        self.assertIn('case "$DEFAULT_BRANCH:$OPEN_PR_COUNT:$UPDATE_BRANCH_PRESENT" in', publisher)
+        self.assertIn("master:0:false|rust:0:false)", publisher)
+        self.assertIn("master:1:true)", publisher)
+        self.assertIn("master:0:true)", publisher)
+        self.assertIn('case "$DEFAULT_BRANCH:$BRANCH_STATE" in', publisher)
+        self.assertIn("master:A|rust:A)", publisher)
+        self.assertIn("master:B)", publisher)
+        self.assertIn("master:C)", publisher)
         self.assertIn("BRANCH_STATE=A", publisher)
         self.assertIn("BRANCH_STATE=B", publisher)
         self.assertIn("BRANCH_STATE=C", publisher)
@@ -4093,11 +3980,11 @@ namespace_status=0
         self.assertIn("Submodule resolver output is missing or malformed", outcome)
         self.assertIn("Submodule resolver changed output is missing or unexpected", outcome)
         self.assertIn(
-            "The Framework submodule already points to the reviewed current master commit. No branch, commit, or pull request was created or modified.",
+            "The Framework submodule already points to the reviewed current official Framework branch commit. No branch, commit, or pull request was created or modified.",
             outcome,
         )
         self.assertIn(
-            "Das Framework-Submodule zeigt bereits auf den geprüften aktuellen Master-Commit. Es wurde kein Branch, Commit oder Pull Request erstellt oder verändert.",
+            "Das Framework-Submodule zeigt bereits auf den geprüften aktuellen offiziellen Framework-Branch-Commit. Es wurde kein Branch, Commit oder Pull Request erstellt oder verändert.",
             outcome,
         )
         self.assertNotIn("GH_TOKEN", outcome)

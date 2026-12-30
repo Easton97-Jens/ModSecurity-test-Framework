@@ -9,9 +9,15 @@ from unittest.mock import patch
 from modsecurity_test_framework import haproxy_h2_bundle as bundle
 from modsecurity_test_framework.connector_context import connector_root, test_root, load_source
 from modsecurity_connector_tests import test_haproxy_h2_acceptance as htx_tests
-from modsecurity_connector_tests import test_haproxy_spop_h2_acceptance as spop_tests
 from connector_suite.adapters.haproxy.harness import haproxy_h2_acceptance as htx
-from connector_suite.adapters.haproxy.harness import haproxy_spop_h2_acceptance as spop
+
+
+class H2RetiredProfileTests(unittest.TestCase):
+    def test_retired_profile_is_rejected_before_adapter_import(self):
+        with patch.object(bundle.importlib, "import_module") as importer:
+            with self.assertRaisesRegex(ValueError, "unknown H2 profile"):
+                bundle._adapter("haproxy_spop_htx_h2")
+            importer.assert_not_called()
 
 
 class H2BundleTests(unittest.TestCase):
@@ -31,7 +37,6 @@ class H2BundleTests(unittest.TestCase):
         self.identity_patch.start()
         self.addCleanup(self.identity_patch.stop)
         self.builder = load_source(self.framework / "ci/provisioning/prepare-haproxy-h2-test-build.py")
-        self.spop_builder = load_source(self.framework / "ci/provisioning/prepare-haproxy-spop-h2-test-build.py")
         self.manifests = self.build_manifests()
 
     def write(self, path, value):
@@ -59,88 +64,40 @@ class H2BundleTests(unittest.TestCase):
                     "production_filter_sha256": self.builder.digest(product), "observed_filter_sha256": self.builder.digest(observed)}
         path = build / "h2-test-build.json"
         self.write(path, manifest)
-        sbuild = self.root / "spop-build"
-        source = self.parent / "connectors/haproxy"
-        materialized = sbuild / "source/connectors/haproxy"
-        before = {str(p.relative_to(source)): self.builder.digest(p) for p in source.rglob("*") if p.is_file() and not p.is_symlink()}
-        observed_hashes = {}
-        for name, transform in (("haproxy_spop_response_companion_backend.c", self.spop_builder.observe_backend),
-                                ("haproxy_modsecurity_binding.c", self.spop_builder.observe_binding),
-                                (self.spop_builder.runtime_observer_source(source / "src"),
-                                 self.spop_builder.observe_runtime)):
-            target = materialized / "src" / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(transform((source / "src" / name).read_text()))
-            observed_hashes["src/" + name] = self.builder.digest(target)
-        sbinary = sbuild / "build/haproxy-spoa-runtime/haproxy-modsecurity-spoa"
-        sbinary.parent.mkdir(parents=True)
-        sbuild.chmod(0o700)
-        sbinary.write_bytes(b"unit SPOP artifact; never executed")
-        smanifest = {"test_only_observer": True, "parent_sha": self.identities["parent_sha"],
-                     "framework_sha": self.identities["framework_sha"], "production_source_sha256": before,
-                     "observer_source_sha256": self.builder.digest(self.framework / "ci/provisioning/prepare-haproxy-spop-h2-test-build.py"),
-                     "observed_source_sha256": observed_hashes, "binary": str(sbinary), "binary_sha256": self.builder.digest(sbinary),
-                     "modsecurity_library": str(library), "modsecurity_library_sha256": self.builder.digest(library),
-                     "shared_source_sha256": {str(p.relative_to(self.parent)): self.builder.digest(p) for p in
-                        [*(self.parent / "common").rglob("*.c"), *(self.parent / "common").rglob("*.h"),
-                         self.parent / "connectors/profile_registry.c", self.parent / "connectors/profile_registry.h"]}}
-        spath = sbuild / "spop-h2-test-build.json"
-        self.write(spath, smanifest)
-        return {"haproxy": path, "spoa": spath}
+        return {"haproxy": path}
 
     def fixture(self, profile="haproxy_htx_h2"):
         root = self.root / profile
         root.mkdir(mode=0o700)
         case = root / "allow"
         case.mkdir(mode=0o700)
-        if profile == "haproxy_htx_h2":
-            values = htx_tests.ReaderContractTests().fixture()
-            wire, access, native, common, upstream, cleanup = values[1:7]
-            wire["tls_version"] = "TLSv1.3"
-            config = htx.configuration(case, 8443, 8080, False)
-            roles = {"master_pid": 101, "worker_pid": 102, "master_uid": 0, "worker_uid": 65534, "master_starttime": "101", "worker_starttime": "102",
-                     "run_id": "unit", "case": "allow", "profile": profile}
-            (case / "configtest.stdout").write_text("")
-            (case / "configtest.stderr").write_text("")
-            (case / "common.jsonl").write_text("".join(json.dumps(value) + "\n" for value in common))
-            manifests = {"haproxy": self.manifests["haproxy"]}
-            socket_root = None
-        else:
-            values = spop_tests.SPOPHTTP2AcceptanceTests().fixture()
-            wire, access, native, agent, decisions, upstream, cleanup = values[1:]
-            wire, access, upstream = [json.loads(json.dumps(value).replace("/acceptance/spop-allow/", "/acceptance/unit-allow/")) for value in (wire, access, upstream)]
-            socket_root = self.root / "s"
-            config = spop.configuration(case, 8443, 8080, 9000, socket_root / "allow/m.sock", False)
-            (case / "spoe.cfg").write_text(spop.spoe_configuration())
-            (case / "agent.conf").write_text(spop.agent_configuration(case, 9000, socket_root / "allow/m.sock"))
-            (case / "agent.log").write_text(agent + "\n")
-            (case / "decision.jsonl").write_text("".join(json.dumps(value) + "\n" for value in decisions))
-            (case / "config-check.log").write_text("")
-            roles = {"run_id": "unit", "case": "allow", "profile": profile,
-                     "processes": {name: {"pid": pid, "uid": bundle.os.geteuid(), "ppid": 99, "state": "S", "starttime": str(pid)}
-                                   for name, pid in (("agent", 101), ("haproxy", 102))}}
-            manifests = self.manifests
+        values = htx_tests.ReaderContractTests().fixture()
+        wire, access, native, common, upstream, cleanup = values[1:7]
+        wire["tls_version"] = "TLSv1.3"
+        config = htx.configuration(case, 8443, 8080, False)
+        roles = {"master_pid": 101, "worker_pid": 102, "master_uid": 0, "worker_uid": 65534, "master_starttime": "101", "worker_starttime": "102",
+                 "run_id": "unit", "case": "allow", "profile": profile}
+        (case / "configtest.stdout").write_text("")
+        (case / "configtest.stderr").write_text("")
+        (case / "common.jsonl").write_text("".join(json.dumps(value) + "\n" for value in common))
+        manifests = {"haproxy": self.manifests["haproxy"]}
+        socket_root = None
         self.write(case / "wire.json", wire)
         (case / "access.log").write_text("".join(json.dumps(value) + "\n" for value in access))
         (case / "native.log").write_text(native + "\n")
         self.write(case / "upstream.json", upstream)
         self.write(case / "cleanup.json", cleanup)
         self.write(case / "roles.json", roles)
-        self.write(case / "preflight/status.json", {"status": "PASS", "connector": "haproxy", "evidence_kind": "preflight", "profile": "haproxy-htx" if profile == "haproxy_htx_h2" else "haproxy-spoe-spop-h2"})
+        self.write(case / "preflight/status.json", {"status": "PASS", "connector": "haproxy", "evidence_kind": "preflight", "profile": "haproxy-htx"})
         (case / "haproxy.cfg").write_text(config)
-        (case / "rules.conf").write_text(bundle.rendered_rules(
-            self.framework, "allow", companion=profile == "haproxy_spop_htx_h2"))
+        (case / "rules.conf").write_text(bundle.rendered_rules(self.framework, "allow"))
         hashes = bundle.case_evidence_hashes(case, profile)
         proof = bundle._case_proof(case, profile, "allow", "unit", self.framework, hashes, str(socket_root) if socket_root else None)
         self.write(case / "result.json", proof)
         hmanifest = json.loads(self.manifests["haproxy"].read_text())
         report = {"status": "PASS", "run_id": "unit", "results": [proof]}
-        if profile == "haproxy_htx_h2":
-            report.update(profile="haproxy-native-htx", parent_sha=self.identities["parent_sha"], framework_sha=self.identities["framework_sha"],
-                          mrts_sha=self.identities["mrts_sha"], binary_sha256=hmanifest["binary_sha256"], build_manifest_sha256=bundle.digest(self.manifests["haproxy"].read_bytes()))
-        else:
-            report.update(profile="haproxy-spop-htx-h2", source_revisions={"parent": self.identities["parent_sha"], "framework": self.identities["framework_sha"]},
-                          driver_sha256=bundle.digest((self.framework / "connector_suite/adapters/haproxy/harness/haproxy_spop_h2_acceptance.py").read_bytes()))
+        report.update(profile="haproxy-native-htx", parent_sha=self.identities["parent_sha"], framework_sha=self.identities["framework_sha"],
+                      mrts_sha=self.identities["mrts_sha"], binary_sha256=hmanifest["binary_sha256"], build_manifest_sha256=bundle.digest(self.manifests["haproxy"].read_bytes()))
         self.write(root / "report.json", report)
         bundle.produce_bundle(root, profile=profile, run_id="unit", parent=self.parent, framework=self.framework,
                               build_manifests=manifests, socket_root=socket_root)
@@ -170,7 +127,7 @@ class H2BundleTests(unittest.TestCase):
         receipt["report_sha256"] = bundle.digest((root / "report.json").read_bytes())
         self.write(root / bundle.RECEIPT, receipt)
 
-    def test_closed_original_proofs_and_schema_for_both_profiles(self):
+    def test_closed_original_proofs_and_schema_for_htx_profile(self):
         schema = json.loads((self.framework / "tests/schemas/haproxy-h2-bundle.schema.json").read_text())
         for profile in bundle.PROFILES:
             root = self.fixture(profile)
@@ -234,7 +191,7 @@ class H2BundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "effective H2"):
             self.validate(root)
 
-    def test_resealed_entity_and_end_stream_corruption_rejected_for_both_profiles(self):
+    def test_resealed_entity_and_end_stream_corruption_rejected_for_htx_profile(self):
         def unterminated(value):
             for row in value["terminal"].values():
                 row["flags"] = 0
@@ -270,12 +227,8 @@ class H2BundleTests(unittest.TestCase):
                          "failed_returncode": lambda value: value["process_returncodes"].update(haproxy=1),
                          "forced_returncode": lambda value: value["process_returncodes"].update(haproxy=-9),
                          "unknown_field": lambda value: value.update(foreign=True)}
-            if profile == "haproxy_htx_h2":
-                mutations.update(master_live=lambda value: value.update(master_stopped=False),
-                                 workers_live=lambda value: value.update(bound_workers_running=[99999]))
-            else:
-                mutations.update(agent_failed=lambda value: value["process_returncodes"].update(agent=1),
-                                 socket_live=lambda value: value.update(socket_removed=False))
+            mutations.update(master_live=lambda value: value.update(master_stopped=False),
+                             workers_live=lambda value: value.update(bound_workers_running=[99999]))
             for label, mutate in mutations.items():
                 with self.subTest(profile=profile, mutation=label):
                     value=json.loads(original);mutate(value);self.write(path, value);self.reseal(root)
@@ -287,24 +240,16 @@ class H2BundleTests(unittest.TestCase):
         for profile in bundle.PROFILES:
             root = self.fixture(profile);path = root / "allow/roles.json";original = path.read_bytes()
             changes = []
-            if profile == "haproxy_htx_h2":
-                for name in ("master_pid", "worker_pid"):
-                    changes.extend((name, value) for value in (-1, 0, 1, True))
-                for name in ("master_starttime", "worker_starttime"):
-                    changes.extend((name, value) for value in ("0", "-1", "", 1, "１", "1" * 21))
-            else:
-                for role in ("agent", "haproxy"):
-                    changes.extend(((role, "pid"), value) for value in (-1, 0, 1, True))
-                    changes.extend(((role, "starttime"), value) for value in ("0", "-1", "", 1, "１", "1" * 21))
+            for name in ("master_pid", "worker_pid"):
+                changes.extend((name, value) for value in (-1, 0, 1, True))
+            for name in ("master_starttime", "worker_starttime"):
+                changes.extend((name, value) for value in ("0", "-1", "", 1, "１", "1" * 21))
             for field, invalid in changes:
                 with self.subTest(profile=profile, field=field, invalid=invalid):
                     value = json.loads(original)
-                    if profile == "haproxy_htx_h2":
-                        value[field] = invalid
-                    else:
-                        value["processes"][field[0]][field[1]] = invalid
+                    value[field] = invalid
                     self.write(path, value);self.reseal(root)
-                    expected = "native HTX process roles" if profile == "haproxy_htx_h2" else "observed SPOP process identity"
+                    expected = "native HTX process roles"
                     with self.assertRaisesRegex(ValueError, expected):
                         self.validate(root, profile)
                     path.write_bytes(original);self.reseal(root)
@@ -342,24 +287,6 @@ class H2BundleTests(unittest.TestCase):
         for run in ("../escape", "foreign id", "x"*129):
             with self.assertRaises(ValueError):bundle.validate_run_id(run)
 
-
-class H2SPOPOwnerObserverAnchorTests(unittest.TestCase):
-    def test_owner_observer_preserves_following_native_match_writer(self):
-        builder = load_source(test_root() / "ci/provisioning/prepare-haproxy-spop-h2-test-build.py")
-        tail = "\n        if (context->success) { native_match_writer(); }\n        break;"
-        source = "case RESPONSE_EOS:\n" + builder.RUNTIME_OBSERVER_ANCHOR + tail
-        observed = builder.observe_runtime(source)
-        self.assertEqual(observed.count("event=owner_eos"), 1)
-        self.assertTrue(observed.endswith(tail))
-        self.assertLess(observed.index("event=owner_eos"), observed.index("native_match_writer"))
-        self.assertEqual(observed.count(builder.RUNTIME_OBSERVER_ANCHOR), 1)
-
-    def test_owner_observer_rejects_missing_or_ambiguous_eos_anchor(self):
-        builder = load_source(test_root() / "ci/provisioning/prepare-haproxy-spop-h2-test-build.py")
-        for source in ("", builder.RUNTIME_OBSERVER_ANCHOR.replace("== 0", "!= 0"),
-                       builder.RUNTIME_OBSERVER_ANCHOR * 2):
-            with self.subTest(source=source), self.assertRaisesRegex(ValueError, "owner EOS observer anchor"):
-                builder.observe_runtime(source)
 
 
 class H2SourceGitBoundaryTests(unittest.TestCase):

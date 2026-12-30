@@ -33,7 +33,6 @@ FULL_MATRIX_PREPARE_CASE="${FULL_MATRIX_PREPARE_CASE:-action_allow_phase1_pass}"
 FULL_MATRIX_TRUNCATE_MANIFEST="${FULL_MATRIX_TRUNCATE_MANIFEST:-1}"
 FULL_MATRIX_SKIP_REPORTS="${FULL_MATRIX_SKIP_REPORTS:-0}"
 FULL_MATRIX_PORT_PLANNER="$SCRIPT_DIR/plan_full_matrix_ports.py"
-HAPROXY_SPOA_PORT_OFFSET="${HAPROXY_SPOA_PORT_OFFSET:-12000}"
 HAPROXY_BACKEND_PORT_OFFSET="${HAPROXY_BACKEND_PORT_OFFSET:-24000}"
 matrix_completion_wait_timeout="${VERIFIED_RUN_FULL_MATRIX_JOB_TIMEOUT_SECONDS:-3600}"
 print_effective_parallelism=0
@@ -407,9 +406,8 @@ shared_connector_ready() {
                 [ -f "${MRTS_NATIVE_NGINX_MODSECURITY_LIB_DIR:-${MODSECURITY_LIB_DIR:-}}/libmodsecurity.so" ]
             ;;
         haproxy)
-            [ -x "${HAPROXY_BIN:-}" ] &&
-                [ -x "${SPOA_RUNTIME_BIN:-}" ] &&
-                [ -f "${MODSECURITY_BINDING_DIR:-}/paths.env" ]
+            # This legacy matrix cannot admit a Rust native-HTX build review.
+            return 1
             ;;
         *) return 1 ;;
     esac
@@ -523,7 +521,6 @@ write_matrix_port_plan() {
     esac
     set -- "$PYTHON" "$FULL_MATRIX_PORT_PLANNER" \
         --port-span "$FULL_MATRIX_PORT_SPAN" \
-        --haproxy-spoa-offset "$HAPROXY_SPOA_PORT_OFFSET" \
         --haproxy-backend-offset "$HAPROXY_BACKEND_PORT_OFFSET"
     for connector in $FULL_MATRIX_CONNECTORS; do
         case_count=$(matrix_case_count "$connector") || return $?
@@ -673,23 +670,8 @@ run_job() {
             rc=$?
             ;;
         0:haproxy)
-            env $common_env \
-                TMP_ROOT="$job_tmp_root" \
-                LOG_ROOT="$job_log_root" \
-                RESULTS_DIR="$results_dir" \
-                HAPROXY_TEST_PORT="$port" \
-                TEST_BACKEND_PORT=$((port + 500)) \
-                HAPROXY_SPOA_PORT_OFFSET="$HAPROXY_SPOA_PORT_OFFSET" \
-                HAPROXY_BACKEND_PORT_OFFSET="$HAPROXY_BACKEND_PORT_OFFSET" \
-                HAPROXY_RUNTIME_BUILD_DIR="${HAPROXY_RUNTIME_BUILD_DIR:-$SHARED_BUILD_ROOT/haproxy-runtime-build}" \
-                HAPROXY_RUNTIME_DIR="${HAPROXY_RUNTIME_DIR:-$SHARED_BUILD_ROOT/haproxy-runtime/haproxy}" \
-                HAPROXY_BIN="${HAPROXY_BIN:-}" \
-                SPOA_RUNTIME_BIN="${SPOA_RUNTIME_BIN:-}" \
-                MODSECURITY_BINDING_DIR="${MODSECURITY_BINDING_DIR:-}" \
-                LOG_DIR="$job_log_root/haproxy-runtime" \
-                RUNTIME_BASE="$job_build_root/haproxy-runtime-cases" \
-                make -C "$CONNECTOR_ROOT" smoke-haproxy >> "$run_log" 2>&1
-            rc=$?
+            echo "BLOCKED: legacy HAProxy matrix route is unavailable; use the reviewed Rust native-HTX caller" >> "$run_log"
+            rc=77
             ;;
         0:*)
             rc=2

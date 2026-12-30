@@ -152,21 +152,21 @@ class ApachePhysicalHostIOTests(unittest.TestCase):
         source = cls.work / "fixture.c"
         source.write_text(FIXTURE)
         def apr(*flags):
-            return shlex.split(subprocess.run(["rtk", "proxy", "apr-1-config", *flags],
+            return shlex.split(subprocess.run(["apr-1-config", *flags],
                 check=True, capture_output=True, text=True).stdout)
         cls.binary = cls.work / "fixture"
         accessor = cls.work / "existing-sdk-accessor.o"
         # Leave the compiler's default system include search untouched. An
         # explicit selected SDK tree is third-party code, not project source.
         sdk_headers = [] if include.resolve() == Path("/usr/include") else ["-isystem", str(include)]
-        accessor_command = ["rtk", "proxy", "c++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
+        accessor_command = ["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
             *sdk_headers, "-fPIC", "-c", str(source_path('ci/runtime/lifecycle/native-lifecycle-sdk.cpp', root=ROOT)),
             "-o", str(accessor)]
         accessor_result = subprocess.run(accessor_command, capture_output=True, text=True)
         if accessor_result.returncode:
             raise RuntimeError(accessor_result.stderr)
         library = os.environ.get("MODSECURITY_LIB_FILE", "/usr/lib/x86_64-linux-gnu/libmodsecurity.so")
-        command = ["rtk", "proxy", "cc", "-std=c17", "-Wall", "-Wextra", "-Werror", "-I", str(include),
+        command = ["cc", "-std=c17", "-Wall", "-Wextra", "-Werror", "-I", str(include),
             *apr("--includes", "--cppflags", "--cflags"), str(source), str(accessor), "-lstdc++", "-rdynamic", library,
             "-Wl,-rpath," + str(Path(library).parent), *apr("--link-ld", "--libs"), "-o", str(cls.binary)]
         result = subprocess.run(command, capture_output=True, text=True)
@@ -220,7 +220,7 @@ class ApachePhysicalHostIOTests(unittest.TestCase):
         return [json.loads(line) for line in path.read_text().splitlines()]
 
     def run_server(self, mode, *, admitted=True):
-        process = subprocess.Popen(["rtk", "proxy", str(self.binary), mode], env=self.environment(admitted),
+        process = subprocess.Popen([str(self.binary), mode], env=self.environment(admitted),
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(lambda: process.kill() if process.poll() is None else None)
         port = int(process.stdout.readline())
@@ -309,7 +309,7 @@ class ApachePhysicalHostIOTests(unittest.TestCase):
         self.assertIsNone(header["renderer_identity"])
 
     def test_unix_sockets_are_not_claimed_as_loopback_tcp_wire(self):
-        command = ["rtk", "proxy", "python3", "-c",
+        command = ["python3", "-c",
             "import socket; a,b=socket.socketpair(); a.sendall(b'HTTP/1.1 500 X\\r\\nContent-Length: 0\\r\\n\\r\\n'); b.recv(1024); a.close(); b.close()"]
         result = subprocess.run(command, env=self.environment(), capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -348,7 +348,7 @@ class ApachePhysicalHostIOTests(unittest.TestCase):
         output.unlink()
 
     def test_real_native_rule120016_separate_from_early_benign_rule(self):
-        process = subprocess.run(["rtk", "proxy", str(self.binary), "native-deny"], env=self.environment(),
+        process = subprocess.run([str(self.binary), "native-deny"], env=self.environment(),
             capture_output=True, text=True, timeout=10)
         self.assertEqual(process.returncode, 0, process.stderr)
         result = json.loads(process.stdout)
@@ -367,7 +367,7 @@ class ApachePhysicalHostIOTests(unittest.TestCase):
         self.assertFalse(observed[0]["raw_log_captured"])
 
     def test_benign_native_rule_does_not_invent_disruptive_output(self):
-        process = subprocess.run(["rtk", "proxy", str(self.binary), "native-allow"], env=self.environment(),
+        process = subprocess.run([str(self.binary), "native-allow"], env=self.environment(),
             capture_output=True, text=True, timeout=10)
         self.assertEqual(process.returncode, 0, process.stderr)
         observed = next(r for r in self.records() if r["kind"] == "native_intervention_return")
@@ -376,7 +376,7 @@ class ApachePhysicalHostIOTests(unittest.TestCase):
         self.assertIsNone(observed["native_status"])
 
     def run_native_control(self, mode):
-        process = subprocess.run(["rtk", "proxy", str(self.binary), mode], env=self.environment(),
+        process = subprocess.run([str(self.binary), mode], env=self.environment(),
             capture_output=True, text=True, timeout=10)
         self.assertEqual(process.returncode, 0, process.stderr)
         (self.directory / (mode + "-returns.json")).write_text(process.stdout)
@@ -424,7 +424,7 @@ class ApachePhysicalHostIOTests(unittest.TestCase):
                 self.assertEqual(row['transaction_id'], created['transaction_id'])
                 self.assertEqual(row['phase'], 4 if mode.startswith('response') else 2)
                 self.assertTrue(row['phase_is_append_boundary_not_process_execution'])
-                control = subprocess.run(['rtk', 'proxy', str(self.binary), 'native-buffer-' + mode],
+                control = subprocess.run([str(self.binary), 'native-buffer-' + mode],
                     env=self.environment(admitted=False), capture_output=True, text=True, timeout=10)
                 self.assertEqual(control.returncode, 0, control.stderr)
                 self.assertEqual(json.loads(control.stdout), result)
@@ -466,7 +466,7 @@ listener.close()
 """
         for admitted in (False, True):
             with self.subTest(admitted=admitted):
-                command = ["rtk", "proxy", "python3", "-c", code, operation]
+                command = ["python3", "-c", code, operation]
                 completed = subprocess.run(command, env=self.environment(admitted),
                     capture_output=True, text=True, timeout=10)
                 (self.directory / (operation + "-" + str(admitted) + "-process.json")).write_text(json.dumps({

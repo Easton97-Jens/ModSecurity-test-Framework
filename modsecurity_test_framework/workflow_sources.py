@@ -17,11 +17,9 @@ import stat
 import yaml
 from yaml.nodes import MappingNode, ScalarNode, SequenceNode
 from yaml.tokens import AliasToken, AnchorToken, TagToken
-from .sonar_diagnostics_contract import ACTION_PATH as SONAR_ACTION_PATH, scanner_step
 
 
 OWNER = "Easton97-Jens/ModSecurity-test-Framework/"
-PRIVATE_SONAR_CONTRACT_ERROR = "private Sonar call differs from its frozen complete contract"
 ACTION = re.compile(
     re.escape(OWNER)
     + r"(?P<path>\.github/actions/(?:connector-ci/[a-z0-9-]+/[a-z0-9-]+|connector-context))"
@@ -586,21 +584,6 @@ def _framework_action_path(uses, step, jobkey, steps, revision, workflow_name):
     return relative
 
 
-def _validate_private_sonar_step(step, lines, uses, jobkey, workflow_name):
-    """Preserve only the complete frozen Parent diagnostic role."""
-    value = yaml.load("".join(lines[step.start_mark.line:step.end_mark.line]), Loader=yaml.BaseLoader)
-    if isinstance(value, list) and len(value) == 1:
-        value = value[0]
-    if workflow_name != "sonarqube.yml" or jobkey.value != "analysis":
-        raise WorkflowSourceError(PRIVATE_SONAR_CONTRACT_ERROR)
-    try:
-        # The contract admits the current and, during a pin transition, the
-        # previous reviewed revision; every other mapping stays exact.
-        expected = scanner_step("parent", reference=uses)
-    except ValueError as error:
-        raise WorkflowSourceError(PRIVATE_SONAR_CONTRACT_ERROR) from error
-    if value != expected:
-        raise WorkflowSourceError(PRIVATE_SONAR_CONTRACT_ERROR)
 
 
 def _job_output_edit(job, step, lines, outputs):
@@ -625,15 +608,9 @@ def _job_action_edits(
     steps = _field(job, "steps")
     if not isinstance(steps, SequenceNode):
         return []
-    if sum((_scalar(step, "uses") or "").startswith(OWNER + SONAR_ACTION_PATH)
-           for step in steps.value) > 1:
-        raise WorkflowSourceError("private Sonar role must occur only once")
     for step in steps.value:
         uses = _scalar(step, "uses") or ""
         if not uses.startswith(OWNER):
-            continue
-        if uses.startswith(OWNER + SONAR_ACTION_PATH):
-            _validate_private_sonar_step(step, lines, uses, jobkey, workflow_name)
             continue
         relative = _framework_action_path(
             uses, step, jobkey, steps, framework_revision, workflow_name

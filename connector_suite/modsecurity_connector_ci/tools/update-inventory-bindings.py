@@ -2,6 +2,7 @@
 
 Run with explicit TEST_ROOT and the Framework package on PYTHONPATH. The default
 is --check; --apply is an explicit local maintenance write, never activation.
+--inventory selects only canonical legacy or Rust metadata, never execution.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from modsecurity_test_framework.connector_context import test_root
 from modsecurity_connector_ci.lib import active_test_inventory as inventory
 
 INVENTORY = "connector_suite/config/testing/active-cases.json"
+AUTHORING_INVENTORIES = (INVENTORY, inventory.products.RUST_INVENTORY_PATH)
 SOURCE_MAP = "connector_suite/source-map.json"
 LIMIT = 2 * 1024 * 1024
 PREFIX = "modules/ModSecurity-test-Framework/"
@@ -30,7 +32,22 @@ def decode(raw):
     return json.loads(raw, object_pairs_hook=inventory._unique_object)
 
 
-def _validate_maintenance_executions(value, bindings, products):
+def _inventory_product_contract(inventory_path):
+    if type(inventory_path) is not str or inventory_path not in AUTHORING_INVENTORIES:
+        raise ValueError("maintenance accepts only the two canonical inventory paths")
+    return (inventory.products.LEGACY_CONTRACT if inventory_path == INVENTORY
+            else inventory.products.RUST_CONTRACT)
+
+
+def _validate_rust_partition(core, exceptions):
+    inventory._validate_rust_contract_executions(core, exceptions)
+    for rows, expected in ((core, inventory.products.CORE_CASES),
+                           (exceptions, inventory.products.SPECIALIST_CASES)):
+        if tuple(case["id"] for row in rows for case in row["cases"]) != expected:
+            raise ValueError("Rust maintenance requires its exact core and specialist partitions")
+
+
+def _validate_maintenance_executions(value, bindings, products, product_contract_id):
     rows = value["executions"]
     exceptions = value["offline_unit_exceptions"]
     if not isinstance(rows, list) or not rows or not isinstance(exceptions, list):
@@ -43,10 +60,12 @@ def _validate_maintenance_executions(value, bindings, products):
         refs = inventory._shared_source_references(row, all_bindings)
         used.update(refs)
         row["sources"] = [{"path": path, "sha256": all_bindings[path]} for path in row["sources"]]
-        inventory._validate_execution(row)
+        inventory._validate_execution(row, product_contract_id)
     if used != set(all_bindings):
         raise ValueError("unused source bindings")
-    inventory._validate_offline_exceptions(expanded[len(rows):])
+    inventory._validate_offline_exceptions(expanded[len(rows):], product_contract_id)
+    if product_contract_id == inventory.products.RUST_CONTRACT:
+        _validate_rust_partition(expanded[:len(rows)], expanded[len(rows):])
     if sum(len(row["cases"]) for row in rows) > inventory.HARD_CASE_LIMIT:
         raise ValueError("default case limit exceeded")
     for values in ([row["id"] for row in expanded],
@@ -56,11 +75,13 @@ def _validate_maintenance_executions(value, bindings, products):
             raise ValueError("duplicate execution, selector or case")
 
 
-def _validate_maintenance_inventory(value):
+def _validate_maintenance_inventory(value, product_contract_id):
     inventory._keys(value, {"schema_version", "executions", "offline_unit_exceptions",
                             "source_bindings", "connector_source_paths"}, "inventory")
     if type(value["schema_version"]) is not int or value["schema_version"] not in {4, 5}:
         raise ValueError("maintenance requires schema 4 or 5")
+    if product_contract_id == inventory.products.RUST_CONTRACT and value["schema_version"] != 5:
+        raise ValueError("Rust metadata maintenance requires schema 5")
     pool = value["source_bindings"]
     if not isinstance(pool, list) or not pool:
         raise ValueError("source bindings must be a nonempty array")
@@ -72,7 +93,7 @@ def _validate_maintenance_inventory(value):
         inventory._relative_path(path)
     if len(set(products)) != len(products) or set(products) & bindings.keys():
         raise ValueError("duplicate or conflicting source ownership")
-    _validate_maintenance_executions(value, bindings, products)
+    _validate_maintenance_executions(value, bindings, products, product_contract_id)
     return pool
 
 
@@ -107,10 +128,11 @@ def _refresh_inventory_bindings(root, pool, mapping):
     return changes
 
 
-def planned(root: Path):
-    original = inventory._read_regular_source(root, INVENTORY)
+def planned(root: Path, *, inventory_path=INVENTORY):
+    product_contract_id = _inventory_product_contract(inventory_path)
+    original = inventory._read_regular_source(root, inventory_path)
     value = decode(original)
-    pool = _validate_maintenance_inventory(value)
+    pool = _validate_maintenance_inventory(value, product_contract_id)
     mapping = _maintenance_source_map(root)
     changes = _refresh_inventory_bindings(root, pool, mapping)
     updated = (json.dumps(value, separators=(",", ":"), ensure_ascii=False) + "\n").encode()
@@ -119,15 +141,16 @@ def planned(root: Path):
     return original, updated if changes else original, changes
 
 
-def atomic_write(root: Path, original: bytes, updated: bytes):
+def atomic_write(root: Path, original: bytes, updated: bytes, *, inventory_path=INVENTORY):
+    _inventory_product_contract(inventory_path)
     if len(original) > LIMIT or len(updated) > LIMIT:
         raise ValueError("inventory replacement exceeds 2 MiB")
     directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    name = INVENTORY.split("/")[-1]
+    name = inventory_path.split("/")[-1]
     temporary = "." + name + "." + uuid.uuid4().hex
     created = False
     try:
-        for part in INVENTORY.split("/")[:-1]:
+        for part in inventory_path.split("/")[:-1]:
             child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
             os.close(directory)
             directory = child
@@ -135,7 +158,7 @@ def atomic_write(root: Path, original: bytes, updated: bytes):
         if (not stat.S_ISREG(before.st_mode) or before.st_uid != os.geteuid()
                 or before.st_nlink != 1):
             raise ValueError("destination must be an owned single-link regular file")
-        if inventory._read_regular_source(root, INVENTORY) != original:
+        if inventory._read_regular_source(root, inventory_path) != original:
             raise ValueError("inventory changed during maintenance")
         descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
                              stat.S_IMODE(before.st_mode), dir_fd=directory)
@@ -149,7 +172,7 @@ def atomic_write(root: Path, original: bytes, updated: bytes):
         fields = ("st_dev", "st_ino", "st_mode", "st_nlink", "st_uid", "st_gid",
                   "st_size", "st_mtime_ns", "st_ctime_ns")
         if (any(getattr(now, key) != getattr(before, key) for key in fields)
-                or inventory._read_regular_source(root, INVENTORY) != original):
+                or inventory._read_regular_source(root, inventory_path) != original):
             raise ValueError("inventory changed before replacement")
         os.replace(temporary, name, src_dir_fd=directory, dst_dir_fd=directory)
         created = False
@@ -162,17 +185,19 @@ def atomic_write(root: Path, original: bytes, updated: bytes):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--inventory", choices=AUTHORING_INVENTORIES, default=INVENTORY,
+                        help="canonical metadata file to maintain; legacy is the default")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--apply", action="store_true")
     args = parser.parse_args(argv)
     try:
         root = test_root()
-        original, updated, changes = planned(root)
+        original, updated, changes = planned(root, inventory_path=args.inventory)
         for path in changes:
             print("SOURCE_DIGEST_DRIFT " + path)
         if changes and args.apply:
-            atomic_write(root, original, updated)
+            atomic_write(root, original, updated, inventory_path=args.inventory)
         if changes and args.apply:
             status = "UPDATED"
         elif changes:

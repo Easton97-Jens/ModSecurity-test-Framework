@@ -99,7 +99,7 @@ def checked_arguments(arguments):
 
 
 def run_raw(arguments, correlation_id):
-    command = ['rtk', 'proxy', sys.executable, str(Path(__file__).with_name('curl-raw-client.py'))]
+    command = [sys.executable, str(Path(__file__).with_name('curl-raw-client.py'))]
     command.extend(checked_arguments(arguments))
     process = subprocess.run(command, env=dict(os.environ, I12_APACHE_CLIENT_TOKEN=correlation_id),
                              capture_output=True, timeout=25, check=False)
@@ -148,7 +148,7 @@ def main():
     if selected_request:
         process = capture_main(arguments)
     else:
-        process = subprocess.run(['rtk', 'proxy', '/usr/bin/curl', '--disable', *arguments],
+        process = subprocess.run(['/usr/bin/curl', '--disable', *arguments],
                                  capture_output=True, timeout=25, check=False)
     sys.stdout.buffer.write(process.stdout)
     sys.stderr.buffer.write(process.stderr)

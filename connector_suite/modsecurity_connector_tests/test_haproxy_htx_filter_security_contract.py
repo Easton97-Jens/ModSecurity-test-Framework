@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import RUNTIME, runtime_file_defining
 
 import os
 import re
@@ -443,128 +442,9 @@ class HAProxyCompanionTerminalCleanupTest(unittest.TestCase):
             self.assertIn("Strict/Reject native EOS cleanup: PASS", completed.stdout)
 
 
-BRIDGE_LIMIT_PRELUDE = r"""
-#define _POSIX_C_SOURCE 200809L
-#include <assert.h>
-#include <stdio.h>
-#include <string.h>
-#include "connectors/haproxy/src/haproxy_spop_response_companion_backend.h"
-
-/* The functions under test use only these owner-task fields. Command and
- * decision storage retain their real public types and bounded text sizes. */
-typedef struct spop_bridge_task_context {
-    haproxy_spop_response_companion_owner_command command;
-    msconnector_decision decision;
-    msconnector_error error;
-} spop_bridge_task_context;
-"""
-
-BRIDGE_LIMIT_FIXTURE = r"""
-int main(void) {
-    for (int variant = 0; variant < 12; ++variant) {
-        spop_bridge_task_context owner = {0};
-        haproxy_spop_response_companion_decision_storage native_storage = {0};
-        haproxy_spop_response_companion_decision_storage copied_storage = {0};
-        haproxy_modsecurity_decision native = {0};
-        msconnector_decision copied;
-        msconnector_error error;
-        owner.command.decision_storage = &native_storage;
-        msconnector_error_init(&owner.error);
-        msconnector_error_init(&error);
-        native.disruptive = 1;
-        native.status = 403;
-        native.phase = 4;
-        native.body_limit = 1;
-        native.error_class = MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT;
-        strcpy(native.action, "deny");
-        strcpy(native.log_message, "bounded native policy reason");
-        switch (variant) {
-        case 1:
-            native.body_limit = 0;
-            native.error_class = MSCONNECTOR_TRANSACTION_ERROR_NONE;
-            native.rule_id = 1250931;
-            break;
-        case 2:
-            native.body_limit = 0;
-            native.error_class = MSCONNECTOR_TRANSACTION_ERROR_NONE;
-            native.disruptive = 0;
-            native.status = 200;
-            break;
-        case 3: native.body_limit = 2; break;
-        case 4: native.phase = 3; break;
-        case 5: native.disruptive = 0; break;
-        case 6: native.status = 451; break;
-        case 7: native.error_class = MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR; break;
-        case 8: strcpy(native.action, "redirect"); break;
-        case 9: strcpy(native.redirect_url, "/redirect"); break;
-        case 10: native.rule_id = 1250931; break;
-        case 11: native.error_class = MSCONNECTOR_TRANSACTION_ERROR_NONE; break;
-        default: break;
-        }
-        if (variant >= 3) {
-            assert(!set_bridge_native_decision(&owner, &native));
-            assert(owner.error.code == MSCONNECTOR_ERROR_INTERNAL);
-            continue;
-        }
-        assert(set_bridge_native_decision(&owner, &native));
-        assert(owner.error.code == MSCONNECTOR_ERROR_NONE);
-        assert(owner.decision.body_limit == (variant == 0));
-        assert(owner.decision.phase == MSCONNECTOR_PHASE_RESPONSE_BODY);
-        assert(copy_spop_bridge_decision(&copied, &copied_storage, &owner.decision, &error));
-        assert(error.code == MSCONNECTOR_ERROR_NONE);
-        assert(copied.body_limit == (variant == 0));
-        assert(copied.kind == (variant == 2 ? MSCONNECTOR_DECISION_KIND_ALLOW :
-            MSCONNECTOR_DECISION_KIND_DENY));
-        assert(copied.phase == MSCONNECTOR_PHASE_RESPONSE_BODY);
-        if (variant != 2) {
-            assert(copied.http_status == 403);
-            assert(copied.reason != owner.decision.reason);
-            assert(strcmp(copied.reason, "bounded native policy reason") == 0);
-            memset(native_storage.log_message, 'X', sizeof(native_storage.log_message));
-            assert(strcmp(copied.reason, "bounded native policy reason") == 0);
-        }
-    }
-    puts("native SPOP owner Reject and bounded queue copy: PASS");
-    return 0;
-}
-"""
 
 
-class HAProxyNativeOwnerDecisionTest(unittest.TestCase):
-    def test_native_reject_type_survives_owner_conversion_and_queue_copy(self) -> None:
-        compiler = shutil.which(os.environ.get("CC", "cc"))
-        self.assertIsNotNone(compiler, "C compiler required")
-        # The native bridge is a private part or, in the module layout, a module.
-        bridge = runtime_file_defining(source_path(RUNTIME, root=ROOT), "int copy_spop_bridge_decision(")
-        body = bridge.read_text(encoding="utf-8")
-        pieces = [BRIDGE_LIMIT_PRELUDE]
-        for name in ("copy_bridge_native_decision_text", "copy_spop_bridge_decision",
-                     "bridge_phase_from_native_decision", "set_bridge_native_decision"):
-            match = re.search(rf"^static [^\n]*\b{re.escape(name)}\(", body, re.MULTILINE)
-            self.assertIsNotNone(match, f"native owner helper is missing: {name}")
-            start = match.start()
-            pieces.append(body[start:body.index("\n}\n", start) + 3])
-        pieces.append(BRIDGE_LIMIT_FIXTURE)
-        output_root = Path(os.environ["RUNNER_TEMP"])
-        output_root.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="h1-owner-limit-", dir=output_root) as directory:
-            temporary = Path(directory)
-            source = temporary / "owner-limit.c"
-            binary = temporary / "owner-limit"
-            source.write_text("\n".join(pieces), encoding="utf-8")
-            command = ["rtk", "bypass", compiler, "-std=c17", "-Wall", "-Wextra", "-Werror",
-                       "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
-                       "-I", str(ROOT), "-I", str(ROOT / "common/include"), str(source)]
-            command.extend(str(ROOT / path) for path in (
-                "common/src/error.c", "common/src/decision.c", "common/src/decision_action.c",
-                "common/src/intervention.c", "common/src/block_statuses.c", "common/src/http_status.c",
-            ))
-            command.extend(["-o", str(binary)])
-            compiled = subprocess.run(command, capture_output=True, text=True, timeout=60)
-            self.assertEqual(compiled.returncode, 0, compiled.stderr)
-            completed = subprocess.run(["rtk", "bypass", str(binary)], capture_output=True, text=True, timeout=10)
-            self.assertEqual(completed.returncode, 0, completed.stderr)
-            self.assertIn("native SPOP owner Reject and bounded queue copy: PASS", completed.stdout)
+
 
 
 # Parent default discovery uses the one admitted active-case inventory.

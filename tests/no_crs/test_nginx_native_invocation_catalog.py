@@ -99,7 +99,7 @@ class NativeInvocationCatalogTests(unittest.TestCase):
             "body_size_nonzero_with_null_data": (500, None, "mapping_error"),
             "header_count_nonzero_with_null_headers": (500, None, "mapping_error"),
             "phase4_body_reject": (None, 1100301, "response_body_reject"),
-            "phase4_deny_after_commit_log_only_minimal": (None, 1100301, "late_intervention_log_only_minimal"),
+            "phase4_deny_after_commit_log_only_minimal": (None, 1100301, "late_intervention_log_only_safe"),
             "finish_failure_propagation": (500, None, "failure_propagated_and_cleaned"),
             "engine_timeout_before_commit": (None, 1100301, "engine_timeout_before_commit"),
             "engine_timeout_after_commit": (None, 1100301, "engine_timeout_after_commit"),

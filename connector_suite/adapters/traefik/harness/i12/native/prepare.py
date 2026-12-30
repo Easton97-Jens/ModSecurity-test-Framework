@@ -4,6 +4,7 @@ The reviewed controller is supplied separately. This script never launches it.
 Historical source snapshots supply build scaffolding, never runtime evidence.
 """
 from modsecurity_test_framework.connector_context import source_path, load_source
+from modsecurity_test_framework.command_projection import project_python_commands, project_compiler_wrapper
 import argparse
 import hashlib
 import json
@@ -153,14 +154,23 @@ def refresh_capture_source(repo, source, registry, overlays):
 
 def stage_fixtures(fixtures, profile, registry):
     fixtures.mkdir()
+    projections = {}
     for relative, entry in profile['capture_files'].items():
         if relative.startswith('drivers/'):
             path = fixtures / Path(relative).name
-            path.write_bytes(registry.content(entry['sha256']))
+            original = registry.content(entry['sha256'])
+            if path.suffix == '.py':
+                original, proof = project_python_commands(original, entry['sha256'])
+                projections[path.name] = {**proof, 'registry_capture_path': relative}
+            elif path.name in {'cc-wrapper.sh', 'cxx-wrapper.sh'}:
+                original, proof = project_compiler_wrapper(original, entry['sha256'])
+                projections[path.name] = {**proof, 'registry_capture_path': relative}
+            path.write_bytes(original)
             if path.suffix == '.sh':
                 path.chmod(0o700)
     for name in ('client.py', 'backend.py'):
         shutil.copyfile(Path(__file__).parent / name, fixtures / name)
+    return projections
 
 
 def prepare(repo, historical, output, private_toolchain):
@@ -177,7 +187,7 @@ def prepare(repo, historical, output, private_toolchain):
     overlays = {}
     bindings = refresh_capture_source(repo, source, registry, overlays)
     revision = json.loads((source / '.i12-source-export-manifest.json').read_text())['source_revision']
-    stage_fixtures(fixtures, profile, registry)
+    projections = stage_fixtures(fixtures, profile, registry)
     driver = (fixtures / 'driver.py').read_text()
     driver = replace_once(driver, "'-I', SOURCE / 'common/include'",
         "'-I', SOURCE, '-I', SOURCE / 'common/include'")
@@ -202,6 +212,11 @@ def prepare(repo, historical, output, private_toolchain):
     driver = replace_once(driver, old, new)
     driver = driver.replace("'selected_case_count': 1", "'selected_case_count': 6")
     (fixtures / 'driver.py').write_text(driver)
+    for name, proof in projections.items():
+        proof['final_fixture_sha256'] = sha(fixtures / name)
+    save(fixtures / 'direct-command-projection.json', {
+        'registry_manifest_sha256': sha(capture_root / 'manifest.json'),
+        'files': projections, 'source_copy_only': True, 'runtime_qualified': False})
     save(fixtures / 'current-product-binding.json', {'checkout': str(repo), 'checkout_base': json.loads((source / '.i12-source-export-manifest.json').read_text())['source_revision'],
          'product_inputs': bindings, 'capture_overlays': overlays, 'central_manifest_sha256': sha(capture_root / 'manifest.json'),
          'historical_host_artifact_inputs': str(historical / 'sealed-common-inputs/artifacts/traefik'), 'runtime_replay': False})

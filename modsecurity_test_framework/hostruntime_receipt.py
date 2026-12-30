@@ -32,7 +32,7 @@ DIMENSIONS = ("host_process_verified", "config_loaded", "readiness_verified",
 FIELDS = {"schema_version", *IDENTITY, "case_id", "processes", "config_sha256",
           "binary_sha256", "config_check_stdout_sha256", "config_check_stderr_sha256",
           "listen_port", "config_path", "configuration_artifacts", "result_path", "result_sha256", "expected_status", "observed_status", *DIMENSIONS}
-MODES = {"native-htx-filter", "spoe-spop-agent"}
+MODES = {"native-htx-filter"}
 
 
 def digest(data: bytes) -> str:
@@ -134,7 +134,7 @@ def begin(args: argparse.Namespace) -> None:
     identity = identity_from_environment(args.integration_mode)
     config = runtime_artifact_path(root, Path(args.config), "hostruntime config", must_exist=True)
     binary = Path(args.binary).resolve(strict=True)
-    expected_processes = 3 if args.integration_mode == "spoe-spop-agent" else 2
+    expected_processes = 2
     if len(args.pid) != expected_processes:
         raise ValueError("hostruntime profile process observation is incomplete")
     configuration_artifacts = {str(Path(raw).relative_to(root)): digest(artifact(root, raw))
@@ -213,7 +213,7 @@ def _validate_artifacts(receipt: Mapping[str, Any]) -> None:
 
 def _validate_processes(receipt: Mapping[str, Any]) -> None:
     processes = receipt["processes"]
-    expected_processes = 3 if receipt["integration_mode"] == "spoe-spop-agent" else 2
+    expected_processes = 2
     if not isinstance(processes, list) or len(processes) != expected_processes:
         raise ValueError("invalid hostruntime process observations")
     for record in processes:

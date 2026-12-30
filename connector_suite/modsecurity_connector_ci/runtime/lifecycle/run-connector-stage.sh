@@ -26,7 +26,7 @@ NO_CRS_SELECTED_CASES_MISSING_MESSAGE='FAIL: capability-selected No-CRS runner c
 readonly NO_CRS_SELECTED_CASES_MISSING_MESSAGE
 
 case "${NO_CRS_SELECTION_PROFILE:-full_catalog}" in
-    full_catalog|apache_h1_v1|haproxy_spop_h1_observer_v1|traefik_native_h1_v1|traefik_mrc1_h1_v1|traefik_mrc1_h1_off_v1) ;;
+    full_catalog|apache_h1_v1|traefik_native_h1_v1|traefik_mrc1_h1_v1|traefik_mrc1_h1_off_v1) ;;
     *) echo "FAIL: unknown NoCRS selection profile" >&2; exit 2 ;;
 esac
 
@@ -34,13 +34,6 @@ if [ "${NO_CRS_SELECTION_PROFILE:-}" = traefik_mrc1_h1_off_v1 ] &&
     [ "$connector:$stage:$NO_CRS_ARTIFACT_PROFILE:$FULL_LIFECYCLE_HOST_PROFILE:${TRAEFIK_MRC1_PHASE4_MODE:-}" != traefik:no_crs_baseline:full_lifecycle:classic-mrc1-response-observer:off ]; then
     echo "FAIL: MRC1 Off selection requires its exact Traefik H1 profile and Off mode" >&2
     exit 2
-fi
-
-if [ "${NO_CRS_SELECTION_PROFILE:-}" = haproxy_spop_h1_observer_v1 ]; then
-    [ "$connector:$stage" = haproxy:no_crs_baseline ] || {
-        echo "FAIL: named SPOP H1 observer requires haproxy:no_crs_baseline" >&2; exit 2;
-    }
-    exec "$PYTHON" "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-haproxy-spop-h1-observer.py" host
 fi
 
 case "$connector" in
@@ -146,6 +139,14 @@ if [ "$stage" = no_crs_baseline ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecyc
     fi
 fi
 
+# The old generic HAProxy stage contract does not produce the hash-bound Rust
+# direct-HTX artifact/receipt. Its separate native caller remains available;
+# no stock-host, compatibility-agent or synthetic result may stand in for it.
+if [ "$connector" = haproxy ]; then
+    echo "BLOCKED: legacy HAProxy stage is unavailable; use connector_native_tests.haproxy_direct_native with a reviewed native HTX build" >&2
+    exit 77
+fi
+
 [ -f "$FRAMEWORK_ROOT/ci/lib/common.sh" ] || {
     echo "BLOCKED: framework common.sh is missing: $FRAMEWORK_ROOT/ci/lib/common.sh" >&2
     exit 77
@@ -243,35 +244,6 @@ run_remaining_connector() {
         sh "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-remaining-connector-target.sh" "$connector" "$target"
 }
 
-run_full_lifecycle_haproxy_htx() {
-    # The overlay build is connector-local while its pinned source and
-    # libmodsecurity prerequisites remain in Cache-v2 shared components.
-    # Its raw native HTX records are collected only from this selected host.
-    # The native HTX runtime target is a specialist native lifecycle route;
-    # this helper is the single explicit authorization point for it, so the
-    # closed five-connector profile and the full-lifecycle target share one
-    # gate instead of each carrying its own.
-    case "$PYTHON" in
-        /*) python_bin=$PYTHON ;;
-        */*) python_bin=$CONNECTOR_ROOT/$PYTHON ;;
-        *) python_bin=$PYTHON ;;
-    esac
-    # shellcheck disable=SC2016 # The explicitly invoked inner shell expands this script.
-    exec "$TEST_ROOT/connector_suite/modsecurity_connector_ci/provisioning/cache/with-runtime-components.sh" env PYTHON="$python_bin" ON_DEMAND_TESTS=1 sh -eu -c '
-        : "${HAPROXY_SOURCE_DIR:?HAProxy source was not provisioned}"
-        : "${MODSECURITY_INCLUDE_DIR:?libmodsecurity headers were not provisioned}"
-        : "${MODSECURITY_LIB_DIR:?libmodsecurity library was not provisioned}"
-        make -C "$CONNECTOR_ROOT/connectors/haproxy" runtime-smoke-haproxy-htx \
-            BUILD_ROOT="$BUILD_ROOT" REPO_ROOT="$CONNECTOR_ROOT" \
-            HAPROXY_HTX_SOURCE_DIR="$HAPROXY_SOURCE_DIR" \
-            HAPROXY_HTX_RUNTIME_ROOT="$RUNTIME_ROOT" \
-            HAPROXY_HTX_BUILD_DIR="$RUNTIME_ROOT/overlay-build" \
-            HAPROXY_HTX_BIN="$RUNTIME_ROOT/overlay-build/worktree/haproxy" \
-            HAPROXY_HTX_EVENT_LOG_PATH="$RUNTIME_ROOT/events.jsonl" \
-            PYTHON="$PYTHON"
-    '
-}
-
 # The selected native host routes are specialist native lifecycle targets in
 # the Parent connector Makefiles.  Only the closed five-connector profile and
 # the full-lifecycle targets reach them, and both authorize them explicitly
@@ -292,49 +264,17 @@ case "$connector:$stage" in
     nginx:build)
         run_framework_host run-nginx-smoke.sh build
         ;;
-    haproxy:build)
-        # shellcheck disable=SC2016 # The explicitly invoked inner shell expands this script.
-        exec "$TEST_ROOT/connector_suite/modsecurity_connector_ci/provisioning/cache/with-runtime-components.sh" sh -eu -c '
-            sh "$FRAMEWORK_ROOT/ci/provisioning/prepare-haproxy-runtime.sh"
-            make -C "$CONNECTOR_ROOT/connectors/haproxy" build-modsecurity-binding build-spoa-runtime \
-                BUILD_ROOT="$BUILD_ROOT" REPO_ROOT="$CONNECTOR_ROOT"
-        '
-        ;;
-    apache:config_load|nginx:config_load|haproxy:config_load)
+    apache:config_load|nginx:config_load)
         run_framework_host "run-$connector-smoke.sh" config_load \
             RUN_ONE_CASE=1 TEST_CASE=allow_without_marker
         ;;
-    apache:start_smoke|nginx:start_smoke|haproxy:start_smoke)
+    apache:start_smoke|nginx:start_smoke)
         run_framework_host "run-$connector-smoke.sh" start_smoke \
             RUN_ONE_CASE=1 TEST_CASE=allow_without_marker
         ;;
     apache:minimal_runtime_smoke|nginx:minimal_runtime_smoke)
         run_framework_host "run-$connector-smoke.sh" minimal_runtime_smoke \
             RUN_ONE_CASE=0 SMOKE_CASES="allow_without_marker deny_header_marker_403"
-        ;;
-    haproxy:minimal_runtime_smoke)
-        if [ -n "$FIVE_CONNECTOR_PROFILE" ]; then
-            # The closed five-connector profile selects the native HTX filter,
-            # not the SPOE/SPOP compatibility smoke.  This helper execs; the
-            # compatibility runner below stays the generic master route.
-            run_full_lifecycle_haproxy_htx
-        fi
-        run_framework_host "run-$connector-smoke.sh" minimal_runtime_smoke \
-            RUN_ONE_CASE=0 SMOKE_CASES="allow_without_marker deny_header_marker_403"
-        ;;
-    haproxy:no_crs_baseline)
-        if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
-            # This helper execs the HTX observer.  Do not continue into the
-            # SPOE/SPOP compatibility runner after a native full profile.
-            run_full_lifecycle_haproxy_htx
-        else
-            [ -n "${NO_CRS_SELECTED_CASES:-}" ] || {
-                echo "$NO_CRS_SELECTED_CASES_MISSING_MESSAGE" >&2
-                exit 1
-            }
-            run_framework_host "run-$connector-smoke.sh" minimal_runtime_smoke \
-                RUN_ONE_CASE=0 SMOKE_CASES="$NO_CRS_SELECTED_CASES"
-        fi
         ;;
     nginx:no_crs_baseline)
         [ -n "${NO_CRS_SELECTED_CASES:-}" ] || {

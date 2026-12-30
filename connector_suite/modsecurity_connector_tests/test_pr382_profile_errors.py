@@ -1,6 +1,6 @@
 """Exercise actual Common lifecycle/error policy for each registered route.
 
-This is compiled contract evidence. It neither launches ten hosts nor grants a
+This is compiled contract evidence. It neither launches nine hosts nor grants a
 profile a new Strict/reset capability. Off uses the existing safe contract mode;
 the separate off-mode body budget and native host dispatch are tested elsewhere.
 """
@@ -18,7 +18,7 @@ import unittest
 
 ROOT = connector_root()
 PROFILES = (
-    "apache", "nginx", "haproxy-htx", "haproxy-spoe-spop", "envoy-ext-authz",
+    "apache", "nginx", "haproxy-htx", "envoy-ext-authz",
     "envoy-ext-proc", "traefik-forwardauth", "traefik-native-uds",
     "lighttpd-stock", "lighttpd-patched",
 )

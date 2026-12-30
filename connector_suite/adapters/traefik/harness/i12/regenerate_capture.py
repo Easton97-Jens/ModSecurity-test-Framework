@@ -53,7 +53,7 @@ def historical_anchor_model(name, before, after):
 
 def git_blob(row):
     repository = connector_root() if row['repository'] == 'parent' else test_root()
-    return subprocess.check_output(['rtk', 'bypass', 'git', '-C', str(repository),
+    return subprocess.check_output(['git', '-C', str(repository),
         'show', row['revision'] + ':' + row['path']])
 
 

@@ -320,8 +320,13 @@ class RetainedProbeControls(unittest.TestCase):
                 (self.root / "owned-timeout.stdout.log").read_text().strip()
             )
             identity = Path("/proc") / str(grandchild) / "stat"
-            if identity.exists():
-                self.assertEqual(identity.read_text().rsplit(")", 1)[1].split()[0], "Z")
+            try:
+                state = identity.read_text().rsplit(")", 1)[1].split()[0]
+            except (FileNotFoundError, ProcessLookupError):
+                # The kernel can finish reaping between lookup and read.
+                state = None
+            if state is not None:
+                self.assertEqual(state, "Z")
             self.assertIsNone(sentinel.poll())
         finally:
             if sentinel.poll() is None:

@@ -163,7 +163,7 @@ def verify_native_build_inputs(proof, source, artifacts, parent_sha):
         raise ValueError("Actual native build does not match the selected Parent")
     # The source is a sealed copy; proof.source_copy keeps the original build
     # location so its retained Git archive and exact overlays remain checkable.
-    source_inventory.verify(source, proof)
+    source_inventory.verify(source, proof, allow_legacy_commands=True)
     for relative, expected in proof["binaries"].items():
         if host.sha(artifacts / Path(relative).name) != expected:
             raise ValueError("Actual binary differs from native build")
@@ -314,13 +314,8 @@ def prepare(args):
     baseline = validate_baseline(args.baseline)
     selected, skipped = selected_reviews(args.oracle_review, baseline, reference(args.baseline))
     prepared, parent_sha = prepare_inputs(selected)
-    isolated = run / "isolation"
-    isolated.mkdir(mode=0o700)
+    isolated, _original_controller = host.prepare_controller(run, old)
     new_controller = isolated / controller.name
-    new_controller.write_text(host.controller_source(controller.read_text(), old, run))
-    shutil.copyfile(admission, isolated / admission.name)
-    for path in isolated.iterdir():
-        path.chmod(0o444)
     controller_module = load_source(new_controller)
     matrix = []
     copied_bindings = {}
@@ -329,7 +324,9 @@ def prepare(args):
         matrix.append(materialize_case(run, index, prepared_row, copied_bindings, controller_module))
     result = {"parent_sha": parent_sha, "controller": str(new_controller),
               "controller_sha256": host.sha(new_controller), "controller_original_sha256": host.OLD_CONTROLLER_SHA,
-              "admission_sha256": host.ADMISSION_SHA, "baseline": reference(args.baseline),
+              "admission_sha256": host.sha(isolated / admission.name),
+              "isolation_projection": json.loads((isolated / 'direct-isolation-projection.json').read_text()),
+              "baseline": reference(args.baseline),
               "qualification": "unreviewed_original_id_capture_inputs", "host_launched": False,
               "new_lifecycle_pass": 0, "scenarios": matrix, "skipped": skipped}
     host.write(run / "host-scenarios.json", result)

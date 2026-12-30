@@ -29,12 +29,7 @@ WORKFLOW_SPECS = {
         "profiles": (
             (
                 "haproxy-htx",
-                "connectors/haproxy/poc/spoe/haproxy.cfg.example",
-                "connectors/haproxy/harness/fixtures/modsecurity-binding-lifecycle.conf",
-            ),
-            (
-                "haproxy-spoe-spop",
-                "connectors/haproxy/poc/spoe/haproxy.cfg.example",
+                "modsecurity-connectors/haproxy/examples/direct-htx.cfg",
                 "connectors/haproxy/harness/fixtures/modsecurity-binding-lifecycle.conf",
             ),
         ),

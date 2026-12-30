@@ -123,7 +123,6 @@ class RuntimeComponentSyncTests(unittest.TestCase):
                 "nginx-h1",
                 "nginx-h1-h2",
                 "haproxy-htx",
-                "haproxy-spoe-spop",
                 "envoy-ext-authz",
                 "envoy-ext-proc",
                 "traefik-forwardauth",
@@ -133,7 +132,7 @@ class RuntimeComponentSyncTests(unittest.TestCase):
         )
         self.assertIn("lighttpd-sidecar", profiles)
         self.assertEqual(profiles["haproxy-htx"]["profile"], "htx")
-        self.assertEqual(profiles["haproxy-spoe-spop"]["profile"], "spoe/spop")
+        self.assertNotIn("haproxy-spoe-spop", profiles)
         self.assertEqual(
             profiles["haproxy-htx"]["source_url"],
             profiles["haproxy-htx"]["download_url"],
@@ -154,19 +153,25 @@ class RuntimeComponentSyncTests(unittest.TestCase):
             "$BUILD_ROOT/lighttpd-connector/src/lighttpd-1.4.85",
         )
 
-    def test_haproxy_profiles_remain_distinct_when_their_release_values_coincide(self):
+    def test_haproxy_htx_remains_only_profile_when_release_values_coincide(self):
         temporary, common, manifest, lock = self.fixture()
         with temporary:
             source = common.read_text(encoding="utf-8")
+            version = read_single_common_assignment(source, "HAPROXY_VERSION")
+            digest = read_single_common_assignment(source, "HAPROXY_SHA256")
+            release_root = read_single_common_assignment(
+                source, "HAPROXY_RELEASE_ROOT_URL"
+            )
+            series = read_single_common_assignment(source, "HAPROXY_SERIES")
             source = replace_single_common_assignment(
                 source,
                 "HAPROXY_HTX_VERSION",
-                read_single_common_assignment(source, "HAPROXY_VERSION"),
+                version,
             )
             source = replace_single_common_assignment(
                 source,
                 "HAPROXY_HTX_SHA256",
-                read_single_common_assignment(source, "HAPROXY_SHA256"),
+                digest,
             )
             common.write_text(source, encoding="utf-8")
             result = self.run_tool(
@@ -176,12 +181,17 @@ class RuntimeComponentSyncTests(unittest.TestCase):
 
             profiles = {item["id"]: item for item in self.load(lock)["profiles"]}
             htx = profiles["haproxy-htx"]
-            generic = profiles["haproxy-spoe-spop"]
+            self.assertEqual(
+                {name for name in profiles if name.startswith("haproxy-")},
+                {"haproxy-htx"},
+            )
             self.assertEqual(htx["profile"], "htx")
-            self.assertEqual(generic["profile"], "spoe/spop")
-            self.assertEqual(htx["version"], generic["version"])
-            self.assertEqual(htx["sha256"], generic["sha256"])
-            self.assertEqual(htx["download_url"], generic["download_url"])
+            self.assertEqual(htx["version"], version)
+            self.assertEqual(htx["sha256"], digest)
+            self.assertEqual(
+                htx["download_url"],
+                f"{release_root}/{series}/src/haproxy-{version}.tar.gz",
+            )
 
     def test_write_is_idempotent(self):
         temporary, common, manifest, lock = self.fixture()
@@ -334,7 +344,7 @@ class RuntimeComponentSyncTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         lock = self.load(LOCK)
         profiles = {item["id"]: item for item in lock["profiles"]}
-        self.assertEqual(profiles["haproxy-spoe-spop"]["series"], "3.2")
+        self.assertNotIn("haproxy-spoe-spop", profiles)
         self.assertEqual(profiles["haproxy-htx"]["series"], "3.2")
         self.assertEqual(profiles["lighttpd-sidecar"]["series"], "1.4")
         lighttpd = next(

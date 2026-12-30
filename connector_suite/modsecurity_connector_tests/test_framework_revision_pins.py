@@ -24,6 +24,7 @@ from modsecurity_test_framework.product_sources.ci.lib.framework_revision_pins i
     load_framework_revision_pins,
     load_project_version_pins,
     parse_framework_revision_pins,
+    parse_project_version_pins,
     read_framework_mrts_gitlink,
     verify_framework_revision_pins,
 )
@@ -47,6 +48,37 @@ class RevisionFixture(unittest.TestCase):
 
 
 class RevisionLockTests(RevisionFixture):
+    def test_historical_four_key_lock_preserves_fields_without_inventing_go_pin(self) -> None:
+        legacy = {key: value for key, value in self.pins.items() if key != "go_version"}
+        self.lock.write_text(json.dumps(legacy), encoding="utf-8")
+        self.assertEqual(parse_framework_revision_pins(self.lock.read_bytes()), legacy)
+        self.assertEqual(load_project_version_pins(self.root), legacy)
+
+    def test_optional_go_pin_is_retained_by_both_parser_interfaces(self) -> None:
+        selected = {**self.pins, "go_version": "1.27.5"}
+        encoded = json.dumps(selected).encode()
+        self.assertEqual(parse_framework_revision_pins(encoded), selected)
+        self.assertEqual(parse_project_version_pins(encoded), selected)
+
+    def test_closed_lock_formats_reject_incomplete_and_unknown_key_sets(self) -> None:
+        legacy = {key: value for key, value in self.pins.items() if key != "go_version"}
+        invalid = [{**legacy, "go_version_extra": "1.27.5"},
+                   {**self.pins, "unexpected": "1.27.5"}]
+        invalid += [{key: value for key, value in self.pins.items() if key != missing}
+                    for missing in ("schema_version", "framework_sha", "mrts_sha", "python_version")]
+        for value in invalid:
+            with self.subTest(value=value), self.assertRaises(FrameworkRevisionPinsError):
+                parse_framework_revision_pins(json.dumps(value).encode())
+
+    def test_go_pin_rejects_noncanonical_stable_release_identifiers(self) -> None:
+        invalid = ("0.27.5", "01.27.5", "1.027.5", "1.27.05", "1.27", "1.27.5.0",
+                   "go1.27.5", "v1.27.5", "1.27.5rc1", "1.27.5+meta", "1.27.5\n",
+                   " 1.27.5", "1.27.5 ", "1.２７.5", "1.27.５", "1." + "7" * 30 + ".5",
+                   True, None, {}, [])
+        for value in invalid:
+            with self.subTest(value=value), self.assertRaises(FrameworkRevisionPinsError):
+                parse_framework_revision_pins(json.dumps({**self.pins, "go_version": value}).encode())
+
     def test_offline_loader_requires_no_git_repository(self) -> None:
         self.assertEqual(load_framework_revision_pins(self.root), self.pins)
         self.assertEqual(load_project_version_pins(self.root), self.pins)

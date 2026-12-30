@@ -17,9 +17,9 @@ def build(output: Path, include: Path, multipart_object: Path | None = None) -> 
     if not (include / TRANSACTION_HEADER).is_file():
         raise ValueError("explicit selected SDK transaction header required")
     output.mkdir(parents=True, exist_ok=True)
-    apr = shlex.split(subprocess.run(["rtk", "proxy", "apr-1-config", "--includes", "--cppflags", "--cflags"],
+    apr = shlex.split(subprocess.run(["apr-1-config", "--includes", "--cppflags", "--cflags"],
         capture_output=True, text=True, check=True, timeout=10).stdout)
-    links = shlex.split(subprocess.run(["rtk", "proxy", "apr-1-config", "--link-ld", "--libs"],
+    links = shlex.split(subprocess.run(["apr-1-config", "--link-ld", "--libs"],
         capture_output=True, text=True, check=True, timeout=10).stdout)
     source = HERE / "host_io.c"
     target = output / "apache-host-io.so"
@@ -33,7 +33,7 @@ def build(output: Path, include: Path, multipart_object: Path | None = None) -> 
         extra_objects.append(str(multipart_object))
         extra_links.append("-lstdc++")
         multipart_sha256 = hashlib.sha256(multipart_object.read_bytes()).hexdigest()
-    command = ["rtk", "proxy", *shlex.split(os.environ.get("CC", "cc")), "-std=c17", "-Wall", "-Wextra", "-Werror",
+    command = [*shlex.split(os.environ.get("CC", "cc")), "-std=c17", "-Wall", "-Wextra", "-Werror",
         "-fPIC", "-fno-lto", "-shared", "-I", str(include.resolve()), *apr, str(source), *extra_objects,
         "-o", str(target), *links, "-ldl", "-pthread", *extra_links]
     result = subprocess.run(command, capture_output=True, text=True, timeout=90)

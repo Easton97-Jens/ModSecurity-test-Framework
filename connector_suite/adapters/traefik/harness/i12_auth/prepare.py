@@ -4,7 +4,8 @@ Uses central traefik-forwardauth observation deltas on exact current product
 sources before explicit fixture-only relocations. Every output byte is bound;
 source export is not PASS.
 """
-from modsecurity_test_framework.connector_context import load_source, source_path
+from modsecurity_test_framework.connector_context import load_source, source_path, connector_root
+from modsecurity_test_framework.command_projection import project_python_commands, project_compiler_wrapper
 import argparse
 import ast
 import hashlib
@@ -23,6 +24,32 @@ def load(path, _name):
     return module
 
 def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def authenticated_capture(repository, captured, relative):
+    if relative not in {'drivers/driver.py', 'drivers/cc-wrapper.sh', 'drivers/cxx-wrapper.sh'}:
+        raise ValueError('unsupported fixed capture source')
+    capture_root = source_path('ci/runtime/lifecycle/i12', root=repository)
+    central = load(capture_root / 'capture_sources.py', 'authenticated_driver_source')
+    registry = central.Registry(capture_root, repository)
+    expected = registry.manifest['profiles']['traefik-forwardauth']['capture_files'][relative]['sha256']
+    original = registry.content(expected)
+    if captured.read_bytes() != original:
+        raise ValueError('captured driver differs from authenticated registry source')
+    return original, expected, {'registry_capture_path': relative,
+        'registry_manifest_sha256': sha(capture_root / 'manifest.json')}
+
+
+def project_captured_driver(repository, captured):
+    original, expected, origin = authenticated_capture(repository, captured, 'drivers/driver.py')
+    derived, proof = project_python_commands(original, expected)
+    return derived.decode('utf-8'), {**proof, **origin}
+
+
+def project_captured_compiler(repository, captured, name):
+    original, expected, origin = authenticated_capture(repository, captured, 'drivers/' + name)
+    derived, proof = project_compiler_wrapper(original, expected)
+    return derived, {**proof, **origin}
 
 def replace(text, before, after):
     if text.count(before) != 1:raise ValueError('capture relocation boundary differs: ' + before[:80])
@@ -72,11 +99,16 @@ def stage_source(repository, output):
     return source
 
 
-def stage_fixtures(source, output, cases):
+def stage_fixtures(source, output, cases, repository=None):
     fixture = output / 'fixtures';fixture.mkdir()
     captured = source / '.i12-capture/traefik-forwardauth/drivers'
     for name in ('cc-wrapper.sh', 'cxx-wrapper.sh', 'sdk-who.c'):
-        shutil.copyfile(captured / name, fixture / name)
+        if name.endswith('.sh'):
+            derived, proof = project_captured_compiler(repository or connector_root(), captured / name, name)
+            (fixture / name).write_bytes(derived)
+            (fixture / (name + '.projection.json')).write_text(json.dumps(proof, indent=2) + '\n')
+        else:
+            shutil.copyfile(captured / name, fixture / name)
         if name.endswith('.sh'):(fixture / name).chmod(0o755)
     own = Path(__file__).resolve().parent
     for name in ('client.py', 'backend.py', 'auth_proxy.py', 'fault_peer.py', 'validate_config.py', 'tls_fixture.py'):shutil.copyfile(own / name, fixture / name)
@@ -96,8 +128,8 @@ def prepare(repository, output, leg='traefik-forwardauth-request', cases=None):
     repository = repository.resolve();output = validate_output(output)
     output.mkdir(parents=True, mode=0o700)
     source = stage_source(repository, output)
-    fixture, captured = stage_fixtures(source, output, cases)
-    driver = (captured / 'driver.py').read_text()
+    fixture, captured = stage_fixtures(source, output, cases, repository)
+    driver, projection = project_captured_driver(repository, captured / 'driver.py')
     driver = replace(driver, "LEG = 'traefik-forwardauth-request'", 'LEG = ' + repr(leg))
     driver = replace(driver, "CASE = 'I12::traefik-forwardauth-request::NEED-request-eos-once'", 'CASE = ' + repr('I12::'+leg+'::extended-host-capture'))
     driver = replace(driver, "RUN = 'tf-i12-request-20261014'", "RUN = 'i12-traefik-auth-20261015'")
@@ -120,12 +152,12 @@ def prepare(repository, output, leg='traefik-forwardauth-request', cases=None):
         'SecRule RESPONSE_BODY "@contains i12-response-marker" "id:1999414,phase:4,pass,log"']
     driver = driver[:start] + '    rules.extend(' + repr(rules) + ')\n' + driver[end:]
     start = driver.index("    product=json.loads((ARTIFACTS/'preparation-manifest.json').read_text())")
-    end = driver.index("    command=['rtk','proxy'", start)
+    end = driver.index("    command=[", start)
     driver = driver[:start] + "    write('build-manifest.json',{'run':RUN,'host_sha256':digest(host),'engine_sha256':digest(engine),'observer_sha256':digest(observer),'sdk_accessor_sha256':digest(accessor),'wrap_symbols':SYMBOLS,'source_inputs':{str(p.relative_to(SOURCE)):digest(p) for p in SOURCE.rglob('*') if p.is_file()},'configuration':{str(p):digest(p) for p in (TASK/'rules.conf',config,dynamic)},'qualification':'measurement_only','authorization_tls_public':{str(p):digest(p) for p in (TASK/'authorization-tls/ca.crt',TASK/'authorization-tls/server.crt',TASK/'authorization-tls/tls-receipt.json')},'authorization_response_capacity':32768,'host_request_limit':4096,'native_request_limit':1024})\n" + driver[end:]
     driver = replace(driver, "f'127.0.0.1:{auth_port}'],service_env", "f'127.0.0.1:{engine_port}'],service_env")
     driver = replace(driver, "wait.wait_for_port(auth_port,service,'actual forwardAuth native service')",
         "wait.wait_for_port(engine_port,service,'actual forwardAuth native service')\n        relay=start('authorization-relay',['/usr/local/bin/python3','-P',FIXTURES/'auth_proxy.py',str(auth_port),str(engine_port)],env,handles)\n        processes['authorization-relay']=(relay,str(FIXTURES/'auth_proxy.py'));wait.wait_for_port(auth_port,relay,'bounded authorization sample relay')")
-    driver = replace(driver, "        host_process=start('traefik',command[2:],env,handles)", "        fault=start('fault-peer',['/usr/local/bin/python3','-P',FIXTURES/'fault_peer.py'],env,handles)\n        processes['fault-peer']=(fault,str(FIXTURES/'fault_peer.py'))\n        for _ in range(100):\n            if Path('/task/sockets/fault.sock').is_socket():break\n            time.sleep(0.01)\n        host_process=start('traefik',command[2:],env,handles)")
+    driver = replace(driver, "        host_process=start('traefik',command,env,handles)", "        fault=start('fault-peer',['/usr/local/bin/python3','-P',FIXTURES/'fault_peer.py'],env,handles)\n        processes['fault-peer']=(fault,str(FIXTURES/'fault_peer.py'))\n        for _ in range(100):\n            if Path('/task/sockets/fault.sock').is_socket():break\n            time.sleep(0.01)\n        host_process=start('traefik',command,env,handles)")
     start = driver.index("        for label,nonce in (('target',TARGET),('neighbor',NEIGHBOR)):")
     end = driver.index("        final['target_and_neighbor_commands_exit']=0", start)
     driver = driver[:start] + "        for label in " + repr(cases) + ":\n            try:execute('client-'+label,['/usr/local/bin/python3','-P',FIXTURES/'client.py',str(host_port),label],env)\n            except RuntimeError as error:final.setdefault('probe_failures',[]).append({'case':label,'message':str(error)})\n            final.setdefault('client_command_exits',{})[label]=json.loads((TASK/('client-'+label+'.command.json')).read_text())['exit_code']\n            time.sleep(0.15);snapshot('after-'+label,processes)\n" + driver[end:]
@@ -134,6 +166,8 @@ def prepare(repository, output, leg='traefik-forwardauth-request', cases=None):
     driver = replace(driver, "'selected_case_count':1,'neighbor_health_probe_count':1", "'selected_case_count':"+str(len(cases)-1)+",'neighbor_health_probe_count':1")
     driver = replace(driver, "'selected_case_count':1,'neighbor_count':1", "'selected_case_count':"+str(len(cases)-1)+",'neighbor_count':1")
     ast.parse(driver);(fixture / 'driver.py').write_text(driver)
+    projection['final_fixture_sha256'] = sha(fixture / 'driver.py')
+    (fixture / 'direct-command-projection.json').write_text(json.dumps(projection, indent=2) + '\n')
     receipt = {'central_variant':'traefik-forwardauth','central_manifest_sha256':sha(source_path('ci/runtime/lifecycle/i12/manifest.json', root=repository)),
         'source_application_receipt_sha256':sha(source/'i12-source-application-receipt.json'),
         'source_files':{str(p.relative_to(source)):sha(p) for p in source.rglob('*') if p.is_file()},

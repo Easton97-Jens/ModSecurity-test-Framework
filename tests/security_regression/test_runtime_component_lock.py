@@ -184,7 +184,7 @@ class RuntimeComponentLockTests(unittest.TestCase):
         for digest in ("", "not-a-sha256"):
             with self.subTest(digest=digest):
                 result = self.mutate_lock(
-                    lambda value, digest=digest: self.profile(value, "haproxy-spoe-spop").update(
+                    lambda value, digest=digest: self.profile(value, "haproxy-htx").update(
                         {"sha256": digest}
                     )
                 )

@@ -63,11 +63,8 @@ def test_immutable_payload_oracle_and_complete_runtime_relocation(tmp_path):
     assert queue["cases"][0]["argv"][-1] == "/mnt/fixtures/c00/launch.py"
 
 
-def test_spop_all_five_ports_consistently_relocated():
+def test_unselected_relocation_route_requires_explicit_root():
     data = b"a=18540; b=18541; c=18542; d=18543; e=18544; again='18540'; rule=1185401\n"
-    actual, substitutions = batch.relocate(data, "spop", "c01")
-    assert actual == b"a=22010; b=22011; c=22012; d=22013; e=22014; again='22010'; rule=1185401\n"
-    assert substitutions["18540"]["count"] == 2
     with pytest.raises(ValueError, match="explicit root"):
         batch.relocate(data, "companion", "c00")
 

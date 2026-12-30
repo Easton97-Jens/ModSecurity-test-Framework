@@ -32,10 +32,10 @@ failure paths where no informational response reaches the host.
 Set `CONNECTOR_ROOT`, the exact `CONNECTOR_REVISION`, `TEST_ROOT` to this
 Framework checkout, and `CONNECTOR_TEST_OUTPUT_ROOT` to an owned external
 directory. Keep Python/Go caches and temporary paths external too. Invoke the
-Framework entrypoint through RTK, for example:
+Framework entrypoint directly, for example:
 
 ```sh
-rtk bypass env ON_DEMAND_TESTS=1 "$PYTHON" -P -m modsecurity_test_framework.connector \
+env ON_DEMAND_TESTS=1 "$PYTHON" -P -m modsecurity_test_framework.connector \
   --connector-root "$CONNECTOR_ROOT" --connector-revision "$CONNECTOR_REVISION" \
   --test-root "$TEST_ROOT" --output-root "$CONNECTOR_TEST_OUTPUT_ROOT" \
   --profile traefik-native --on-demand --strict-skips \

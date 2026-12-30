@@ -3,10 +3,7 @@
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 
-import tempfile
 import unittest
-from pathlib import Path
-from shutil import copytree
 
 
 ROOT = connector_root()
@@ -18,15 +15,6 @@ class LogicalConnectorExampleMatrixTests(unittest.TestCase):
     def test_repository_has_all_profiles_and_variants(self) -> None:
         self.assertEqual(CHECKER.logical_connector_example_errors(ROOT), [])
 
-    def test_missing_companion_is_reported(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            copytree(source_path('examples', root=ROOT), root / "examples")
-            (root / "examples/haproxy/spoe-spop/minimal/spoa-agent.conf").unlink()
-            errors = CHECKER.logical_connector_example_errors(root)
-            matching_errors = [error for error in errors if "haproxy-spoe-spop/minimal" in error]
-            self.assertEqual(len(matching_errors), 1)
-            self.assertIn("spoa-agent.conf", matching_errors[0])
 
 
 

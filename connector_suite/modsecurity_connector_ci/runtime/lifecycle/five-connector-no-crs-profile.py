@@ -57,7 +57,6 @@ SELECTED_ROUTES: dict[str, dict[str, str]] = {
     "haproxy": {
         "integration_mode": "native-htx-filter",
         "contract_profile": "haproxy-htx",
-        "manifest_integration_mode": "spoe-spop-agent",
     },
     "envoy": {
         "integration_mode": "ext_proc",
@@ -92,6 +91,8 @@ def fail(message: str) -> ValueError:
 
 
 def profile_row(connector: str) -> dict[str, str]:
+    if connector == "haproxy":
+        raise fail("unavailable: the legacy HAProxy cell retired with SPOP; select the separate native HTX lane")
     try:
         return dict(ROW_BY_CONNECTOR[connector])
     except KeyError as exc:

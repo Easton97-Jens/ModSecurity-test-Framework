@@ -44,8 +44,8 @@ def readiness_client_bound(client, start, end, expected_probe, command):
             or request.get('client_framing', {}).get('status') != 200
             or request.get('client_framing', {}).get('complete') is not True):
         return None
-    # RTK's wrapper PID is not the Python client's PID. Compare only the actual
-    # client process identities the producer records, without inventing lineage.
+    # Compare the actual client process identities recorded by the producer
+    # without inventing lineage from a launcher or helper PID.
     for observation in [request, *client.get('connections', []),
                         *(request.get(name) for name in
                           ('socket_before_send', 'socket_after_send', 'socket_after_receive'))]:

@@ -59,7 +59,7 @@ def stop(_label, process, marker):
 def command(label, argv, env, pass_fds=(), timeout_seconds=30, absolute_deadline=None):
     if type(timeout_seconds) not in (int, float) or not math.isfinite(timeout_seconds) or not 0 < timeout_seconds <= 120:
         raise ValueError('finite positive command deadline <=120 required')
-    command_line = ['rtk', 'proxy', *map(str, argv)]
+    command_line = [*map(str, argv)]
     started = time.monotonic_ns()
     failure = None
     with (TASK / (label + '.stdout')).open('wb') as stdout, (TASK / (label + '.stderr')).open('wb') as stderr:

@@ -19,15 +19,15 @@ BATCH = load_source(SOURCE)
 
 
 class PhysicalWaiter:
-    """Match the final direct-runner's actual RTK launch and wait interface."""
+    """Match the final direct-runner's actual native launch and wait interface."""
 
     def waited(self, argv, cwd, prefix, env):
         started = time.time_ns()
         with Path(str(prefix) + ".stdout").open("xb") as stdout, \
                 Path(str(prefix) + ".stderr").open("xb") as stderr:
-            process = subprocess.Popen(["rtk", "proxy", *argv], cwd=cwd, env=env, stdout=stdout, stderr=stderr)
+            process = subprocess.Popen([*argv], cwd=cwd, env=env, stdout=stdout, stderr=stderr)
             process.wait(timeout=10)
-        return {"argv": ["rtk", "proxy", *argv], "cwd": str(cwd), "wrapper_pid": process.pid,
+        return {"argv": [*argv], "cwd": str(cwd), "wrapper_pid": process.pid,
                 "started_unix_ns": started, "ended_unix_ns": time.time_ns(),
                 "waited_exit": process.returncode}
 
@@ -85,11 +85,11 @@ class ConfigCaptureTests(unittest.TestCase):
         self.assertEqual(receipt["waited_signal"], signal.SIGTERM)
         self.assertEqual(receipt["wrapper_process"]["waited_exit"], 0)
         self.assertNotIn("first_cause", receipt)
-        # The previous final path reports RTK's conventional 143, proving why
-        # deriving a parser signal from that wrapper returncode was unsound.
+        # A directly waited parser exposes the same native signal status;
+        # retain its negative returncode rather than a shell-style exit code.
         direct_wrapper = PhysicalWaiter().waited([str(self.owned), "-t", "-f", str(self.config)],
                                                 self.root, self.root / "old-wrapper", dict(os.environ))
-        self.assertEqual(direct_wrapper["waited_exit"], 128 + signal.SIGTERM)
+        self.assertEqual(direct_wrapper["waited_exit"], -signal.SIGTERM)
 
     def test_normal_zero_exit_and_empty_streams_do_not_invent_diagnostic(self):
         receipt = self.run_parser(b"exit 0\n")
@@ -204,7 +204,7 @@ class ConfigCaptureTests(unittest.TestCase):
     def test_actual_timeout_reaps_parser_and_rejects_helper_transport(self):
         class ShortTimeoutWaiter(PhysicalWaiter):
             def waited(self, argv, cwd, prefix, env):
-                # Exercise the real helper's capture/status code under RTK,
+                # Exercise the real helper's capture/status code directly,
                 # shortening only its internal wait for this actual process.
                 program = (
                     "import runpy,sys; from pathlib import Path; "
@@ -224,7 +224,7 @@ class ConfigCaptureTests(unittest.TestCase):
         self.assertEqual(parser["raw_returncode"], -signal.SIGKILL)
         self.assertEqual(parser["waited_signal"], signal.SIGKILL)
         self.assertEqual(wrapper["waited_exit"], 1)
-        self.assertEqual(parser["supervisor_parent_pid"], wrapper["wrapper_pid"])
+        self.assertEqual(parser["supervisor_pid"], wrapper["wrapper_pid"])
         self.assertTrue(parser["cleanup"]["reaped"])
         self.assertTrue(parser["cleanup"]["proc_pid_absent"])
         self.assertFalse((Path("/proc") / str(parser["parser_pid"])).exists())

@@ -147,8 +147,7 @@ jobs:
             result = self.run_checker(
                 workflow_root, check="permissions", working_directory=workflow_root
             )
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("top-level permissions", result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_validator_rejects_workflow_roots_outside_the_repository(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_root:

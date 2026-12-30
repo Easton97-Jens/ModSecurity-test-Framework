@@ -160,7 +160,7 @@ class CommonRouteErrorTests(unittest.TestCase):
         return [json.loads(line) for line in result.stdout.splitlines()]
 
     def test_native_first_error_still_emits_once_at_original_phase(self) -> None:
-        for profile in ("envoy-ext-authz", "traefik-forwardauth", "haproxy-spoe-spop",
+        for profile in ("envoy-ext-authz", "traefik-forwardauth",
                         "traefik-native-uds", "lighttpd-stock", "lighttpd-patched"):
             for phase in (2, 3, 4, 5):
                 with self.subTest(profile=profile, phase=phase):
@@ -201,7 +201,7 @@ class CommonRouteErrorTests(unittest.TestCase):
             6: "INVALID_ENGINE_RESPONSE", 7: "CONNECTOR_ERROR", 8: "PROTOCOL_ERROR",
             9: "CLIENT_CANCEL", 10: "UPSTREAM_DISCONNECT",
         }
-        for profile in ("envoy-ext-authz", "traefik-forwardauth", "haproxy-spoe-spop",
+        for profile in ("envoy-ext-authz", "traefik-forwardauth",
                         "traefik-native-uds", "lighttpd-stock", "lighttpd-patched"):
             for cause, event_id in causes.items():
                 with self.subTest(profile=profile, cause=event_id):
@@ -358,7 +358,7 @@ int main(int argc, char **argv) {
                    "intervention.c", "block_statuses.c", "http_status.c", "error.c", "status.c",
                    "event.c", "rule_id.c", "json_escape.c")
         binary = self.compile("engine-results", fixture, sources)
-        for profile in ("envoy-ext-authz", "traefik-forwardauth", "haproxy-spoe-spop",
+        for profile in ("envoy-ext-authz", "traefik-forwardauth",
                         "traefik-native-uds", "lighttpd-stock", "lighttpd-patched"):
             for phase, operation in ((0,"connection"),(2,"phase"),(3,"append"),(3,"phase"),(4,"phase"),
                                      (5,"append"),(5,"phase"),(6,"logging")):

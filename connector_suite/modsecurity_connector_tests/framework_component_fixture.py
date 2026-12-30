@@ -15,12 +15,7 @@ LIGHTTPD_SOURCE_URL = "https://download.lighttpd.net/lighttpd/releases-1.4.x/"
 LIGHTTPD_DOWNLOAD_URL = LIGHTTPD_SOURCE_URL + "lighttpd-1.4.85.tar.xz"
 CRS_REPOSITORY = "https://github.com/coreruleset/coreruleset.git"
 CRS_COMMIT = "ab3ccd5fcd691424ba3f320d4040c61417270193"
-GUIDE_FIELDS = {
-    "MODSECURITY_REF_COMMAND": 'MODSECURITY_REF="v3.0.16"',
-    "MODSECURITY_COMMIT_COMMAND": (
-        'MODSECURITY_COMMIT="7ea9fefbe0ba409d8733b4d682c8c4c059cd028d"'
-    ),
-}
+
 
 # These literal expected inputs belong to the historical offline grammar
 # fixture. Keep them independent of live pins and the production synchronizer's
@@ -44,8 +39,6 @@ PYTHON_FIELDS = {
         "CRS_RELEASE_TAG": "v4.29.0",
         "CRS_COMMIT": CRS_COMMIT,
     },
-    "scripts/generate_compiler_guides.py": GUIDE_FIELDS,
-    "tests/test_compiler_guides.py": GUIDE_FIELDS,
 }
 SHELL_FIELDS = {
     "connectors/envoy/config/envoy-ext-proc-versions.env": {

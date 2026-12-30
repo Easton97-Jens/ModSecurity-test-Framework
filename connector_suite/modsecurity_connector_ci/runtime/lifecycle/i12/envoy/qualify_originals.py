@@ -417,7 +417,7 @@ def gitlinks(parent):
         if (cwd, entry) not in ((REPO, 'modules/ModSecurity-test-Framework'),
             (test_root(), 'tools/MRTS')):
             raise ValueError('Git metadata scope rejected')
-        result = subprocess.run(['rtk', 'proxy', 'git', '-C', str(cwd), 'ls-tree', match.group(0), '--', entry],
+        result = subprocess.run(['git', '-C', str(cwd), 'ls-tree', match.group(0), '--', entry],
                                 check=True, capture_output=True, text=True)
         parts = result.stdout.split()
         if (len(parts) != 4 or parts[:2] != ['160000', 'commit'] or parts[3] != entry

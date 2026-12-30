@@ -11,7 +11,7 @@ SNAPSHOT = '.i12-source-export-manifest.json'
 
 
 def git(repository, *arguments, data=None):
-    return subprocess.run(['rtk', 'proxy', 'git', '-C', str(repository), *arguments],
+    return subprocess.run(['git', '-C', str(repository), *arguments],
                           input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           check=True).stdout
 

@@ -84,7 +84,7 @@ class EnvoyOfflineOrchestrationTests(unittest.TestCase):
         write(self.source.parent / "native-build/source-archive.stdout", archive.getvalue())
         self.proof = {"source_copy": str(self.source), "actual_source_commit": REVISION,
                       "checks": [{"label": "source-archive", "exit_code": 0,
-                                  "argv": ["rtk", "proxy", "git", "archive", "--format=tar", REVISION],
+                                  "argv": ["git", "archive", "--format=tar", REVISION],
                                   "stdout_sha256": sha(archive.getvalue())}],
                       "capture_application": {"exact_written_sha256": {}}}
         write(self.source / ".i12-disposable-source-copy.json",

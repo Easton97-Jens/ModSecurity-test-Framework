@@ -7,7 +7,6 @@ import json
 import os
 import sys
 import subprocess
-import shlex
 from pathlib import Path
 import tempfile
 import unittest
@@ -24,20 +23,21 @@ writer = load_source(test_root() / "connector_suite/modsecurity_connector_ci/run
 class HostruntimeReceiptTest(unittest.TestCase):
     def identity(self):
         return {"connector": "haproxy", "run_id": "unit-receipt", "connector_commit": "a" * 40,
-                "framework_commit": "b" * 40, "integration_mode": "spoe-spop-agent"}
+                "framework_commit": "b" * 40, "integration_mode": "native-htx-filter"}
 
-    def fixture(self, root, case_id="allow_without_marker", status=200):
-        directory = root / case_id
+    def fixture(self, root, case_id="allow_without_marker", status=200, *,
+                directory_name=None, result_name="result.json"):
+        directory = root / (directory_name or case_id)
         directory.mkdir()
         config = directory / "haproxy.cfg"
         config.write_text("unit configuration fixture\n")
-        result = directory / "result.json"
+        result = directory / result_name
         result.write_text(json.dumps({"case_id": case_id, "case": case_id, "status": "pass",
                                      "actual_status": status, "run_id": "unit-receipt",
                                      "source_revision": "a" * 40, "evidence_path": str(result)}))
         observed = {"schema_version": receipt.SCHEMA, **self.identity(), "case_id": case_id,
                     "processes": [{"pid": pid, "start_time": 123,
-                                   "executable_sha256": "d" * 64} for pid in (987654, 987655, 987656)],
+                                   "executable_sha256": "d" * 64} for pid in (987654, 987656)],
                     "configuration_artifacts": {str(config.relative_to(root)): receipt.digest(config.read_bytes())},
                     "binary_sha256": "d" * 64, "config_sha256": receipt.digest(config.read_bytes()),
                     "config_path": str(config.relative_to(root)),
@@ -123,7 +123,7 @@ class HostruntimeReceiptTest(unittest.TestCase):
             state_path.write_text(json.dumps(state))
             output.unlink()
             args = argparse.Namespace(runtime_root=str(root), state=str(state_path),
-                                      integration_mode="spoe-spop-agent", result=str(result),
+                                      integration_mode="native-htx-filter", result=str(result),
                                       expected_status=200, output=str(output))
             with mock.patch.object(receipt, "identity_from_environment", return_value=self.identity()):
                 with mock.patch.object(receipt, "process_alive", return_value=True):
@@ -144,19 +144,22 @@ class HostruntimeReceiptTest(unittest.TestCase):
     def test_collector_requires_both_case_bound_receipts_and_current_artifacts(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            allow, first, _ = self.fixture(root)
-            deny, second, output = self.fixture(root, "deny_header_marker_403", 403)
-            rows = root / "results.jsonl"
-            rows.write_text(first.read_text() + "\n" + second.read_text() + "\n")
-            args = argparse.Namespace(source_results_jsonl=[rows], connector="haproxy", stage_rc=0)
+            allow, _, _ = self.fixture(
+                root, directory_name="allow", result_name="client-probe.json")
+            deny, _, output = self.fixture(
+                root, "deny_header_marker_403", 403,
+                directory_name="phase1_403", result_name="client-probe.json")
+            args = argparse.Namespace(connector="haproxy", stage_rc=0)
+            objects = [{"integration_mode": "native-htx-filter",
+                        "hostruntime_receipt_root": str(root)}]
             with mock.patch.object(receipt, "identity_from_environment", return_value=self.identity()):
-                self.assertEqual(collector.collected_hostruntime_receipts(args, root, []), [allow, deny])
+                self.assertEqual(collector.collected_hostruntime_receipts(args, root, objects), [allow, deny])
                 broken = deepcopy(deny)
                 broken["connector_commit"] = "c" * 40
                 output.write_text(json.dumps(broken))
-                self.assertEqual(collector.collected_hostruntime_receipts(args, root, []), [])
+                self.assertEqual(collector.collected_hostruntime_receipts(args, root, objects), [])
                 output.unlink()
-                self.assertEqual(collector.collected_hostruntime_receipts(args, root, []), [])
+                self.assertEqual(collector.collected_hostruntime_receipts(args, root, objects), [])
 
     def test_finalizer_projects_only_checked_receipts_into_writer(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -184,7 +187,7 @@ class HostruntimeReceiptTest(unittest.TestCase):
             deny, _, _ = self.fixture(root, "deny_header_marker_403", 403)
             capabilities = {
                 "schema_version": 1, "connector": "haproxy", "host_name": "haproxy",
-                "integration_mode": "spoe-spop-agent", "host_model_constraints": [],
+                "integration_mode": "native-htx-filter", "host_model_constraints": [],
                 "capabilities": {name: {"state": "verified" if name in {"request_headers", "phase1", "deny"}
                                         else "unsupported_by_host_model", "reason": "unit fixture"}
                                  for name in baseline.CAPABILITIES},
@@ -211,7 +214,7 @@ class HostruntimeReceiptTest(unittest.TestCase):
             events = root / "events.jsonl"
             events.write_text(json.dumps({"connector": "haproxy", "transaction_id": "unit-transaction",
                                           "rule_id": 1100001, "phase": 1, "status": 403,
-                                          "integration_mode": "spoe-spop-agent"}) + "\n")
+                                          "integration_mode": "native-htx-filter"}) + "\n")
             connector_root = root / "connector"
             connector_root.mkdir()
             # Repository identity is a synthetic fixture here; this is a
@@ -232,7 +235,7 @@ class HostruntimeReceiptTest(unittest.TestCase):
             output = run / "unit-hostruntime.json"
             self.assertEqual(writer.main(["--result", str(result_path), "--output", str(output),
                                           "--runtime-root", str(root), "--connector", "haproxy",
-                                          "--profile", "spoe-spop-agent"]), 0)
+                                          "--profile", "native-htx-filter"]), 0)
             self.assertEqual(json.loads(output.read_text())["status"], "PASS")
             result["hostruntime_evidence"]["receipt_sha256"][0] = "0" * 64
             result_path.write_text(json.dumps(result))
@@ -248,8 +251,8 @@ class HostruntimeReceiptTest(unittest.TestCase):
             binary_sha = receipt.digest(binary.read_bytes())
             state = root / "start.json"
             args = argparse.Namespace(runtime_root=str(root), state=str(state),
-                                      integration_mode="spoe-spop-agent", config=str(config),
-                                      binary=str(binary), pid=[987654, 987655, 987656], port=18082,
+                                      integration_mode="native-htx-filter", config=str(config),
+                                      binary=str(binary), pid=[987654, 987656], port=18082,
                                       config_artifact=[str(config)],
                                       case_id="allow_without_marker")
             read_bytes = Path.read_bytes
@@ -296,46 +299,3 @@ class HostruntimeReceiptTest(unittest.TestCase):
             port = listener.getsockname()[1]
             self.assertTrue(receipt.listener_owned(os.getpid(), port))
         self.assertFalse(receipt.listener_owned(os.getpid(), port))
-
-    def test_spop_receipt_success_cleans_once_and_failures_keep_exit_cleanup(self):
-        source = (test_root() / "connector_suite/adapters/haproxy/harness/run_haproxy_smoke.sh").read_text()
-        marker = '    if [ "$NO_CRS_HOSTRUNTIME_RECEIPT" = "1" ]; then'
-        corridor = marker + source.split(marker, 1)[1].split(
-            '    if [ "$HAPROXY_EVIDENCE_RECEIPT" = "1" ]; then', 1)[0]
-        exit_cleanup = 'cleanup_on_exit() {' + source.split('cleanup_on_exit() {', 1)[1].split(
-            'require_haproxy_evidence_sha() {', 1)[0]
-        for name, enabled, cleanup_fails, stopped_fails, helper_rc, expected_rc, expected_cleanup in (
-                ("success", "1", "0", "0", "0", 0, 1),
-                ("cleanup-failure", "1", "1", "0", "0", 1, 2),
-                ("stopped-failure", "1", "0", "1", "0", 1, 2),
-                ("receipt-failure", "1", "0", "0", "42", 42, 2),
-                ("ordinary-success", "0", "0", "0", "0", 0, 1)):
-            with self.subTest(name=name), tempfile.TemporaryDirectory() as temporary:
-                root = Path(temporary)
-                count = root / "cleanup-count"
-                called = root / "receipt-called"
-                helper = root / "helper"
-                helper.write_text('#!/bin/sh\nprintf called > ' + shlex.quote(str(called)) +
-                                  '\nexit "$HELPER_RC"\n')
-                helper.chmod(0o700)
-                script = '\n'.join([
-                    'cleanup() {',
-                    '  count=0; [ ! -f "$COUNT_FILE" ] || count=$(cat "$COUNT_FILE")',
-                    '  count=$((count + 1)); printf "%s" "$count" > "$COUNT_FILE"',
-                    '  [ "$CLEANUP_FAILS" = 0 ] && [ "$count" -eq 1 ]',
-                    '}',
-                    'require_runtime_process_stopped() { [ "$STOPPED_FAILS" = 0 ]; }',
-                    'fail() { exit 1; }', exit_cleanup,
-                    'trap cleanup_on_exit EXIT', "trap 'exit 130' INT", "trap 'exit 143' TERM",
-                    corridor, 'exit 0'])
-                env = {**os.environ, "COUNT_FILE": str(count), "CLEANUP_FAILS": cleanup_fails,
-                       "STOPPED_FAILS": stopped_fails, "HELPER_RC": helper_rc,
-                       "NO_CRS_HOSTRUNTIME_RECEIPT": enabled,
-                       "HAPROXY_PID": "101", "AGENT_PID": "102", "BACKEND_PID": "103",
-                       "PYTHON_BIN": str(helper), "NO_CRS_HOSTRUNTIME_ROOT": str(root),
-                       "LOG_DIR": str(root), "EXPECT_STATUS": "200"}
-                actual = subprocess.run(["sh", "-eu", "-c", script], env=env,
-                                        capture_output=True, text=True, check=False)
-                self.assertEqual(actual.returncode, expected_rc, actual.stderr)
-                self.assertEqual(int(count.read_text()), expected_cleanup)
-                self.assertEqual(called.exists(), name in {"success", "receipt-failure"})

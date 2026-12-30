@@ -29,7 +29,7 @@ Read probes open a file or list a directory; write probes create and remove a un
 Use the Framework-owned interpreter and source import roots. From the Framework checkout, this context-only example tests the current identity without requiring a connector binary:
 
 ```sh
-rtk bypass env PYTHONDONTWRITEBYTECODE=1 PYTHONSAFEPATH=1 \
+env PYTHONDONTWRITEBYTECODE=1 PYTHONSAFEPATH=1 \
   PYTHONPATH="$PWD:$PWD/connector_suite" "$PYTHON" -P \
   -m modsecurity_connector_ci.runtime.common.hostruntime_preflight \
   --execution-context-only --profile current-identity \
