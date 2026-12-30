@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "737ba25e8be6377aded681e329e9abe0bc748ed4eeca132c09d72122f8d281fc",
+  "inventory_sha256": "27131fcfdaab689242a6728641bd1b1591e9d262db01142b63bb596bdde1be8c",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -817,7 +817,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9832,
+  "on_demand_definition_count": 9838,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -4461,7 +4461,7 @@
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_permission_contract_fixtures_reject_unsafe_and_accept_safe"
       ],
       "source": "tests/test_ci_security_workflows.py",
-      "source_sha256": "5f1cbe77b71b1056f7c91f47adcf6110e18c9536b7cc32ac294b4d6d779d6d16"
+      "source_sha256": "17cb9150f9303630785a6458822eff12b562133c5f33aec03e1092a29664d85b"
     },
     {
       "contains_selected_definitions": [],
@@ -12316,10 +12316,16 @@
         "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_candidate_checkout_does_not_override_old_parent_selection",
         "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_new_selection_reads_candidate_data_with_old_checkout_and_trusted_parser",
         "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_wrong_wrapper_revision_is_rejected",
-        "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_missing_selected_action_blob_is_rejected"
+        "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_missing_selected_action_blob_is_rejected",
+        "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_rust_contract_accepts_without_legacy_workflows_before_and_after_pin_sync",
+        "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_rust_contract_rejects_tuple_changes_even_after_pin_sync",
+        "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_rust_contract_requires_valid_active_cargo_sources_and_lock_identity",
+        "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_rust_contract_uses_committed_baseline_and_rejects_missing_common_blob",
+        "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_rust_contract_reads_candidate_as_data_and_cli_selects_product",
+        "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_rust_contract_preserves_mrts_and_parent_pin_guards"
       ],
       "source": "tests/test_verify_framework_candidate_contract.py",
-      "source_sha256": "aac2c10f86942c0632b5c618ac2ece20132c5c0e27f5a57b3c8470ba96eddeda"
+      "source_sha256": "80483330ccde278d6fef861e60010a6f12b9b35f2bec662fa426c8f784b426cb"
     },
     {
       "contains_selected_definitions": [],

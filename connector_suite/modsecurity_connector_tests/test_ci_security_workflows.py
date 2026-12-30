@@ -7,6 +7,7 @@ import ast
 import json
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -63,9 +64,9 @@ LOCKED_ACTION_USE = re.compile(
     r"(?P<prefix>uses:\s+[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?@)"
     r"(?P<sha>[a-f0-9]{40})(?:\s+#\s*v[^\n]+)?"
 )
-SUBMODULE_PUBLISHER_NORMALIZED_SHA256 = "1b209fced331b648ab3f0e06f09b5fe880e901798af88edd5b1df6551e9b4ed2"
+SUBMODULE_PUBLISHER_NORMALIZED_SHA256 = "d58bdf4a33c72cc4518aff35fa57ed5b82f047b8fc4db422e6ff0c7da25e5657"
 # Reviewed PR #628 route and immutable-baseline scripts, normalized for layout.
-SUBMODULE_ROUTE_SCRIPT_SHA256 = "9f51e14a6c1216d77a010a34ea28f9a71568f3ac4efa33581ff2aa192453a8bf"
+SUBMODULE_ROUTE_SCRIPT_SHA256 = "0b8b203464a2f9d774c17e298a0ed7ca234110a79c4ea612d3e861019fd5e7e2"
 SUBMODULE_PARENT_CAPTURE_SHA256 = "1f827c87e9711458ad9cff57a637d91387a712b856f3f402cf0ae5fa8c3a56a9"
 SUBMODULE_PARENT_VALIDATE_SHA256 = "4de15e04ba1a2a0f39d7bfea42eb209fad8d868a37dd9f274438ef8b57f210e9"
 SUBMODULE_PARENT_PUBLISH_SHA256 = "cd5265fe0b8b6e79043ec3558f42a25f98386b891ba274608fb2f9fc9c602d95"
@@ -1115,7 +1116,8 @@ def update_submodule_validate_only_errors(text: str) -> list[str]:
         name: "${{ steps.resolve.outputs." + name + " }}"
         for name in ("candidate_sha", "current_sha", "changed", "resolver_status", "validation_only")
     }
-    route_names = ("base_branch", "submodule_ref", "update_branch", "pr_title", "pr_marker")
+    route_names = ("base_branch", "submodule_ref", "update_branch", "pr_title", "pr_marker",
+                   "parent_product_contract")
     expected_outputs.update({
         name: "${{ steps.route.outputs." + name + " }}" for name in route_names
     })
@@ -1129,7 +1131,8 @@ def update_submodule_validate_only_errors(text: str) -> list[str]:
         **{
             key: "${{ needs.resolve-submodule-update.outputs." + value + " }}"
             for key, value in zip(
-                ("DEFAULT_BRANCH", "SUBMODULE_REF", "UPDATE_BRANCH", "PR_TITLE", "PR_MARKER"),
+                ("DEFAULT_BRANCH", "SUBMODULE_REF", "UPDATE_BRANCH", "PR_TITLE", "PR_MARKER",
+                 "PARENT_PRODUCT_CONTRACT"),
                 route_names,
             )
         },
@@ -3017,8 +3020,35 @@ jobs:
                 self.assertFalse(created.exists())
                 self.assertIn(f"rmdir -- {created}", sudo_log.read_text(encoding="utf-8"))
 
+    def assert_submodule_product_route(self, workflow: str) -> None:
+        document = yaml.safe_load(workflow)
+        jobs = document["jobs"]
+        resolver = jobs["resolve-submodule-update"]
+        self.assertEqual(document["env"]["PARENT_PRODUCT_CONTRACT"], "legacy-c")
+        self.assertEqual(resolver["outputs"]["parent_product_contract"],
+                         "${{ steps.route.outputs.parent_product_contract }}")
+        route = next(step["run"] for step in resolver["steps"] if step.get("id") == "route")
+        self.assertIn("parent_product_contract=legacy-c", route.split('case "$GITHUB_REF" in', 1)[0])
+        rust_route = route.split("refs/heads/rust)", 1)[1].split(";;", 1)[0]
+        self.assertIn("parent_product_contract=rust-product-v1", rust_route)
+        self.assertIn("printf 'PARENT_PRODUCT_CONTRACT=%s\\n' \"$parent_product_contract\"", route)
+        for role, expected_calls in (("validate-submodule-update", 1), ("create-submodule-update-pr", 2)):
+            job = jobs[role]
+            self.assertEqual(job["env"]["PARENT_PRODUCT_CONTRACT"],
+                             "${{ needs.resolve-submodule-update.outputs.parent_product_contract }}")
+            calls = []
+            for step in job["steps"]:
+                for line in SHELL_CONTINUATION.sub(" ", step.get("run", "")).splitlines():
+                    if line.strip().startswith("python3 -I ci/tools/verify-framework-candidate-contract.py "):
+                        calls.append(shlex.split(line))
+            self.assertEqual(len(calls), expected_calls)
+            for arguments in calls:
+                self.assertEqual(arguments.count("--product-contract"), 1)
+                self.assertEqual(arguments[arguments.index("--product-contract") + 1], "$PARENT_PRODUCT_CONTRACT")
+
     def test_update_submodules_separates_validation_from_publishing(self) -> None:
         workflow = self.workflow("update-submodules.yml")
+        self.assert_submodule_product_route(workflow)
         jobs = job_blocks(workflow)
         self.assertEqual(
             set(jobs),

@@ -803,6 +803,167 @@ class VerifyFrameworkCandidateGitContextTests(unittest.TestCase):
         with self.assertRaisesRegex(VERIFIER.ContractError, "regular blob"):
             self.verify(missing, missing)
 
+    def rust_fixture(self):
+        """Use actual Cargo authorities and real immutable Framework data."""
+        lock_path = self.root / "ci/tooling/project-versions.lock.json"
+        mrts = json.loads(lock_path.read_bytes())["mrts_sha"]
+        self.git(self.framework, "checkout", "-q", self.old)
+        self.write(self.framework, "ci/lib/common.sh", CANDIDATE_COMMON)
+        self.git(self.framework, "add", "--", "ci/lib/common.sh")
+        self.git(self.framework, "update-index", "--add", "--cacheinfo",
+                 "160000," + mrts + ",tools/MRTS")
+        self.git(self.framework, "commit", "-qm", "committed Rust source data")
+        baseline = self.git(self.framework, "rev-parse", "HEAD")
+        self.write(self.framework, "candidate-note.txt", "data-only candidate\n")
+        self.git(self.framework, "add", "--", "candidate-note.txt")
+        self.git(self.framework, "commit", "-qm", "unchanged NGINX tuple")
+        candidate = self.git(self.framework, "rev-parse", "HEAD")
+        self.select(baseline, "1.31.11", "70a9423c0adb82c6092ce2aed7b724c0fb5a50ca15749b1be36f5d76eb19915e")
+        for relative in (VERIFIER.NGINX_EXACT_HEAD_WORKFLOW_PATH,
+                         VERIFIER.NGINX_FULL_SMOKE_WORKFLOW_PATH):
+            (self.root / relative).unlink()
+        cargo_paths = ("Cargo.toml", "Cargo.lock", "modsecurity-connectors/nginx/Cargo.toml")
+        for relative in cargo_paths:
+            target = self.root / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((ROOT / relative).read_bytes())
+        self.git(self.root, "update-index", "--cacheinfo",
+                 "160000," + baseline + ",modules/ModSecurity-test-Framework")
+        self.git(self.root, "add", "--", *cargo_paths, "ci/tooling/project-versions.lock.json")
+        self.git(self.root, "commit", "-qm", "Rust Parent source authorities")
+        return baseline, candidate
+
+    def verify_rust(self, selected, candidate):
+        return VERIFIER.verify_contract(
+            self.root, candidate, self.common,
+            expected_parent_framework_sha=selected,
+            candidate_framework_root=self.framework,
+            product_contract="rust-product-v1",
+        )
+
+    def test_rust_contract_accepts_without_legacy_workflows_before_and_after_pin_sync(self):
+        baseline, candidate = self.rust_fixture()
+        lock = self.root / "ci/tooling/project-versions.lock.json"
+        for selected in (baseline, candidate):
+            with self.subTest(selected=selected):
+                payload = json.loads(lock.read_bytes())
+                lock.write_text(json.dumps(payload | {"framework_sha": selected}))
+                before = lock.read_bytes()
+                self.assertEqual(self.verify_rust(selected, candidate)["release_tag"], "release-1.31.11")
+                self.assertEqual(lock.read_bytes(), before)
+
+    def rust_parent_bytes(self):
+        paths = ("Cargo.toml", "Cargo.lock", "modsecurity-connectors/nginx/Cargo.toml",
+                 "ci/tooling/project-versions.lock.json")
+        return {relative: (self.root / relative).read_bytes() if (self.root / relative).is_file() else None
+                for relative in paths}
+
+    def test_rust_contract_rejects_tuple_changes_even_after_pin_sync(self):
+        baseline, candidate = self.rust_fixture()
+        self.verify_rust(baseline, candidate)
+        self._common("1.31.8", "b" * 64)
+        self.write(self.framework, "ci/lib/common.sh", self.common.read_text())
+        self.git(self.framework, "add", "--", "ci/lib/common.sh")
+        self.git(self.framework, "commit", "-qm", "different candidate tuple")
+        changed = self.git(self.framework, "rev-parse", "HEAD")
+        lock = self.root / "ci/tooling/project-versions.lock.json"
+        for selected in (baseline, changed):
+            with self.subTest(selected=selected):
+                lock.write_text(json.dumps(json.loads(lock.read_bytes()) | {"framework_sha": selected}))
+                before = self.rust_parent_bytes()
+                with self.assertRaises(VERIFIER.ContractError):
+                    self.verify_rust(selected, changed)
+                self.assertEqual(self.rust_parent_bytes(), before)
+
+    def test_rust_contract_requires_valid_active_cargo_sources_and_lock_identity(self):
+        baseline, candidate = self.rust_fixture()
+        self.verify_rust(baseline, candidate)
+        original = self.rust_parent_bytes()
+        revision = b"1070e741708843c0b1c8fa740df7abf4e0c89e3f"
+        cases = (
+            ("modsecurity-connectors/nginx/Cargo.toml", None),
+            ("modsecurity-connectors/nginx/Cargo.toml", b"[package\n"),
+            ("Cargo.lock", None),
+            ("Cargo.lock", b"version = [\n"),
+            ("Cargo.toml", original["Cargo.toml"].replace(
+                b'    "modsecurity-connectors/nginx",\n', b"")),
+            ("Cargo.lock", original["Cargo.lock"].replace(revision, b"1" * 40)),
+        )
+        for relative, replacement in cases:
+            with self.subTest(path=relative, replacement=replacement is None):
+                path = self.root / relative
+                self.assertNotEqual(replacement, original[relative])
+                if replacement is None:
+                    path.unlink()
+                else:
+                    path.write_bytes(replacement)
+                before = self.rust_parent_bytes()
+                try:
+                    with self.assertRaises(VERIFIER.ContractError):
+                        self.verify_rust(baseline, candidate)
+                    self.assertEqual(self.rust_parent_bytes(), before)
+                finally:
+                    path.write_bytes(original[relative])
+
+    def test_rust_contract_uses_committed_baseline_and_rejects_missing_common_blob(self):
+        baseline, candidate = self.rust_fixture()
+        self.verify_rust(baseline, candidate)
+        self.write(self.framework, "ci/lib/common.sh", CANDIDATE_COMMON.replace("1.31.11", "1.31.8"))
+        lock = self.root / "ci/tooling/project-versions.lock.json"
+        lock.write_text(json.dumps(json.loads(lock.read_bytes()) | {"framework_sha": candidate}))
+        self.assertEqual(self.verify_rust(candidate, candidate)["release_tag"], "release-1.31.11")
+        self.git(self.framework, "checkout", "--", "ci/lib/common.sh")
+        self.git(self.framework, "rm", "--", "ci/lib/common.sh")
+        self.git(self.framework, "commit", "-qm", "missing committed common data")
+        missing = self.git(self.framework, "rev-parse", "HEAD")
+        self.git(self.root, "update-index", "--cacheinfo",
+                 "160000," + missing + ",modules/ModSecurity-test-Framework")
+        self.git(self.root, "commit", "-qm", "select missing baseline data")
+        # A live checkout file is not a substitute for the committed blob.
+        self.write(self.framework, "ci/lib/common.sh", CANDIDATE_COMMON)
+        before = self.rust_parent_bytes()
+        with self.assertRaises(VERIFIER.ContractError):
+            self.verify_rust(candidate, candidate)
+        self.assertEqual(self.rust_parent_bytes(), before)
+
+    def test_rust_contract_reads_candidate_as_data_and_cli_selects_product(self):
+        baseline, candidate = self.rust_fixture()
+        # The real fixture initializer already raises if candidate Python runs.
+        self.assertIn("candidate imported", (self.framework / "modsecurity_test_framework/__init__.py").read_text())
+        self.verify_rust(baseline, candidate)
+        arguments = ("--repo-root", str(self.root), "--candidate-sha", candidate,
+                     "--framework-common", str(self.common), "--expected-parent-framework-sha", baseline,
+                     "--candidate-framework-root", str(self.framework), "--product-contract", "rust-product-v1")
+        self.assertEqual(VERIFIER.main(arguments), 0)
+        for malformed in (CANDIDATE_COMMON.replace(
+                "70a9423c0adb82c6092ce2aed7b724c0fb5a50ca15749b1be36f5d76eb19915e", "0" * 63),
+                CANDIDATE_COMMON + 'NGINX_RELEASE_TAG="release-1.31.11"\n'):
+            self.common.write_text(malformed)
+            before = self.rust_parent_bytes()
+            with self.assertRaises(VERIFIER.ContractError):
+                self.verify_rust(baseline, candidate)
+            self.assertEqual(self.rust_parent_bytes(), before)
+
+    def test_rust_contract_preserves_mrts_and_parent_pin_guards(self):
+        baseline, candidate = self.rust_fixture()
+        self.verify_rust(baseline, candidate)
+        before = self.rust_parent_bytes()
+        with self.assertRaises(VERIFIER.ContractError):
+            self.verify_rust("e" * 40, candidate)
+        self.git(self.framework, "update-index", "--cacheinfo", "160000," + "d" * 40 + ",tools/MRTS")
+        self.git(self.framework, "commit", "-qm", "different nested candidate selection")
+        changed = self.git(self.framework, "rev-parse", "HEAD")
+        with self.assertRaises(VERIFIER.ContractError):
+            self.verify_rust(baseline, changed)
+        self.assertEqual(self.rust_parent_bytes(), before)
+        values = VERIFIER.verify_contract(
+            self.root, changed, self.common, expected_parent_framework_sha=baseline,
+            candidate_framework_root=self.framework, expected_candidate_mrts_sha="d" * 40,
+            product_contract="rust-product-v1",
+        )
+        self.assertEqual(values["release_tag"], "release-1.31.11")
+        self.assertEqual(self.rust_parent_bytes(), before)
+
 
 # Parent default discovery uses the one admitted active-case inventory.
 if __import__("os").environ.get("ON_DEMAND_TESTS") != "1":
