@@ -637,7 +637,9 @@ class FiveConnectorWithCrsNoMrtsContractTest(unittest.TestCase):
         contract._exact(event.get("status"), "PASS", "event.status")
         contract._zero(event.get("failure_count"), "event.failure_count")
         contract._zero(event.get("mismatch_count"), "event.mismatch_count")
-        contract._require_event_identity(event, connector, self.run_id, self.framework_commit)
+        contract._require_event_identity(
+            event, connector, self.run_id, self.framework_commit
+        )
         contract._require_crs_identity(event)
         contract._require_host_configuration(root, event, connector, self.run_id)
         contract._require_allow_control(root, event, connector, self.run_id)
@@ -766,8 +768,13 @@ class FiveConnectorWithCrsNoMrtsContractTest(unittest.TestCase):
         )
         self.assertEqual(native_htx["parent_make_target"], "full-lifecycle-haproxy-htx")
         self.assertEqual(native_htx["capability_promotion"], "not-permitted")
-        self.assertEqual(contract.HAPROXY_SELECTED_ADAPTER_ID, contract.HAPROXY_NATIVE_HTX_ADAPTER_ID)
-        self.assertEqual(tuple(contract.HAPROXY_ADAPTER_CATALOG), (contract.HAPROXY_NATIVE_HTX_ADAPTER_ID,))
+        self.assertEqual(
+            contract.HAPROXY_SELECTED_ADAPTER_ID, contract.HAPROXY_NATIVE_HTX_ADAPTER_ID
+        )
+        self.assertEqual(
+            tuple(contract.HAPROXY_ADAPTER_CATALOG),
+            (contract.HAPROXY_NATIVE_HTX_ADAPTER_ID,),
+        )
         contract._validate_haproxy_adapter_catalog()
         self.assertEqual(
             contract.HAPROXY_PROFILE_IDENTITY_MIGRATION,
@@ -781,7 +788,9 @@ class FiveConnectorWithCrsNoMrtsContractTest(unittest.TestCase):
             },
         )
         with self.assertRaises(contract.ContractError):
-            contract.haproxy_adapter_identity(contract.HAPROXY_SPOE_SPOP_ADAPTER_ID, "spoe-spop-agent")
+            contract.haproxy_adapter_identity(
+                contract.HAPROXY_SPOE_SPOP_ADAPTER_ID, "spoe-spop-agent"
+            )
         with self.assertRaisesRegex(contract.ContractError, "unavailable"):
             contract._validate_adapter("haproxy")
         with self.assertRaisesRegex(contract.ContractError, "unavailable"):
@@ -871,20 +880,30 @@ class FiveConnectorWithCrsNoMrtsContractTest(unittest.TestCase):
     def test_available_adapter_inputs_cannot_complete_retired_profile(self) -> None:
         with tempfile.TemporaryDirectory(prefix="five-crs-valid-") as temporary:
             parent = Path(temporary)
-            fixture, source_root, source_commit, source_sha256 = self._fixture_and_source(parent)
+            fixture, source_root, source_commit, source_sha256 = (
+                self._fixture_and_source(parent)
+            )
             root = self._private_evidence_root(parent)
             with self._patch_contract(source_commit, source_sha256):
                 for connector in AVAILABLE_CONNECTORS:
                     self._write_event(root, connector, source_commit, source_sha256)
-                    event = self._available_input_layers(root, connector, fixture, source_root)
+                    event = self._available_input_layers(
+                        root, connector, fixture, source_root
+                    )
                     adapter = contract.ADAPTERS[connector]
                     self.assertEqual(event["adapter_id"], adapter["adapter_id"])
-                    self.assertEqual(event["integration_mode"], adapter["integration_mode"])
-                    self.assertEqual(adapter["framework_entrypoint_role"], "compatibility-only")
+                    self.assertEqual(
+                        event["integration_mode"], adapter["integration_mode"]
+                    )
+                    self.assertEqual(
+                        adapter["framework_entrypoint_role"], "compatibility-only"
+                    )
                     self.assertEqual(adapter["host_contract_owner"], "parent")
                     output = contract.result_directory(root, connector, self.run_id)
                     with self.assertRaisesRegex(contract.ContractError, "unavailable"):
-                        contract.validate_connector_run(root, connector, self.run_id, fixture, source_root)
+                        contract.validate_connector_run(
+                            root, connector, self.run_id, fixture, source_root
+                        )
                     self.assertFalse(output.exists())
                     output.mkdir(mode=0o700, parents=True)
                 with self.assertRaisesRegex(contract.ContractError, "exactly"):
@@ -903,7 +922,9 @@ class FiveConnectorWithCrsNoMrtsContractTest(unittest.TestCase):
             with self._patch_contract(source_commit, source_sha256):
                 for connector in AVAILABLE_CONNECTORS[:-1]:
                     self._available_input_layers(root, connector, fixture, source_root)
-                    contract.result_directory(root, connector, self.run_id).mkdir(mode=0o700, parents=True)
+                    contract.result_directory(root, connector, self.run_id).mkdir(
+                        mode=0o700, parents=True
+                    )
                 with self.assertRaises(contract.ContractError):
                     contract.aggregate(root, self.run_id, fixture, source_root)
                 with self.assertRaises(contract.ContractError):
@@ -912,7 +933,8 @@ class FiveConnectorWithCrsNoMrtsContractTest(unittest.TestCase):
                     )
                 with self.assertRaises(contract.ContractError):
                     contract._reserve_output_directory(
-                        contract.result_directory(root, "apache", self.run_id), "duplicate Apache result"
+                        contract.result_directory(root, "apache", self.run_id),
+                        "duplicate Apache result",
                     )
                 with self.assertRaisesRegex(contract.ContractError, "unavailable"):
                     contract.validate_connector_run(
@@ -952,7 +974,9 @@ class FiveConnectorWithCrsNoMrtsContractTest(unittest.TestCase):
             self._write_text(sentinel, "must remain intact\n")
             with self._patch_contract(source_commit, source_sha256):
                 with self.assertRaises(contract.ContractError):
-                    contract._reserve_output_directory(foreign_output, "foreign Apache result")
+                    contract._reserve_output_directory(
+                        foreign_output, "foreign Apache result"
+                    )
                 with self.assertRaisesRegex(contract.ContractError, "unavailable"):
                     contract.validate_connector_run(
                         root, "apache", self.run_id, fixture, source_root
@@ -974,12 +998,16 @@ class FiveConnectorWithCrsNoMrtsContractTest(unittest.TestCase):
             with self._patch_contract(source_commit, source_sha256):
                 for connector in AVAILABLE_CONNECTORS:
                     self._available_input_layers(root, connector, fixture, source_root)
-                    contract.result_directory(root, connector, self.run_id).mkdir(mode=0o700, parents=True)
+                    contract.result_directory(root, connector, self.run_id).mkdir(
+                        mode=0o700, parents=True
+                    )
                 aggregate_directory = root / "aggregate" / self.run_id
                 sentinel = aggregate_directory / "foreign-owner.txt"
                 self._write_text(sentinel, "must remain intact\n")
                 with self.assertRaises(contract.ContractError):
-                    contract._reserve_output_directory(aggregate_directory, "foreign aggregate result")
+                    contract._reserve_output_directory(
+                        aggregate_directory, "foreign aggregate result"
+                    )
                 with self.assertRaises(contract.ContractError):
                     contract.aggregate(root, self.run_id, fixture, source_root)
             self.assertEqual(
@@ -1106,9 +1134,13 @@ class FiveConnectorWithCrsNoMrtsContractTest(unittest.TestCase):
                     contract._validate_event_schema(event)
 
     def test_haproxy_schema_rejects_unknown_and_cross_identity_evidence(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="five-crs-haproxy-schema-") as temporary:
+        with tempfile.TemporaryDirectory(
+            prefix="five-crs-haproxy-schema-"
+        ) as temporary:
             parent = Path(temporary)
-            fixture, source_root, source_commit, source_sha256 = self._fixture_and_source(parent)
+            fixture, source_root, source_commit, source_sha256 = (
+                self._fixture_and_source(parent)
+            )
             root = self._private_evidence_root(parent)
             event = self._event(root, "haproxy", source_commit, source_sha256)
             with self._patch_contract(source_commit, source_sha256):
@@ -1122,17 +1154,26 @@ class FiveConnectorWithCrsNoMrtsContractTest(unittest.TestCase):
                     (contract.HAPROXY_NATIVE_HTX_ADAPTER_ID, "spoe-spop-agent"),
                     ("haproxy-unknown-adapter", "spoe-spop-agent"),
                 ):
-                    with self.subTest(adapter_id=adapter_id, integration_mode=integration_mode):
+                    with self.subTest(
+                        adapter_id=adapter_id, integration_mode=integration_mode
+                    ):
                         candidate = copy.deepcopy(event)
                         candidate["adapter_id"] = adapter_id
                         candidate["integration_mode"] = integration_mode
                         with self.assertRaises(contract.ContractError):
                             contract._validate_json_schema_instance(
-                                candidate, schema, "unavailable HAProxy schema identity", schema
+                                candidate,
+                                schema,
+                                "unavailable HAProxy schema identity",
+                                schema,
                             )
                 with self.assertRaisesRegex(contract.ContractError, "unavailable"):
-                    contract.validate_connector_run(root, "haproxy", self.run_id, fixture, source_root)
-                self.assertFalse(contract.result_directory(root, "haproxy", self.run_id).exists())
+                    contract.validate_connector_run(
+                        root, "haproxy", self.run_id, fixture, source_root
+                    )
+                self.assertFalse(
+                    contract.result_directory(root, "haproxy", self.run_id).exists()
+                )
 
     def test_rejects_non_pass_rule_status_correlation_and_adapter_drift(self) -> None:
         mutations = {

@@ -4115,3 +4115,18 @@ entfallen. MRC1- und Response-Companion-Vorgaben bleiben erhalten. Das alte
 HTX-Ergebnis mit zwölf Fällen qualifiziert nur sein aufgezeichnetes Quellpaar
 d8b/15df. Die Dokumentationskorrektur ändert weder Quellen, Fallauswahl noch
 Laufzeitbelege. Die Prüfung verwendet den eigenständigen Framework-Dokumentationskontext.
+
+Für die freigegebene Rust-Integration wird der normale Merge von Framework336
+jetzt mit diesem Branch zusammengeführt. Seine sechs echten Local-Git-Tests
+für den Updater bleiben erhalten. Der bestehende statische Vertrag prüft jetzt
+die geprüften exakten Master-/Rust-Routen, resolvergebundene Checkouts und die
+unveränderliche Parent-SHA; bisherige Ablehnungskontrollen bleiben erhalten,
+zehn gezielte Gegenbeispiele kommen hinzu. Dieselben drei bestehenden Tests
+zeigen zuerst einen Fehler und zwei Erfolge und bestehen anschließend alle
+gegen den tatsächlichen Parent628-Workflow. Die zwei CI-Formatkorrekturen nutzen
+gepinntes Ruff0.17.4 bei vollständig unveränderten ASTs und Methodenidentitäten.
+Die bestehende exakte CI-Testbasis wechselt zum veröffentlichten Parent659f7956;
+Produktionsgitlink und Pins ändern sich hier nicht. Offizielle Autoren bauen
+die vereinten Metadaten unter Erhaltung der aktiven Fallauswahl neu auf. Es
+starten weder I12-Ausführung noch zusätzliche Native-/Sicherheitskampagnen.
+Vollständige Abnahme bleibt0/9.

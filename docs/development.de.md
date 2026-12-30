@@ -151,6 +151,41 @@ Pfadumzugs.
 
 ## Qualität und Wartung
 
+### Verträge des Parent-Submodul-Updaters
+
+Das Framework besitzt die wiederverwendbaren Parent-Updater-Tests in
+`connector_suite/modsecurity_connector_tests/test_update_submodules_local_git.py`
+und `test_ci_security_workflows.py`. Wähle den vorgesehenen Parent-Checkout über
+`CONNECTOR_ROOT` mit seiner tatsächlichen `CONNECTOR_REVISION` und diesen
+Framework-Checkout über `TEST_ROOT`; der Adapter sucht keinen Parent implizit.
+Mit gewählter Framework-Python-Umgebung und Adapter-Importpfad werden die
+archivierten lokalen Git-Tests ausdrücklich ausgeführt:
+
+```sh
+ON_DEMAND_TESTS=1 python3 -m unittest \
+  modsecurity_connector_tests.test_update_submodules_local_git -v
+```
+
+Die Routentests führen den tatsächlichen Inline-Shellcode des ausgewählten
+Parent-Workflows aus. Sie verwenden getrennte lokale `master`- und `rust`-Refs,
+echte Parent-Commits und für den finalen normalen Rust-Push ein privates
+Bare-Remote. Das GitHub-Authentifizierungssetup ist ein begrenzter Fixture-Stub.
+Geprüft werden geschützte Validate-only-Routen, unveränderliche Parent-Baselines,
+Driftablehnung und die Ablehnung von Rust-Branch-Wiederverwendungszuständen.
+Bestehende Master-Publisher-Identitäts- und Ancestryregressionen bleiben gewählt.
+Der Befehl erweitert keine Default-Ausführungsquote und belegt weder eine
+GitHub-Publikation noch Connector-Hostverhalten. Vor der vollständigen
+Vertragsabnahme muss auch der passende statische Workflowvertrag gegen den
+ausgewählten Parent-Workflow bestehen; ein lokales Git-PASS ersetzt ihn nicht.
+
+Der bestehende `test-common`-Workflow kompiliert Quellen und materialisiert YAML;
+er hat keinen Parent-Checkout und führt dieses On-demand-Modul nicht aus. Es gibt
+keine vorhandene Parent-Fixture-SHA zu aktualisieren. Ein SHA-gebundener normaler
+CI-Bootstrap ist eine getrennte Änderung. Die Parent-Route wird in
+[Parent-PR #628](https://github.com/Easton97-Jens/ModSecurity-conector/pull/628)
+vorbereitet; ein unabhängiger Framework-Draft schließt diese
+Abhängigkeitsintegration nicht ab.
+
 Formatierung, Shell-Syntax, Python-Kompilierung, Dokumentationschecks,
 Security-Data-Flow-Checks, Katalogvalidierung und Evidence-Checks bündelt
 `make lint`. Qualitätsbefunde sollen im besitzenden Code oder Dokument

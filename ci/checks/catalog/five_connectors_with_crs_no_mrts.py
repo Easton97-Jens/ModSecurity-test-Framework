@@ -647,7 +647,9 @@ def _validate_identity_tuple_schema(schema: Mapping[str, Any], label: str) -> No
     schema_connectors = tuple(item for item in CONNECTORS if item != "haproxy")
     branches = schema.get("oneOf")
     if not isinstance(branches, list) or len(branches) != len(schema_connectors):
-        raise _contract_error(f"{label}.oneOf must contain one branch per admitted connector")
+        raise _contract_error(
+            f"{label}.oneOf must contain one branch per admitted connector"
+        )
     identity_fields = ("connector", "adapter_id", "integration_mode")
     for connector, branch in zip(schema_connectors, branches):
         branch_mapping = _mapping(branch, f"{label}.oneOf[{connector}]")
@@ -826,9 +828,7 @@ def haproxy_adapter_identity(
 
 def _validate_haproxy_adapter_catalog() -> None:
     """Keep the retained HTX identity explicit, unique, and non-promoting."""
-    expected_ids = (
-        HAPROXY_NATIVE_HTX_ADAPTER_ID,
-    )
+    expected_ids = (HAPROXY_NATIVE_HTX_ADAPTER_ID,)
     if tuple(HAPROXY_ADAPTER_CATALOG) != expected_ids:
         raise _contract_error("HAProxy adapter catalog has an unexpected identity set")
     expected_records: Mapping[str, Mapping[str, object]] = {
@@ -901,16 +901,26 @@ def _validate_haproxy_adapter_catalog() -> None:
             f"selected HAProxy adapter.{field}",
         )
 
-    _exact(selected["framework_entrypoint"], None, "HTX has no qualified legacy CRS entrypoint")
-    _exact(selected["framework_entrypoint_role"], "not-applicable", "HTX legacy CRS role")
-    _exact(selected["parent_runtime_entrypoint"],
+    _exact(
+        selected["framework_entrypoint"],
+        None,
+        "HTX has no qualified legacy CRS entrypoint",
+    )
+    _exact(
+        selected["framework_entrypoint_role"], "not-applicable", "HTX legacy CRS role"
+    )
+    _exact(
+        selected["parent_runtime_entrypoint"],
         "connectors/haproxy/harness/run_haproxy_htx_runtime.sh",
-        "retained Parent HTX runtime entrypoint")
+        "retained Parent HTX runtime entrypoint",
+    )
 
 
 def _validate_adapter(connector: str) -> None:
     if connector == "haproxy":
-        raise _contract_error("unavailable: the legacy CRS HAProxy cell retired with SPOP; separate HTX CRS qualification remains open")
+        raise _contract_error(
+            "unavailable: the legacy CRS HAProxy cell retired with SPOP; separate HTX CRS qualification remains open"
+        )
     adapter = _mapping(ADAPTERS[connector], f"adapter {connector}")
     _exact_keys(
         adapter,

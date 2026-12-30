@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "8dcea42c691bf05c8b24b6cf756e2b78f7861b25c5b0a4607acf0752b27e335f",
+  "inventory_sha256": "53481fe6f86299ae8050986ffbfea1ce483ac651603d93c8a84f7329d81f0445",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -817,7 +817,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9826,
+  "on_demand_definition_count": 9832,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -4461,7 +4461,7 @@
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_permission_contract_fixtures_reject_unsafe_and_accept_safe"
       ],
       "source": "tests/test_ci_security_workflows.py",
-      "source_sha256": "8d99629c6773198fcd91dabbf8bd506405ef3c62d17cb24082546f787e905ba3"
+      "source_sha256": "75a9dd4b10222d6566848d5b804bb869f38d492126d4ac4dc47473f487868c8a"
     },
     {
       "contains_selected_definitions": [],
@@ -12230,6 +12230,12 @@
         "modsecurity_connector_tests.test_update_submodules_local_git.UpdateSubmodulesLocalGitTests.test_noop_resolver_emits_a_successful_unchanged_result",
         "modsecurity_connector_tests.test_update_submodules_local_git.UpdateSubmodulesLocalGitTests.test_forward_candidate_matches_the_real_gitlink_worktree_shape",
         "modsecurity_connector_tests.test_update_submodules_local_git.UpdateSubmodulesLocalGitTests.test_bad_resolver_output_and_non_descendant_candidate_fail_closed",
+        "modsecurity_connector_tests.test_update_submodules_local_git.UpdaterRouteAndBaselineTests.test_master_and_rust_resolve_their_actual_official_local_refs",
+        "modsecurity_connector_tests.test_update_submodules_local_git.UpdaterRouteAndBaselineTests.test_route_rejects_unofficial_context_and_invalid_route_inputs",
+        "modsecurity_connector_tests.test_update_submodules_local_git.UpdaterRouteAndBaselineTests.test_validation_only_requires_protected_routes_and_keeps_repair_nonpublishing",
+        "modsecurity_connector_tests.test_update_submodules_local_git.UpdaterRouteAndBaselineTests.test_capture_and_both_followers_reject_a_different_actual_parent_checkout",
+        "modsecurity_connector_tests.test_update_submodules_local_git.UpdaterRouteAndBaselineTests.test_publisher_rejects_official_rust_drift_before_app_configuration",
+        "modsecurity_connector_tests.test_update_submodules_local_git.UpdaterRouteAndBaselineTests.test_final_push_case_creates_fresh_rust_branch_and_rejects_injected_reuse_states",
         "modsecurity_connector_tests.test_update_submodules_local_git.SubmodulePublisherIdentityTests.test_document_projection_paths_remain_bounded_regular_modifications",
         "modsecurity_connector_tests.test_update_submodules_local_git.SubmodulePublisherIdentityTests.test_pr_identity_is_derived_from_the_app_and_not_commit_metadata",
         "modsecurity_connector_tests.test_update_submodules_local_git.SubmodulePublisherIdentityTests.test_open_and_merged_prs_accept_only_the_configured_app",
@@ -12243,7 +12249,7 @@
         "modsecurity_connector_tests.test_update_submodules_local_git.SubmodulePublisherIdentityTests.test_app_identity_does_not_accept_an_unmerged_pr"
       ],
       "source": "tests/test_update_submodules_local_git.py",
-      "source_sha256": "4fe26b8c53960a7600191081f1532eea5b498a39f066e3fb91c7c3e2277381f0"
+      "source_sha256": "5677c37a79e34a05f3f3d4cf6de8b1f4d9c22332709596c84c26e353ed0e53e0"
     },
     {
       "contains_selected_definitions": [],
@@ -12781,7 +12787,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_five_connector_with_crs_no_mrts_contract.FiveConnectorWorkflowSecurityContractTest.test_workflow_is_a_read_only_portable_contract_gate"
       ],
       "source": "framework/tests/ci_security/test_five_connector_with_crs_no_mrts_contract.py",
-      "source_sha256": "91cd1ee9b41ce5877ddd6b2e5d48b379cc4928f30bdb148d114cbf3fbcdf6a1e"
+      "source_sha256": "85b830cdfc65fe9cbe95353380d30be87c4f67cd38228ee9f1fcc24c62f1052b"
     },
     {
       "contains_selected_definitions": [],
@@ -12875,7 +12881,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_rust_git_materialization_preserves_private_roots_and_source_modes"
       ],
       "source": "framework/tests/ci_security/test_native_guard_setup.py",
-      "source_sha256": "b97ff96c69b97e5e8bec7026d43e698c5f34ac615805f94432bc9fccbfd07807"
+      "source_sha256": "fd9c0603605914d20a0d684afbbf443282a935024d3e2a1bdd7c592e05a27ca5"
     },
     {
       "contains_selected_definitions": [],

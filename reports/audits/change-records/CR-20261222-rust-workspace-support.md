@@ -3793,3 +3793,16 @@ runtime claims are gone. MRC1 and response-companion requirements remain. The
 old twelve-case HTX result qualifies only its recorded d8b/15df source pair.
 This documentation correction changes no source, case selection or runtime
 evidence. Validation uses the standalone Framework documentation scope.
+
+For the authorized Rust integration, the normal merge of Framework336 is now
+combined with this branch. Its six real Local-Git updater tests remain intact.
+The existing static updater contract now checks the reviewed exact Master/Rust
+routes, resolver-derived checkouts and immutable Parent SHA, retaining its
+previous rejection controls and adding ten targeted counterexamples. The same
+three existing tests first show one failure and two passes, then all pass
+against the actual Parent628 workflow. The two CI-formatting corrections use
+locked Ruff0.17.4 with complete ASTs and method identities unchanged. The
+existing exact-ref CI test basis advances to published Parent659f7956; no
+production gitlink or pins change here. Official authors rebuild the merged
+metadata union while preserving active case selections. No I12 execution or
+additional Native/security campaign is introduced. Full acceptance remains0/9.

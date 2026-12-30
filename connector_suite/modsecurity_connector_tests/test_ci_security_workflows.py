@@ -63,7 +63,12 @@ LOCKED_ACTION_USE = re.compile(
     r"(?P<prefix>uses:\s+[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?@)"
     r"(?P<sha>[a-f0-9]{40})(?:\s+#\s*v[^\n]+)?"
 )
-SUBMODULE_PUBLISHER_NORMALIZED_SHA256 = "57af01511903bddd3adc117ed43f0202e74a317d7254eaf023600666475ae44c"
+SUBMODULE_PUBLISHER_NORMALIZED_SHA256 = "246cd41822c306d95641ba2e1d475d14b7c2830a3c72ba970b2286f71c78cc23"
+# Reviewed PR #628 route and immutable-baseline scripts, normalized for layout.
+SUBMODULE_ROUTE_SCRIPT_SHA256 = "9f51e14a6c1216d77a010a34ea28f9a71568f3ac4efa33581ff2aa192453a8bf"
+SUBMODULE_PARENT_CAPTURE_SHA256 = "1f827c87e9711458ad9cff57a637d91387a712b856f3f402cf0ae5fa8c3a56a9"
+SUBMODULE_PARENT_VALIDATE_SHA256 = "4de15e04ba1a2a0f39d7bfea42eb209fad8d868a37dd9f274438ef8b57f210e9"
+SUBMODULE_PARENT_PUBLISH_SHA256 = "cd5265fe0b8b6e79043ec3558f42a25f98386b891ba274608fb2f9fc9c602d95"
 SUBMODULE_PUBLISHER_APP_TOKEN_ACTION = "actions/create-github-app-token"
 SUBMODULE_PUBLISHER_APP_TOKEN_INPUTS = {
     "client-id": "${{ vars.WORKFLOW_UPDATER_APP_CLIENT_ID }}",
@@ -189,8 +194,13 @@ SUBMODULE_VALIDATE_ONLY_PROTECTED_MASTER = (
     "github.event.repository.default_branch == 'master' && "
     f"{SUBMODULE_VALIDATE_ONLY_PROTECTED_FLAG})"
 )
+SUBMODULE_VALIDATE_ONLY_PROTECTED_RUST = (
+    "(github.ref == 'refs/heads/rust' && "
+    f"{SUBMODULE_VALIDATE_ONLY_PROTECTED_FLAG})"
+)
 SUBMODULE_VALIDATE_ONLY_REF_ALLOWLIST = (
-    f"({SUBMODULE_VALIDATE_ONLY_BRANCH} || {SUBMODULE_VALIDATE_ONLY_PROTECTED_MASTER})"
+    f"( {SUBMODULE_VALIDATE_ONLY_BRANCH} || {SUBMODULE_VALIDATE_ONLY_PROTECTED_MASTER} || "
+    f"{SUBMODULE_VALIDATE_ONLY_PROTECTED_RUST} )"
 )
 SUBMODULE_VALIDATE_ONLY_MANUAL_PREDICATE = (
     f"{SUBMODULE_VALIDATE_ONLY_EVENT} && "
@@ -203,16 +213,19 @@ SUBMODULE_VALIDATE_ONLY_MASTER_EXCLUSION = (
     "github.event.inputs.validate_only != 'true')"
 )
 SUBMODULE_VALIDATE_ONLY_CHECKOUT_REF = (
-    f"ref: ${{{{ {SUBMODULE_VALIDATE_ONLY_MANUAL_PREDICATE} && github.sha || "
-    "github.event.repository.default_branch }}"
+    "ref: ${{ steps.route.outputs.checkout_ref }}"
+)
+SUBMODULE_RESOLVED_PARENT_CHECKOUT_REF = (
+    "ref: ${{ needs.resolve-submodule-update.outputs.parent_sha }}"
 )
 SUBMODULE_RESOLVER_GATE = (
     f"{SUBMODULE_VALIDATE_ONLY_REPOSITORY} && github.event.repository.fork == false && "
-    "( ( github.ref == 'refs/heads/master' && "
-    "github.event.repository.default_branch == 'master' && "
+    "( ( ( (github.ref == 'refs/heads/master' && "
+    "github.event.repository.default_branch == 'master') || "
+    "github.ref == 'refs/heads/rust' ) && "
     f"{SUBMODULE_VALIDATE_ONLY_MASTER_EXCLUSION} ) || "
     f"( {SUBMODULE_VALIDATE_ONLY_EVENT} && "
-    f"( {SUBMODULE_VALIDATE_ONLY_BRANCH} || {SUBMODULE_VALIDATE_ONLY_PROTECTED_MASTER} ) ) )"
+    f"{SUBMODULE_VALIDATE_ONLY_REF_ALLOWLIST} ) )"
 )
 SUBMODULE_VALIDATOR_GATE = (
     "needs.resolve-submodule-update.result == 'success' && "
@@ -1083,10 +1096,10 @@ def update_submodule_validate_only_errors(text: str) -> list[str]:
         errors.append("submodule updater must have only workflow_dispatch")
     if text.count(SUBMODULE_VALIDATE_ONLY_INPUT) != 1:
         errors.append("validate_only must be one exact optional-false boolean input")
-    if text.count(SUBMODULE_VALIDATE_ONLY_PROTECTED_FLAG) != 4:
-        errors.append("protected-master validation must have four exact ref-protection checks")
-    if text.count(SUBMODULE_VALIDATE_ONLY_BRANCH) != 4:
-        errors.append("repair-branch validation admission must have four exact branch checks")
+    if text.count(SUBMODULE_VALIDATE_ONLY_PROTECTED_FLAG) != 2:
+        errors.append("master and rust validation must retain both exact protected-ref clauses")
+    if text.count(SUBMODULE_VALIDATE_ONLY_BRANCH) != 1:
+        errors.append("repair-branch validation admission must retain its exact ref clause")
     if SUBMODULE_VALIDATE_ONLY_RETIRED_PR280_BRANCH in text:
         errors.append("retired PR #280 validation-only branch must not be admitted")
 
@@ -1107,8 +1120,84 @@ def update_submodule_validate_only_errors(text: str) -> list[str]:
     normalized_resolver = normalize_shell_script(resolver)
     normalized_outcome = normalize_shell_script(outcome)
 
+    try:
+        payload = yaml.safe_load(text)
+        typed_jobs = payload["jobs"]
+        route_jobs = {name: typed_jobs[name] for name in required_jobs}
+    except (yaml.YAMLError, KeyError, TypeError):
+        return errors + ["updater route requires the exact parsed job mappings"]
+    expected_outputs = {
+        name: "${{ steps.resolve.outputs." + name + " }}"
+        for name in ("candidate_sha", "current_sha", "changed", "resolver_status", "validation_only")
+    }
+    route_names = ("base_branch", "submodule_ref", "update_branch", "pr_title", "pr_marker")
+    expected_outputs.update({
+        name: "${{ steps.route.outputs." + name + " }}" for name in route_names
+    })
+    expected_outputs["parent_sha"] = "${{ steps.parent-baseline.outputs.parent_sha }}"
+    if route_jobs["resolve-submodule-update"].get("outputs") != expected_outputs:
+        errors.append("resolver must expose only the exact candidate, route and Parent identities")
+    expected_env = {
+        "CANDIDATE_SHA": "${{ needs.resolve-submodule-update.outputs.candidate_sha }}",
+        "CURRENT_GITLINK_SHA": "${{ needs.resolve-submodule-update.outputs.current_sha }}",
+        "RESOLVED_PARENT_SHA": "${{ needs.resolve-submodule-update.outputs.parent_sha }}",
+        **{
+            key: "${{ needs.resolve-submodule-update.outputs." + value + " }}"
+            for key, value in zip(
+                ("DEFAULT_BRANCH", "SUBMODULE_REF", "UPDATE_BRANCH", "PR_TITLE", "PR_MARKER"),
+                route_names,
+            )
+        },
+    }
+    for role in ("validate-submodule-update", "create-submodule-update-pr"):
+        if route_jobs[role].get("env") != expected_env:
+            errors.append(f"{role} must bind the exact resolver-derived route and Parent SHA")
+    route_env = {
+        "REPOSITORY_IS_FORK": "${{ github.event.repository.fork }}",
+        "REPOSITORY_DEFAULT_BRANCH": "${{ github.event.repository.default_branch }}",
+        "REF_PROTECTED": "${{ github.ref_protected }}",
+        "REQUESTED_VALIDATION_ONLY": "${{ github.event.inputs.validate_only == 'true' && 'true' || 'false' }}",
+    }
+    reviewed_steps = (
+        ("resolve-submodule-update", "Select the official updater route", "route", route_env,
+         SUBMODULE_ROUTE_SCRIPT_SHA256),
+        ("resolve-submodule-update", "Capture the selected Parent baseline", "parent-baseline", None,
+         SUBMODULE_PARENT_CAPTURE_SHA256),
+        ("validate-submodule-update", "Verify the resolved Parent baseline", None, None,
+         SUBMODULE_PARENT_VALIDATE_SHA256),
+        ("create-submodule-update-pr", "Verify the resolved Parent baseline", None, None,
+         SUBMODULE_PARENT_PUBLISH_SHA256),
+    )
+    for role, name, identity, environment, digest in reviewed_steps:
+        selected = [step for step in route_jobs[role].get("steps", [])
+                    if isinstance(step, dict) and step.get("name") == name]
+        keys = {"name", "shell", "run"}
+        if identity is not None:
+            keys.add("id")
+        if environment is not None:
+            keys.add("env")
+        if len(selected) != 1:
+            errors.append(f"{role} must retain one reviewed {name} step")
+            continue
+        step = selected[0]
+        run = step.get("run")
+        if (set(step) != keys or step.get("id") != identity or step.get("shell") != "bash"
+                or step.get("env") != environment or not isinstance(run, str)
+                or sha256(normalize_shell_script(run).encode()).hexdigest() != digest):
+            errors.append(f"{role} must preserve the reviewed {name} identity and admission")
+    for variable, labels in (
+        ("$DEFAULT_BRANCH:$OPEN_PR_COUNT:$UPDATE_BRANCH_PRESENT",
+         ["master:0:false|rust:0:false", "master:1:true", "master:0:true", "*"]),
+        ("$DEFAULT_BRANCH:$BRANCH_STATE", ["master:A|rust:A", "master:B", "master:C", "*"]),
+    ):
+        match = re.search(
+            rf'(?ms)^          case "{re.escape(variable)}" in\n(.*?)^          esac', publisher
+        )
+        if match is None or re.findall(r"(?m)^            ([^\n]+)\)$", match.group(1)) != labels:
+            errors.append("Rust publishing must remain create-only; reuse is Master-only")
+
     if job_if_expression(resolver) != SUBMODULE_RESOLVER_GATE:
-        errors.append("resolver must allow only same-repository master or manual validate_only")
+        errors.append("resolver must allow only the exact official Master/Rust or validate_only routes")
     if job_if_expression(validator) != SUBMODULE_VALIDATOR_GATE:
         errors.append("validator must retain its successful changed-candidate gate")
     if job_if_expression(publisher) != SUBMODULE_PUBLISHER_GATE:
@@ -1117,27 +1206,28 @@ def update_submodule_validate_only_errors(text: str) -> list[str]:
         errors.append("outcome reporter must inspect every terminal job state")
 
     checkout_contracts = (
-        ("resolver", resolver, "Checkout Parent metadata"),
-        ("validator", validator, "Checkout candidate for read-only validation"),
+        ("resolver", resolver, "Checkout Parent metadata", SUBMODULE_VALIDATE_ONLY_CHECKOUT_REF),
+        ("validator", validator, "Checkout candidate for read-only validation",
+         SUBMODULE_RESOLVED_PARENT_CHECKOUT_REF),
     )
-    for name, job, step_name in checkout_contracts:
+    for name, job, step_name, checkout_ref in checkout_contracts:
         checkout_steps = checkout_step_blocks(job)
         if (
             len(checkout_steps) != 1
             or f"- name: {step_name}" not in checkout_steps[0]
-            or checkout_steps[0].count(SUBMODULE_VALIDATE_ONLY_CHECKOUT_REF) != 1
+            or checkout_steps[0].count(checkout_ref) != 1
         ):
             errors.append(
-                f"{name} named checkout must use the dispatched SHA only for validate_only"
+                f"{name} named checkout must use only its admitted route or resolved Parent SHA"
             )
     if SUBMODULE_VALIDATE_ONLY_CHECKOUT_REF in publisher:
         errors.append("publisher must never check out the dispatched validate_only SHA")
-    if "ref: ${{ github.event.repository.default_branch }}" not in publisher:
-        errors.append("publisher must retain the default-branch checkout")
+    if publisher.count(SUBMODULE_RESOLVED_PARENT_CHECKOUT_REF) != 1:
+        errors.append("publisher must check out the one resolved immutable Parent SHA")
 
     activation = (
         "validation_only=false "
-        f'if [ "${{{{ {SUBMODULE_VALIDATE_ONLY_MANUAL_PREDICATE} }}}}" = true ]; then '
+        'if [ "${{ steps.route.outputs.validation_only }}" = true ]; then '
         "validation_only=true fi"
     )
     force_changed = 'if [ "$validation_only" = true ]; then changed=true fi'
@@ -2969,9 +3059,10 @@ jobs:
         self.assertEqual(submodule_publisher_token_errors(workflow), [])
         self.assertEqual(job_if_expression(resolver), SUBMODULE_RESOLVER_GATE)
         self.assertEqual(resolver.count(SUBMODULE_VALIDATE_ONLY_CHECKOUT_REF), 1)
-        self.assertEqual(validator.count(SUBMODULE_VALIDATE_ONLY_CHECKOUT_REF), 1)
+        self.assertEqual(validator.count(SUBMODULE_RESOLVED_PARENT_CHECKOUT_REF), 1)
         self.assertIn("github.ref == 'refs/heads/master'", resolver)
         self.assertIn("github.event.repository.default_branch == 'master'", resolver)
+        self.assertIn("github.ref == 'refs/heads/rust'", resolver)
         self.assertIn("github.event.repository.fork == false", resolver)
         self.assertIn("remote_ref_count", resolver)
         self.assertIn('if [ "$remote_ref_count" != "1" ]; then', resolver)
@@ -3549,17 +3640,56 @@ namespace_status=0
                 "true",
             ),
             "scheduled run admitted through manual test gate": (
-                SUBMODULE_VALIDATE_ONLY_EVENT,
-                "github.event_name == 'schedule' && "
-                "github.event.inputs.validate_only == 'true'",
+                "github.event_name == 'workflow_dispatch'",
+                "github.event_name == 'schedule'",
             ),
             "resolver validates default branch instead of dispatched SHA": (
                 SUBMODULE_VALIDATE_ONLY_CHECKOUT_REF,
                 "ref: ${{ github.event.repository.default_branch }}",
             ),
             "resolver activation omits hosted-proof constraints": (
-                f'if [ "${{{{ {SUBMODULE_VALIDATE_ONLY_MANUAL_PREDICATE} }}}}" = true ]; then',
+                'if [ "${{ steps.route.outputs.validation_only }}" = true ]; then',
                 f'if [ "${{{{ {SUBMODULE_VALIDATE_ONLY_EVENT} }}}}" = true ]; then',
+            ),
+            "protected rust removed from validate_only allowlist": (
+                SUBMODULE_VALIDATE_ONLY_PROTECTED_RUST,
+                "false",
+            ),
+            "rust gate admits an arbitrary branch": (
+                "github.ref == 'refs/heads/rust'",
+                "github.ref == 'refs/heads/arbitrary-updater'",
+            ),
+            "route bypasses the official repository": (
+                '[ "$GITHUB_REPOSITORY" != Easton97-Jens/ModSecurity-conector ]',
+                '[ "$GITHUB_REPOSITORY" = Easton97-Jens/ModSecurity-conector ]',
+            ),
+            "route admits an unprotected rust validation": (
+                '[ "$REF_PROTECTED" != true ]',
+                '[ "$REF_PROTECTED" = true ]',
+            ),
+            "route does not bind the run attempt": (
+                '[[ "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]',
+                '[[ "$GITHUB_RUN_ATTEMPT" =~ [1-9][0-9]* ]]',
+            ),
+            "validator or publisher follows a mutable Parent ref": (
+                SUBMODULE_RESOLVED_PARENT_CHECKOUT_REF,
+                "ref: ${{ github.event.repository.default_branch }}",
+            ),
+            "downstream Parent identity comes from the Framework candidate": (
+                "RESOLVED_PARENT_SHA: ${{ needs.resolve-submodule-update.outputs.parent_sha }}",
+                "RESOLVED_PARENT_SHA: ${{ needs.resolve-submodule-update.outputs.candidate_sha }}",
+            ),
+            "Parent capture drops the dispatched SHA binding": (
+                '[ "$parent_sha" != "$GITHUB_SHA" ]',
+                '[ "$parent_sha" = "$GITHUB_SHA" ]',
+            ),
+            "rust publisher permits an existing draft branch": (
+                "            master:1:true)",
+                "            master:1:true|rust:1:true)",
+            ),
+            "rust publisher permits a lease-bound update": (
+                "            master:B)",
+                "            master:B|rust:B)",
             ),
             "validate_only does not force existing gitlink validation": (
                 'if [ "$validation_only" = true ]; then\n'
@@ -3689,7 +3819,7 @@ namespace_status=0
         self.assertIn("CANDIDATE_SHA", publisher)
         self.assertIn("CURRENT_GITLINK_SHA", publisher)
         self.assertIn("MASTER_OLD_SHA", publisher)
-        self.assertIn("Parent master Framework gitlink changed after resolution", publisher)
+        self.assertIn("Parent base Framework gitlink changed after resolution", publisher)
         self.assertIn("PR_MARKER", publisher)
         self.assertIn("--draft", publisher)
         self.assertIn(".auto_merge", publisher)
@@ -3744,7 +3874,7 @@ namespace_status=0
             'git merge-base --is-ancestor "$pr_merge_sha" "origin/$DEFAULT_BRANCH"',
         ):
             self.assertIn(required_check, merged_guard.group(0))
-        merged_state = re.search(r"(?ms)^            0:true\)\n(.*?)^              ;;", publisher)
+        merged_state = re.search(r"(?ms)^            master:0:true\)\n(.*?)^              ;;", publisher)
         self.assertIsNotNone(merged_state)
         assert merged_state is not None
         self.assertNotIn("require_single_updater_commit", merged_state.group(1))
@@ -3752,7 +3882,14 @@ namespace_status=0
         self.assertIn("require_single_updater_commit", publisher)
         self.assertIn("git rev-list --reverse", publisher)
         self.assertIn("read_matching_merged_pr", publisher)
-        self.assertIn('case "$OPEN_PR_COUNT:$UPDATE_BRANCH_PRESENT" in', publisher)
+        self.assertIn('case "$DEFAULT_BRANCH:$OPEN_PR_COUNT:$UPDATE_BRANCH_PRESENT" in', publisher)
+        self.assertIn("master:0:false|rust:0:false)", publisher)
+        self.assertIn("master:1:true)", publisher)
+        self.assertIn("master:0:true)", publisher)
+        self.assertIn('case "$DEFAULT_BRANCH:$BRANCH_STATE" in', publisher)
+        self.assertIn("master:A|rust:A)", publisher)
+        self.assertIn("master:B)", publisher)
+        self.assertIn("master:C)", publisher)
         self.assertIn("BRANCH_STATE=A", publisher)
         self.assertIn("BRANCH_STATE=B", publisher)
         self.assertIn("BRANCH_STATE=C", publisher)
@@ -3843,11 +3980,11 @@ namespace_status=0
         self.assertIn("Submodule resolver output is missing or malformed", outcome)
         self.assertIn("Submodule resolver changed output is missing or unexpected", outcome)
         self.assertIn(
-            "The Framework submodule already points to the reviewed current master commit. No branch, commit, or pull request was created or modified.",
+            "The Framework submodule already points to the reviewed current official Framework branch commit. No branch, commit, or pull request was created or modified.",
             outcome,
         )
         self.assertIn(
-            "Das Framework-Submodule zeigt bereits auf den geprüften aktuellen Master-Commit. Es wurde kein Branch, Commit oder Pull Request erstellt oder verändert.",
+            "Das Framework-Submodule zeigt bereits auf den geprüften aktuellen offiziellen Framework-Branch-Commit. Es wurde kein Branch, Commit oder Pull Request erstellt oder verändert.",
             outcome,
         )
         self.assertNotIn("GH_TOKEN", outcome)
