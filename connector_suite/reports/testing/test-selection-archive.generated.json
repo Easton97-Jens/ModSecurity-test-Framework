@@ -802,7 +802,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9895,
+  "on_demand_definition_count": 9909,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13274,6 +13274,28 @@
       ],
       "source": "framework/tests/connector_adapter/test_apache_native_lane.py",
       "source_sha256": "492399930a72bfd00d39bdf72272ae52f07ac31c1cbf5ed1aef2d6bbdea407b4"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_apache_startup_workers.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_existing_ready_workers_pass_one_original_http_request",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_root_to_expected_transition_keeps_exactly_one_readiness_http",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_fewer_workers_can_finish_startup_without_extra_http",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_partial_expected_privilege_drop_can_complete",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_permanent_root_times_out_with_actual_last_mismatch",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_worker_wait_uses_remaining_readiness_deadline",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_unknown_or_incomplete_credentials_fail_without_retry",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_more_than_two_workers_fail_without_retry",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_escaped_group_and_thread_mismatch_fail_without_retry",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_arbitrary_worker_error_fails_without_retry",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_dead_master_before_http_fails_without_observation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_master_death_during_worker_startup_is_not_retried",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_unexpected_readiness_status_still_fails_immediately",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_existing_network_readiness_retry_stays_bounded"
+      ],
+      "source": "framework/tests/connector_adapter/test_apache_startup_workers.py",
+      "source_sha256": "84c9877abf70f0a19fc77475239e5922f5e5a55534bc98874d95e9c0790ad5d1"
     },
     {
       "contains_selected_definitions": [],

@@ -23,7 +23,7 @@ import tempfile
 import threading
 import time
 
-from connector_native_tests import rust_invoke
+from connector_native_tests import apache_startup, rust_invoke
 from connector_native_tests.native_common import (
     NativeLane, NativeLaneError, _artifact, _loaded_artifacts, _private_file,
     _request as _native_request, _validate_events, _workers,
@@ -550,20 +550,9 @@ modsecurity_event_run_id {self.directory.name}
         with rust_invoke._open_log(self.directory / "host.stdout") as out:
             with rust_invoke._open_log(self.directory / "host.stderr") as err:
                 self.process = subprocess.Popen([str(binary), "-f", str(configuration), "-DFOREGROUND"], cwd=self.directory, env=self.environment, stdout=out, stderr=err, start_new_session=True)
-        ready = time.monotonic() + 8
-        while True:
-            if self.process.poll() is not None:
-                raise NativeLaneError("Apache exited before readiness")
-            try:
-                result = _request(port)
-                if result["status"] != 200:
-                    raise NativeLaneError("Apache readiness returned an unexpected status")
-                break
-            except (OSError, http.client.HTTPException):
-                if time.monotonic() > ready:
-                    raise NativeLaneError("Apache readiness timed out") from None
-                time.sleep(0.05)
-        observed = verified_workers(self.process.pid, worker.pw_uid, group.gr_gid)
+        result, observed = apache_startup.readiness_workers(
+            self.process, port, worker.pw_uid, group.gr_gid,
+            request=_request, verified_workers=verified_workers)
         self.receipt["workers"] = observed
         self.receipt["loaded_artifacts"] = [_loaded_artifacts(self.process.pid, self.receipt["artifacts"])]
         return port, result, observed, worker, group

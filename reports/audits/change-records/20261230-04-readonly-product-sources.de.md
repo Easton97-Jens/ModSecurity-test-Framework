@@ -20,19 +20,11 @@
 | Originale Event-/JSON-Qualifikation | Parent `9ef44f6b`, geprüfter Merge `6898583b`: tatsächliche CI mit Rust 1.90.0/1.101.0 besteht je alle 569 Coretests und vier neue Methoden mit 36 Originalbedingungen; alle vier geprüften Quellen bytegleich mit eingefrorenem Port. Passende C-Fixture/ein Rezept entfernt; Original bei Framework `dad7b7c9`. Echter Git-Index-Gleichheitscheck nach Staging PASS81; alle übrigen Inventurassertions erhalten. |
 | Gemeinsamer Originaltest-Aufruf | Exakte Acht-Namen-Liste ersetzt bisherige Vier-Namen-Auswahl. Dieselben eingefrorenen neun Tests: RED10 Assertions/0Errors/Skips, danach GREEN9/0Failures/Errors/Skips; Shellsyntax, AST und Ruff PASS. Neuer tatsächlicher Cargo-Aufruf, ganzer alter Common-Pfad und manuelles Python-JSON-Decoding bleiben NOT_RUN. Autoren behalten 316+124 Inputs/13 Core+1 Offline; Archiv9895 Definitionen/744 Quellen/85 native Quellen, kein Laufzeitnachweis. |
 
-Dieser eine Record erfasst die Framework-Entwicklungsserie: Readonly-
-Produktquellzulassung, Apache-Caller für leere Antworten und originale P2/P4-
-Fälle, den Rust-MTP1-Peer, Quellmitgliedschaftspflege und qualifizierte
-Stilllegung von Common-Tests. Parent-Implementierungen und -Qualifikationen
-sind externe Abhängigkeiten; Parent-Gitlinks, Pins und MRTS bleiben außerhalb
-dieser Framework-Änderung.
+Dieser eine Record erfasst die Framework-Entwicklungsserie: Readonly- Produktquellzulassung, Apache-Caller für leere Antworten und originale P2/P4- Fälle, den Rust-MTP1-Peer, Quellmitgliedschaftspflege und qualifizierte Stilllegung von Common-Tests. Parent-Implementierungen und -Qualifikationen sind externe Abhängigkeiten; Parent-Gitlinks, Pins und MRTS bleiben außerhalb dieser Framework-Änderung.
 
 Status: `IN_PROGRESS`; vollständige Profilabnahme `0/9`. Dieser bestehende Record erfasst auch das MTP1-Inkrement und das qualifizierte Resource-Smoke-Retirement.
 
-Checkpointabschnitte behalten ihre ursprünglichen Quellpaare, Zählstände,
-Fehler und Evidenzgrenzen. Wörter wie „jetzt“, „offen“ und `NOT_RUN` beschreiben
-den jeweiligen Checkpoint; spätere Qualifikationen stehen getrennt. Sie machen
-aus einem früheren Fehler kein PASS und belegen keinen Runtime-Lauf des konsolidierten HEAD.
+Checkpointabschnitte behalten ihre ursprünglichen Quellpaare, Zählstände, Fehler und Evidenzgrenzen. Wörter wie „jetzt“, „offen“ und `NOT_RUN` beschreiben den jeweiligen Checkpoint; spätere Qualifikationen stehen getrennt. Sie machen aus einem früheren Fehler kein PASS und belegen keinen Runtime-Lauf des konsolidierten HEAD.
 
 ## Motivation und Problemstellung
 
@@ -713,6 +705,14 @@ ignorierten oder gefilterten Tests; jede der vier Originalvektormethoden kommt
 einmal vor. Die CI prüft Merge `cc421f38caa0b1b27b1dcc7046aa24e4ae00982c`;
 seine Intervention-Quelle ist bytegleich mit Parent `5c513add`. Das qualifiziert
 die Testquelle, ohne einen Hostlauf zu behaupten.
+
+### Begrenzte Apache-Startbeobachtung
+
+Auf Parent `9ef44f6b` / Framework `5de8b419` bestehen der neue Rust-Modulbau, Loader und die Konfigurationsprüfungen. Der Original-P2/P4-Hostversuch stoppte vor seinen fünf Fällen: Die einmalige Beobachtung nach Readiness erfasste einen Worker vor Abschluss seiner Initialisierung. Alle vier nativen Cleanup-Beobachtungen bestehen; die ursprünglichen FAIL-/STOP-Belege bleiben unverändert.
+
+`apache_startup.py` erhält die bestehende gemeinsame Acht-Sekunden-Frist und genau eine erfolgreiche Readiness-HTTP-Transaktion. Es wartet ausschließlich auf gültige Übergänge der Workerzahl/Kennungen; der unveränderte strenge Verifier akzeptiert die endgültigen Worker. Andere Fehler, ungültige Beobachtungen und beendete Master scheitern; ein Timeout erhält den letzten tatsächlichen Workerfehler. Alle übrigen 30 Funktions-ASTs einschließlich vorhandener Worker-/Reloadprüfungen bleiben unverändert.
+
+Dieselben finalen 14 neuen Verhaltenstests ergeben echtes RED gegen das extrahierte alte Verhalten und danach GREEN in der Suite mit 73 Tests, ohne Fehler oder Skips; Ruff besteht. Frühere Fixturefehler und ein bestehender asynchroner P4-Originfixturefehler bleiben separat erhalten. Die finale Suite besteht auch diesen bestehenden Test. Die tatsächliche P2/P4-Hostabnahme nach diesem Fix bleibt NOT_RUN; vollständige Profile bleiben 0/9. Root verantwortet kanonische Quellenaufnahme, Lieferung und den separat überwachten Hostnachlauf.
 
 ## Nicht ausgeführte Prüfungen
 

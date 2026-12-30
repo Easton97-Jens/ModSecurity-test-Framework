@@ -666,6 +666,14 @@ tests; each of the four original-vector methods occurs once. CI tests merge
 `cc421f38caa0b1b27b1dcc7046aa24e4ae00982c`; its intervention source is byte-identical
 to Parent `5c513add`. This qualifies the test source without claiming a host run.
 
+### Bounded Apache startup observation
+
+On Parent `9ef44f6b` / Framework `5de8b419`, the new Rust module build, loader and configuration controls passed. The original P2/P4 host attempt stopped before its five cases: the single post-readiness observation sampled one worker before its initialization completed. All four native cleanup observations passed; the original FAIL/STOP receipts remain unchanged.
+
+`apache_startup.py` now retains the existing shared eight-second deadline and one successful readiness HTTP transaction. It waits only for valid startup worker-count/credential transitions; the unchanged strict verifier accepts the final workers. Unrelated errors, invalid observations and dead masters fail; timeout retains the last actual worker failure. All other 30 function ASTs, including existing worker/reload guards, are unchanged.
+
+The same final 14 new behavioural tests produced genuine RED against the extracted old behaviour, then GREEN in the 73-test suite, with no failures, errors or skips; Ruff passed. Earlier fixture failures and one existing asynchronous P4-origin fixture failure are retained separately. The final suite passed that existing test too. Actual P2/P4 host acceptance after this fix remains NOT_RUN; full profiles remain 0/9. Root owns canonical source membership, delivery and the separately supervised host continuation.
+
 ## Checks not run
 
 ### Readonly-source checkpoint: checks not run
