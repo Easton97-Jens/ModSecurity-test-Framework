@@ -122,6 +122,17 @@ class ProductContractAdmissionTests(unittest.TestCase):
         with self.assertRaises((FrozenInstanceError, AttributeError)):
             self.contract.id = "legacy-c"
 
+    def test_retired_root_test_scope_needs_no_placeholder_and_rejects_new_rust(self):
+        root_tests = self.product / "tests"
+        self.assertFalse(root_tests.exists())
+        self.assertFalse(any(name.startswith("tests/") for name in self.contract.source_paths))
+        sources = snapshot_product_sources(self.contract)
+        self.assertEqual({source.path for source in sources}, set(self.contract.source_paths))
+        root_tests.mkdir()
+        (root_tests / "unregistered.rs").write_text("pub fn unregistered() {}\n")
+        with self.assertRaisesRegex(ProductContractError, "unregistered product build/test source"):
+            recheck_product_sources(self.contract, sources)
+
     def test_unknown_profile_does_not_fall_back_to_legacy_or_existing_cargo(self):
         for value in ("", "rust", "rust-product-v2", None, "legacy-c/rust-product-v1"):
             with self.subTest(value=value), self.assertRaises(ProductContractError):

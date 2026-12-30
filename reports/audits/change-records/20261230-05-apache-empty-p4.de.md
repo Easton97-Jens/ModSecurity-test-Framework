@@ -361,3 +361,26 @@ geänderten Pythondateien. Dokumentationsprüfungen und tatsächliche Zulassung
 des committeten Quellpaars folgen noch; kein neuer nativer Hostnachweis wird
 behauptet. Die deklarative Registry behält ihre Formatierung und verliert
 nur den veralteten letzten Pfad mit notwendiger Kommaanpassung.
+
+### Leerer stillgelegter Root-Testbereich: RED
+
+Die tatsächliche Quellzulassung nach Entfernung fand eine weitere
+Vertragsabhängigkeit: Der fest verlangte Root-Bereich `tests/` enthielt nur
+den entfernten Treiber; ein authentifiziertes Gitverzeichnis bleibt nicht.
+Auf Parent7c0970a1/Frame583f5bfb liefert die echte Quellen-CLI Exit2 mit
+`product scope is not an authenticated directory`. Der neue fokussierte Test
+ruft die echte Snapshotfunktion auf einer vollständigen Fixture ohne Roottests
+auf und reproduziert im Testkörper
+`source scope requires physical nofollow directories: tests`
+(1Test/1Error/0Skips). Die vorgesehene Korrektur nimmt diesen leeren
+Root-Bereich aus fester Policy und Registry; Verzeichnis-, vollständige
+Mitgliedschafts- und Zusatzquellenprüfungen bleiben unverändert. Derselbe Test
+muss eine neue unregistrierte Rustquelle dort weiterhin ablehnen. Es wird
+keine Platzhalterdatei und kein Platzhalterverzeichnis eingeführt.
+
+Erste CLI-Versuche stoppten an fehlendem Ausgabeverzeichnis und acht bestehenden
+privaten Codexplänen, die nur globale Gitregeln ignorierten. Ihre Logs bleiben
+Setupfehler. Exakte lokale info/exclude-Einträge für diese acht Markdownpläne
+ergeben einen sauberen kanonischen Status; keine Produktguards oder
+Produktquellausschlüsse wurden geändert. Dies ist ein lokaler RED-Checkpoint;
+Bereichskorrektur und nachfolgender GREEN des committeten Paars stehen aus.

@@ -346,3 +346,23 @@ execution. After actual removal39maintenance/infrastructure tests pass with
 actual committed source-pair admission are next; no new native host result is
 claimed. The declarative registry retains its original formatting and loses
 only the obsolete final path plus its required comma separator.
+
+### Empty retired Root test scope: RED
+
+Actual post-removal source admission found a further contract dependency:
+`tests/` was a closed required Root scope containing only the retired driver,
+so no authenticated Git directory remains. On Parent7c0970a1/Frame583f5bfb,
+the real selected-source CLI returns2 with `product scope is not an authenticated directory`.
+The added focused test calls the real snapshot function on a complete
+no-root-tests fixture and reproduces `source scope requires physical nofollow directories: tests`
+in the test body (1test/1error/0skips). The intended fix retires this now-empty
+Root scope from both closed policy and registry; directory, complete-membership
+and extra-source guards remain unchanged, and the same test must reject a new
+unregistered Rust source there. No placeholder directory/file is introduced.
+
+Initial CLI attempts stopped on an absent output directory and on eight
+preexisting private Codex plans ignored only by user-global Git settings.
+Their logs remain setup failures. Exact local info/exclude entries for those
+eight Markdown plans make canonical status clean; no product guard changes
+or source exclusions were introduced. This is a local RED checkpoint; the
+scope correction and subsequent committed-pair GREEN remain pending.
