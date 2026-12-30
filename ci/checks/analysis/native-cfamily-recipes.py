@@ -77,7 +77,6 @@ NATIVE_UNITS = (
     "connector_suite/modsecurity_connector_tests/http_authorization_service_peer_close_smoke.c",
     "connector_suite/modsecurity_connector_tests/http_authorization_service_response_companion_lifecycle_smoke.c",
     "connector_suite/modsecurity_connector_tests/http_authorization_service_trusted_binding_smoke.c",
-    "connector_suite/modsecurity_connector_tests/intervention_normalization_test.c",
     "connector_suite/modsecurity_connector_tests/nginx_body_buffer_fixture/ngx_http_body_buffer_fixture_module.c",
     "connector_suite/modsecurity_connector_tests/nginx_p3_header_injector_fixture/ngx_http_p3_header_injector_fixture_module.c",
     "connector_suite/modsecurity_connector_tests/nginx_p3_header_observer_fixture/ngx_http_p3_header_observer_fixture_module.c",

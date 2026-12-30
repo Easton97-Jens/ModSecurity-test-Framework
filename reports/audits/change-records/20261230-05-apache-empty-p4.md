@@ -551,3 +551,57 @@ Retained integration receipts relative to the task run:
 | --- | --- |
 | `apache-originals-main-integration-v1/SOURCE_READY.json` | `7bf47f8da83e53088dc42496a2a7f0ec2a6ab3d1c83096d0b131de9005c0889e` |
 | `common-phase-release-cargo-v1/result.json` (external Parent dependency) | `e00168763cfd5c61f52717127f8c76f8e8746acc7c11fc8e593002b52044a881` |
+
+### Original intervention vectors and Rust Common dispatch
+
+Parent `5c513addd5d6b3616d7f2bb5c0d740fbd295fdee` adds four test-only Core
+methods preserving all 41 original intervention-normalization vectors. Its
+production code and ten previous normalization tests remain byte-identical.
+The observed physical Stable all-target build, all 565 unfiltered Core tests
+and Clippy with `-D warnings` pass; no tests failed, were ignored or filtered.
+The original supervisor result retains overall STOP at a subsequent Cargo
+dep-info timestamp check. Independent review
+`b56bc70c70286408363ecd353ab02521504f427c9ea125b69039d077bcbd949a`
+confirms source, artifacts, stage logs and cleanup; the additional sidecar has
+unchanged bytes/hash/mode/inode/link count. This is code-test qualification,
+not an altered supervisor outcome or a host-profile result.
+
+The Framework replaces only the old single normalization C compilation/run
+block and its unused binary variable in `check-common-helpers.sh`. The two
+general Make callers and all other Common checks remain. Inline Python selects
+the explicit Parent manifest, `modsecurity-core`, `--lib`, `--locked`,
+`--offline` and the exact `intervention::tests::framework_original_` prefix.
+A listing must contain the four exact unique names; execution requires all
+four distinct PASS terminals, zero failed/ignored/measured tests and a zero
+process exit. Empty, missing, additional or duplicated results are rejected.
+External Cargo directories are retained; automatic toolchain installation is
+disabled, each stage has bounded output and a timeout. No new helper is added.
+
+Nine tests execute the actual isolated Shell block with inert CC/Cargo stubs.
+The frozen test bytes are
+`7b3ac4b85e42fe57000272768f535f062bf9b94c597d137b66652ee1491adc40`.
+The old block produces nine tests/ten assertion failures, zero errors/skips,
+while its C stub path exits successfully; this is behavioral RED, not an
+import, marker or missing-input failure. The same nine tests then pass with
+zero failures/errors/skips. Shell syntax, inline AST and scoped Ruff pass.
+Independent functional review
+`61e0a5a4393f9c195ede762ceace59570837cea90a7f93c729e9d0e4af76b9b2`
+finds no concrete blocker. These stubs are not an actual new Cargo dispatch or
+a successful full legacy Common-lane run; those remain NOT_RUN here.
+
+Parent Rust CI run `52811779793` passes both compiler jobs. The actual Rust
+`1.90.0` job passes all 565 Core tests with zero failed, ignored or filtered
+tests; each of the four original-vector methods occurs once. CI tests merge
+`cc421f38caa0b1b27b1dcc7046aa24e4ae00982c`; its intervention source is byte-identical
+to Parent `5c513add`. This qualifies the test source without claiming a host run.
+
+After that qualification, the single C fixture and exactly its native recipe
+entry are retired. The historical reference remains at Framework `9819285c`.
+The explicit inventory count changes from 83 to 82; the existing real Git-index
+equality assertion and all other assertions remain intact. That assertion passes
+after staging the removal. The nine new caller-test methods remain byte-identical;
+only the separate inventory-count assertion changes in their containing file.
+Official authors retain 316 Parent paths and 124 Framework bindings, with
+13 Core rows plus one offline exception. The generated archive lists 9,895
+available definitions in 744 sources and 86 native sources. Availability and
+source registration do not establish execution or full-profile acceptance.

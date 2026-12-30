@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "8509e8a6750b1dd2cb5086a4193a8ba45fa0126f2a05b3e7bc3d0182e87107b1",
+  "inventory_sha256": "7c7fb9a5c52c041eb28038a35c5039656a750a055a824aa853702780ba24810c",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -722,11 +722,6 @@
       "source_sha256": "dd4914969ac9bd8a48d7e517e5c3a67a25055485d082d10dd013eef8f0f7c882"
     },
     {
-      "framework_path": "connector_suite/modsecurity_connector_tests/intervention_normalization_test.c",
-      "source": "tests/intervention_normalization_test.c",
-      "source_sha256": "839b16502ead3fda2fca701df6c1092fd2772e04e7db93657ad2a28c262e86c4"
-    },
-    {
       "framework_path": "connector_suite/modsecurity_connector_tests/nginx_body_buffer_fixture/ngx_http_body_buffer_fixture_module.c",
       "source": "tests/nginx_body_buffer_fixture/ngx_http_body_buffer_fixture_module.c",
       "source_sha256": "4212bb4d7256b9fae48f54868e98ff677738db6621eb2a5cd89a3371399dad96"
@@ -812,7 +807,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9886,
+  "on_demand_definition_count": 9895,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -16140,10 +16135,19 @@
         "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_real_parent_and_framework_workflows_keep_minimal_permissions_and_closed_guards",
         "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_parent_closed_guard_rejects_bypasses_and_unjustified_write_permissions",
         "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_java_memory_limit_cannot_gain_execution_options",
-        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_fork_global_shell_foreign_action_and_host_mutations_are_rejected"
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_fork_global_shell_foreign_action_and_host_mutations_are_rejected",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_selects_and_runs_the_four_original_core_tests",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_empty_selection",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_missing_original_name",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_additional_selection",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_failed_original_case",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_ignored_original_case",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_missing_original_terminal",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_duplicate_original_terminal",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_propagates_listing_or_execution_failure"
       ],
       "source": "framework/tests/security_regression/test_native_analysis_boundaries.py",
-      "source_sha256": "d8e6750d6c8281356f4701f7b782d6c6189e59cbd1b9741c5f822c5d1aefa7f7"
+      "source_sha256": "ccefc435bd863c35b163bf1ed977384ccc46f1619cfcc03b4d6e383ab92f74f5"
     },
     {
       "contains_selected_definitions": [],

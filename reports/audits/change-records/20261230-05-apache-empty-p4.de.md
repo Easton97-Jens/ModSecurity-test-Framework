@@ -584,3 +584,64 @@ Aufbewahrte Integrationsbelege relativ zum Tasklauf:
 | --- | --- |
 | `apache-originals-main-integration-v1/SOURCE_READY.json` | `7bf47f8da83e53088dc42496a2a7f0ec2a6ab3d1c83096d0b131de9005c0889e` |
 | `common-phase-release-cargo-v1/result.json` (externe Parent-Abhängigkeit) | `e00168763cfd5c61f52717127f8c76f8e8746acc7c11fc8e593002b52044a881` |
+
+### Originale Interventionsvektoren und Rust-Common-Aufruf
+
+Parent `5c513addd5d6b3616d7f2bb5c0d740fbd295fdee` ergänzt vier reine Core-
+Testmethoden für alle 41 ursprünglichen Interventions-Normalisierungsvektoren.
+Produktion und zehn bisherige Normalisierungstests bleiben bytegleich.
+Tatsächlicher physischer Stable-All-Target-Build, alle 565 ungefilterten
+Coretests und Clippy mit `-D warnings` bestehen; kein Test ist fehlgeschlagen,
+ignoriert oder gefiltert. Das ursprüngliche Supervisor-Ergebnis bleibt
+insgesamt STOP bei einer nachgelagerten Cargo-Depinfo-Zeitstempelprüfung. Die
+unabhängige Prüfung
+`b56bc70c70286408363ecd353ab02521504f427c9ea125b69039d077bcbd949a`
+bestätigt Quelle, Artefakte, Stufenlogs und Cleanup; Bytes/Hash/Modus/Inode/
+Linkzahl der zusätzlichen Sidecardatei sind unverändert. Das qualifiziert
+Codetests, kein umgedeutetes Supervisor-Ergebnis oder Hostprofil.
+
+Framework ersetzt nur den einzelnen alten Normalisierungs-C-Kompile-/Runblock
+und dessen ungenutzte Binärvariable in `check-common-helpers.sh`. Beide
+allgemeinen Make-Aufrufer und sämtliche übrigen Common-Prüfungen bleiben.
+Inline-Python wählt ausdrückliches Parent-Manifest, `modsecurity-core`,
+`--lib`, `--locked`, `--offline` und das exakte Präfix
+`intervention::tests::framework_original_`. Die Liste muss vier genaue
+eindeutige Namen enthalten; der Lauf verlangt vier unterschiedliche PASS-
+Terminals, null fehlgeschlagene/ignorierte/gemessene Tests und Prozess-Exit0.
+Leere, fehlende, zusätzliche oder doppelte Ergebnisse werden abgewiesen.
+Externe Cargo-Verzeichnisse bleiben erhalten; automatische Toolchaininstallation
+ist deaktiviert, jede Stufe besitzt Ausgabegrenze und Frist. Kein neuer
+Helfer kommt hinzu.
+
+Neun Tests führen den tatsächlichen isolierten Shellblock mit inerten CC-/
+Cargo-Stubs aus. Eingefrorene Testbytes:
+`7b3ac4b85e42fe57000272768f535f062bf9b94c597d137b66652ee1491adc40`.
+Der alte Block erzeugt neun Tests/zehn Assertionfehler, null Errors/Skips,
+während sein C-Stubpfad erfolgreich endet; das ist Verhaltens-RED, kein
+Import-, Marker- oder fehlender-Input-Fehler. Danach bestehen dieselben neun
+Tests mit null Failures/Errors/Skips. Shellsyntax, Inline-AST und begrenztes
+Ruff bestehen. Die unabhängige funktionale Gegenprüfung
+`61e0a5a4393f9c195ede762ceace59570837cea90a7f93c729e9d0e4af76b9b2`
+findet keinen konkreten Blocker. Stubs sind kein neuer tatsächlicher Cargo-
+Aufruf und kein bestandener gesamter alter Common-Pfad; diese bleiben hier
+NOT_RUN.
+
+Parent-Rust-CI-Lauf `52811779793` besteht mit beiden Compilern. Der tatsächliche
+Rust-`1.90.0`-Job besteht alle 565 Core-Tests mit null fehlgeschlagenen,
+ignorierten oder gefilterten Tests; jede der vier Originalvektormethoden kommt
+einmal vor. Die CI prüft Merge `cc421f38caa0b1b27b1dcc7046aa24e4ae00982c`;
+seine Intervention-Quelle ist bytegleich mit Parent `5c513add`. Das qualifiziert
+die Testquelle, ohne einen Hostlauf zu behaupten.
+
+Nach dieser Qualifikation werden die einzelne C-Fixture und genau ihr nativer
+Rezepteintrag stillgelegt. Die historische Referenz bleibt bei Framework
+`9819285c` erhalten. Der ausdrückliche Inventur-Sollwert wechselt von 83 auf 82;
+die bestehende Gleichheitsprüfung gegen den echten Git-Index und alle übrigen
+Assertions bleiben erhalten. Diese Prüfung besteht nach dem Staging der
+Entfernung. Die neun neuen Caller-Testmethoden bleiben bytegleich; in ihrer
+Datei ändert sich ausschließlich die getrennte Inventur-Assertion zusätzlich.
+Die offiziellen Autoren behalten 316 Parent-Pfade und 124 Framework-Bindungen
+mit 13 Core-Zeilen und einer Offline-Ausnahme. Das generierte Archiv enthält
+9.895 verfügbare Definitionen in 744 Quellen und 86 native Quellen.
+Verfügbarkeit und Quellenregistrierung belegen weder Ausführung noch eine
+vollständige Profilabnahme.

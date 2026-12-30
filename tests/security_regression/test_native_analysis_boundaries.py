@@ -271,7 +271,7 @@ class NativeAnalysisBoundaryTests(unittest.TestCase):
     def test_native_inventory_matches_reviewed_recipes(self):
         recipes = __import__("runpy").run_path(str(ROOT / "ci/checks/analysis/native-cfamily-recipes.py"))
         self.assertEqual({ROOT / name for name in recipes["NATIVE_UNITS"]}, NATIVE.native_inventory(ROOT))
-        self.assertEqual(len(recipes["NATIVE_UNITS"]), 83)
+        self.assertEqual(len(recipes["NATIVE_UNITS"]), 82)
         self.assertIn("connector_suite/modsecurity_connector_tests/apache_phase4_config_probe.c", recipes["NATIVE_UNITS"])
         self.assertIn("connector_suite/adapters/traefik/harness/native_h2_observer.c", recipes["NATIVE_UNITS"])
         self.assertIn("tests/runners/protocol_acceptance_client.c", recipes["NATIVE_UNITS"])
@@ -566,6 +566,234 @@ class ReviewedActionTokenBoundaryTests(unittest.TestCase):
             with self.subTest(case=label):
                 self.assertFalse(CHECKER.reviewed_action_secret_jobs_allowed(document))
                 self.assertTrue(CHECKER.validate_workflow_trust_boundary(Path(".github/workflows/analysis.yml"), document, True))
+
+
+class InterventionRustDispatchTests(unittest.TestCase):
+    """Exercise only the real normalization shell block with inert tools."""
+
+    METHODS = (
+        "intervention::tests::framework_original_redirect_vectors",
+        "intervention::tests::framework_original_status_vectors",
+        "intervention::tests::framework_original_request_body_limit_vectors",
+        "intervention::tests::framework_original_response_body_limit_vectors",
+    )
+    FILTER = "intervention::tests::framework_original_"
+    STUB_BODY = r'''
+import json
+import os
+from pathlib import Path
+import sys
+
+name = Path(sys.argv[0]).name
+kind = "cargo" if name == "cargo" else "cc" if name == "cc-stub" else "c-binary"
+arguments = sys.argv[1:]
+record = {
+    "tool": kind,
+    "arguments": arguments,
+    "cwd": os.getcwd(),
+    "environment": {key: os.environ.get(key) for key in (
+        "CARGO_TARGET_DIR", "CARGO_HOME", "RUSTC", "TMPDIR", "TEST_ROOT",
+        "CONNECTOR_ROOT", "CONNECTOR_REVISION", "FRAMEWORK_REVISION",
+    )},
+}
+with open(os.environ["STUB_CALLS"], "a", encoding="utf-8") as output:
+    output.write(json.dumps(record) + "\n")
+if kind == "cc":
+    target = Path(arguments[arguments.index("-o") + 1])
+    target.write_bytes(Path(__file__).read_bytes())
+    target.chmod(0o700)
+    sys.exit(0)
+if kind == "c-binary":
+    sys.exit(0)
+scenario = os.environ["STUB_SCENARIO"]
+methods = sorted(json.loads(os.environ["STUB_METHODS"]))
+print(json.dumps({"reason": "build-finished", "success": True}))
+if "--list" in arguments:
+    if scenario == "empty-selection":
+        methods = []
+    elif scenario == "missing-name":
+        methods = methods[:-1]
+    elif scenario == "additional-name":
+        methods = [*methods, "intervention::tests::framework_original_unexpected"]
+    for method in methods:
+        print(method + ": test")
+    print(f"{len(methods)} tests, 0 benchmarks")
+    sys.exit(31 if scenario == "list-exit" else 0)
+print("running 4 tests")
+failed = ignored = 0
+for index, method in enumerate(methods):
+    if scenario == "missing-terminal" and index == 0:
+        continue
+    outcome = "ok"
+    if scenario == "failed-case" and index == 0:
+        outcome, failed = "FAILED", 1
+    elif scenario == "ignored-case" and index == 0:
+        outcome, ignored = "ignored", 1
+    print(f"test {method} ... {outcome}")
+    if scenario == "duplicate-terminal" and index == 0:
+        print(f"test {method} ... {outcome}")
+status = "FAILED" if failed else "ok"
+print(f"test result: {status}. {4 - failed - ignored} passed; {failed} failed; "
+      f"{ignored} ignored; 0 measured; 561 filtered out; finished in 0.00s")
+sys.exit(32 if scenario == "run-exit" else 0)
+'''
+
+    def run_dispatch(self, scenario="valid"):
+        import sys
+        source = (
+            ROOT
+            / "connector_suite/modsecurity_connector_ci/checks/common/check-common-helpers.sh"
+        ).read_text(encoding="utf-8")
+        start = '\n"$STARTER_BIN"\n'
+        end = (
+            '\n. "$TEST_ROOT/connector_suite/modsecurity_connector_ci/'
+            'runtime/common/common-harness.sh"\n'
+        )
+        self.assertEqual(source.count(start), 1)
+        self.assertEqual(source.count(end), 1)
+        fragment = source.split(start, 1)[1].split(end, 1)[0]
+        self.assertTrue(fragment.strip())
+        temporary = tempfile.TemporaryDirectory(
+            prefix="intervention-dispatch-", dir=os.environ["TMPDIR"]
+        )
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        parent, ambient, binaries, build, cargo_home, temporary_root = (
+            root / name
+            for name in (
+                "selected product", "ambient cwd", "stub tools", "build",
+                "cargo-home", "runtime-tmp",
+            )
+        )
+        for directory in (parent, ambient, binaries, build, cargo_home, temporary_root):
+            directory.mkdir(mode=0o700)
+        (parent / "Cargo.toml").write_text(
+            '[workspace]\nmembers = ["modsecurity-core"]\n', encoding="utf-8"
+        )
+        (parent / "Cargo.lock").write_text("version = 4\n", encoding="utf-8")
+        target = build / "cargo-target"
+        target.mkdir(mode=0o700)
+        stub_source = f"#!{sys.executable} -I\n" + self.STUB_BODY
+        for name in ("cargo", "cc-stub", "rustc-stub"):
+            path = binaries / name
+            path.write_text(stub_source, encoding="utf-8")
+            path.chmod(0o700)
+        calls_path = root / "calls.jsonl"
+        environment = {
+            "PATH": str(binaries) + os.pathsep + os.defpath,
+            "LANG": "C",
+            "LC_ALL": "C",
+            "PYTHON": sys.executable,
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONPATH": str(ROOT) + os.pathsep + str(ROOT / "connector_suite"),
+            "TEST_ROOT": str(ROOT),
+            "CONNECTOR_ROOT": str(parent),
+            "CONNECTOR_REVISION": "a" * 40,
+            "FRAMEWORK_REVISION": "b" * 40,
+            "REPO_ROOT": str(parent),
+            "BUILD_ROOT": str(build),
+            "OUT_DIR": str(build),
+            "CC_BIN": str(binaries / "cc-stub"),
+            "MSCONNECTOR_CFLAGS": "-std=c17 -Wall -Wextra -Werror",
+            "INTERVENTION_NORMALIZATION_BIN": str(build / "intervention_normalization_test"),
+            "CARGO": str(binaries / "cargo"),
+            "RUSTC": str(binaries / "rustc-stub"),
+            "CARGO_HOME": str(cargo_home),
+            "CARGO_TARGET_DIR": str(target),
+            "CARGO_NET_OFFLINE": "true",
+            "CARGO_TERM_COLOR": "never",
+            "TMPDIR": str(temporary_root),
+            "STUB_CALLS": str(calls_path),
+            "STUB_SCENARIO": scenario,
+            "STUB_METHODS": json.dumps(self.METHODS),
+        }
+        completed = subprocess.run(
+            ["/bin/sh", "-eu", "-c", fragment],
+            cwd=ambient,
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        calls = (
+            [json.loads(line) for line in calls_path.read_text(encoding="utf-8").splitlines()]
+            if calls_path.exists() else []
+        )
+        self.dispatch_observations = {
+            "scenario": scenario,
+            "returncode": completed.returncode,
+            "stdout": completed.stdout,
+            "stderr": completed.stderr,
+            "calls": calls,
+            "parent": str(parent),
+            "build": str(build),
+        }
+        return completed, calls
+
+    def assert_cargo_selection(self, calls, expected_stages):
+        self.assertEqual(
+            [call["tool"] for call in calls],
+            ["cargo"] * expected_stages,
+            self.dispatch_observations,
+        )
+        expected_manifest = str(Path(self.dispatch_observations["parent"]) / "Cargo.toml")
+        for call in calls:
+            arguments = call["arguments"]
+            self.assertEqual(arguments[0], "test")
+            for value in ("--offline", "--locked", "--lib", self.FILTER):
+                self.assertIn(value, arguments)
+            self.assertEqual(arguments[arguments.index("--manifest-path") + 1], expected_manifest)
+            package_flag = "--package" if "--package" in arguments else "-p"
+            self.assertEqual(arguments[arguments.index(package_flag) + 1], "modsecurity-core")
+            environment = call["environment"]
+            self.assertEqual(environment["TEST_ROOT"], str(ROOT))
+            self.assertEqual(environment["CONNECTOR_ROOT"], self.dispatch_observations["parent"])
+            self.assertEqual(environment["CONNECTOR_REVISION"], "a" * 40)
+            self.assertEqual(environment["FRAMEWORK_REVISION"], "b" * 40)
+            self.assertTrue(Path(environment["CARGO_TARGET_DIR"]).is_relative_to(
+                self.dispatch_observations["build"]
+            ))
+            self.assertTrue(Path(environment["TMPDIR"]).is_absolute())
+        self.assertIn("--list", calls[0]["arguments"])
+        if expected_stages == 2:
+            self.assertNotIn("--list", calls[1]["arguments"])
+
+    def assert_rejected(self, scenario, expected_stages):
+        completed, calls = self.run_dispatch(scenario)
+        self.assertNotEqual(completed.returncode, 0, self.dispatch_observations)
+        self.assert_cargo_selection(calls, expected_stages)
+
+    def test_selects_and_runs_the_four_original_core_tests(self):
+        completed, calls = self.run_dispatch()
+        self.assertEqual(completed.returncode, 0, self.dispatch_observations)
+        self.assert_cargo_selection(calls, 2)
+
+    def test_rejects_empty_selection(self):
+        self.assert_rejected("empty-selection", 1)
+
+    def test_rejects_missing_original_name(self):
+        self.assert_rejected("missing-name", 1)
+
+    def test_rejects_additional_selection(self):
+        self.assert_rejected("additional-name", 1)
+
+    def test_rejects_failed_original_case(self):
+        self.assert_rejected("failed-case", 2)
+
+    def test_rejects_ignored_original_case(self):
+        self.assert_rejected("ignored-case", 2)
+
+    def test_rejects_missing_original_terminal(self):
+        self.assert_rejected("missing-terminal", 2)
+
+    def test_rejects_duplicate_original_terminal(self):
+        self.assert_rejected("duplicate-terminal", 2)
+
+    def test_propagates_listing_or_execution_failure(self):
+        for scenario, stages in (("list-exit", 1), ("run-exit", 2)):
+            with self.subTest(scenario=scenario):
+                self.assert_rejected(scenario, stages)
 
 
 if __name__ == "__main__":
