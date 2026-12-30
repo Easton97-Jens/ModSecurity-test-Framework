@@ -66,8 +66,9 @@ form the functional change. The four regressions cover native Git/tree
 identity, readonly file ownership and the two retained rejection conditions.
 Cleanup unmounts the fixture before removing its temporary directory.
 
-The official source-binding author updates exactly the two changed Framework
-source digests. The archive author adds four definitions and one source:
+The official source-binding authors update the Legacy integration digest,
+the two Rust Framework-source digests and the derived Legacy-inventory digest.
+The archive author adds four definitions and one source:
 9,842 definitions / 743 sources, preserving all previous entries. Default
 case membership, selectors, source indices and product-source paths are unchanged.
 
@@ -106,7 +107,9 @@ is claimed.
 
 ## Limitations and residual risk
 
-The focused results cover the selected borrowed-readonly path. A hosted
+The first hosted lint run detected the additional Legacy integration binding;
+its official author and the derived Rust binding were then refreshed. The
+focused results cover the selected borrowed-readonly path. A hosted
 updater replay must still confirm the complete integration. Prerequisite
 failure remains `BLOCKED`, and a disabled specialist selection is not PASS.
 

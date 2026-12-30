@@ -71,8 +71,9 @@ Git-/Tree-Identität, Readonly-Dateibesitz und die zwei erhaltenen
 Ablehnungsbedingungen. Cleanup hängt die Fixture vor dem Entfernen ihres
 Temporärverzeichnisses aus.
 
-Der offizielle Quellbinding-Autor aktualisiert genau die zwei geänderten
-Framework-Quelldigests. Der Archivautor ergänzt vier Definitionen und eine Quelle:
+Die offiziellen Quellbinding-Autoren aktualisieren den Legacy-Integrationsdigest,
+die zwei Rust-Framework-Quelldigests und den abgeleiteten Legacy-Inventardigest.
+Der Archivautor ergänzt vier Definitionen und eine Quelle:
 9.842 Definitionen / 743 Quellen; alle bisherigen Einträge bleiben erhalten.
 Standardfälle, Selektoren, Quellindizes und Produktquellpfade bleiben unverändert.
 
@@ -114,7 +115,9 @@ der Gesamtmigration werden nicht behauptet.
 
 ## Einschränkungen und Restrisiko
 
-Die fokussierten Ergebnisse decken den ausgewählten Borrowed-Readonly-Pfad ab.
+Der erste gehostete Lintlauf erkannte das zusätzliche Legacy-Integrationsbinding;
+dessen offizieller Autor und das abgeleitete Rust-Binding wurden danach
+aktualisiert. Die fokussierten Ergebnisse decken den ausgewählten Borrowed-Readonly-Pfad ab.
 Eine Wiederholung des gehosteten Updaters muss die vollständige Integration
 noch bestätigen. Fehlende Voraussetzungen bleiben `BLOCKED`; eine deaktivierte
 Spezialistenauswahl ist kein PASS.
