@@ -389,3 +389,23 @@ five changed Pythonfiles; official default/Rust and archive apply/check pass.
 Availability is now9875definitions/744sources, nativeSources87. Default stays
 70selectors/92cases; Rust stays13+1rows with311+124source membership. The
 actual committed new-pair CLI check follows after this source checkpoint.
+
+### Authenticated retirement checkpoint
+
+Actual CLI source admission passes on Parent
+`7c0970a1a5ab6d5af1fa551aa693575ac6034866` and selected Framework
+`c74759603dc4d93bc947d464e2ee3a04fe8a59c5`, using explicit exact development
+revision, `rust-product-v1` and `--check`. It admits13core cases and1separate
+offline definition, selecting13cases/13executions; admission SHA256
+`bf456257c98e87abd400366cb92616a6e9945d1eba1bd65f0349a92070446c5e`.
+This validates sources/catalogue, not native execution or a profile. The
+production gitlink remains42f34b33 and still requires its separate workflow.
+
+The strict check first found24public source files in the task-owned Parent
+checkout with private-umask permissions. All311contents were blob-identical.
+Root restored only their exact Git-recorded644/755modes, with per-file
+identity/hash rechecks; no original-user checkout or source bytes changed.
+Mode validation remains strict. All47focused units, Ruff, canonical authors/
+archive and five Framework documentation checks pass; Parent bilingual and
+record checks also passed. Full migration remainsIN_PROGRESS,0/9accepted.
+Further documentation heads preserve this exact source-proof identity.
