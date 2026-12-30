@@ -201,10 +201,20 @@ class RustInfrastructureCatalogueTests(unittest.TestCase):
             self.rust["connector_source_paths"], self.registry["source_policy"]["paths"]
         )
         self.assertEqual(len(self.rust["connector_source_paths"]), 316)
-        self.assertEqual(len(self.rust["source_bindings"]), 124)
+        self.assertEqual(len(self.rust["source_bindings"]), 126)
+        bindings = {row["path"]: row["sha256"] for row in self.rust["source_bindings"]}
+        for source in (
+            "connector_native_tests/apache_startup.py",
+            "tests/connector_adapter/test_apache_startup_workers.py",
+        ):
+            with self.subTest(startup_source=source):
+                self.assertEqual(
+                    bindings[PREFIX + source],
+                    hashlib.sha256((FRAMEWORK / source).read_bytes()).hexdigest(),
+                )
         for row in self.rust["executions"] + self.rust["offline_unit_exceptions"]:
             with self.subTest(execution=row["id"]):
-                self.assertEqual(row["sources"], list(range(440)))
+                self.assertEqual(row["sources"], list(range(442)))
         self.assertTrue(
             {
                 "modsecurity-core/src/phase_release.rs",
