@@ -246,8 +246,12 @@ def _read(root: Path, relative: str) -> tuple[bytes, os.stat_result]:
         with os.fdopen(descriptor, "rb") as stream:
             descriptor = None
             before = os.fstat(stream.fileno())
+            owner_allowed = before.st_uid in {0, os.geteuid()}
+            if not owner_allowed and os.fstatvfs(stream.fileno()).f_flag & os.ST_RDONLY:
+                from . import connector_integration as integration
+                owner_allowed = before.st_uid == integration.readonly_checkout_owner(root)
             if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or
-                    before.st_uid not in {0, os.geteuid()} or before.st_mode & 0o022 or
+                    not owner_allowed or before.st_mode & 0o022 or
                     before.st_size > MAX_SOURCE_BYTES):
                 raise ProductContractError("source must be an owned bounded single-link regular file: " + relative)
             data = stream.read(MAX_SOURCE_BYTES + 1)

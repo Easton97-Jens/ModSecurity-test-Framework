@@ -83,6 +83,29 @@ def git_environment() -> dict[str, str]:
     return environment
 
 
+def readonly_checkout_owner(root: Path) -> int | None:
+    """Return the owner of the selected physical, kernel-readonly checkout."""
+    root = physical_directory(root)
+    descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        if os.fstatvfs(descriptor).f_flag & os.ST_RDONLY:
+            return os.fstat(descriptor).st_uid
+        return None
+    finally:
+        os.close(descriptor)
+
+
+def _repository_options(root: Path) -> list[str]:
+    root = physical_directory(root)
+    if root.stat().st_uid == os.geteuid():
+        return []
+    if readonly_checkout_owner(root) is None:
+        raise IntegrationError("borrowed Git checkouts must be mounted read-only")
+    # The validator deliberately uses another UID. Trust only this explicit
+    # readonly source for this command; inherited/global Git config stays off.
+    return ["-c", "safe.directory=" + str(root)]
+
+
 def git(root: Path, *arguments: str, data: bytes | None = None) -> bytes:
     command = [
         "git",
@@ -95,6 +118,7 @@ def git(root: Path, *arguments: str, data: bytes | None = None) -> bytes:
         "core.fsmonitor=false",
         "-c",
         "uploadpack.packObjectsHook=",
+        *_repository_options(root),
         "-C",
         str(root),
         *arguments,
@@ -161,7 +185,8 @@ def git_object_identity(
             raise IntegrationError("native tree authentication requires an explicit repository")
         command += [
             "--no-replace-objects", "-c", "core.hooksPath=/dev/null",
-            "-c", "core.fsmonitor=false", "-C", str(repository),
+            "-c", "core.fsmonitor=false", *_repository_options(repository),
+            "-C", str(repository),
         ]
     command += ["hash-object", "--no-filters", "-t", kind, "--stdin"]
     try:
