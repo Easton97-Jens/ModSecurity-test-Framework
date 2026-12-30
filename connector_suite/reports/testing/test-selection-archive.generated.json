@@ -817,18 +817,21 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9852,
+  "on_demand_definition_count": 9863,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
     {
       "contains_selected_definitions": [],
-      "framework_path": "connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go",
+      "framework_path": "connector_native_tests/fixtures/traefik_mtp1/client.rs",
       "on_demand_definitions": [
-        "TestRustMTP1Peer"
+        "tests::complete_reply_keeps_exact_status_and_body",
+        "tests::incomplete_extra_or_ambiguous_http_entity_is_rejected",
+        "tests::private_selectors_are_removed_before_upstream_and_public_reply",
+        "tests::unexpected_disruptive_decision_cannot_be_accepted_as_allow"
       ],
-      "source": "framework/connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go",
-      "source_sha256": "ae31180b603b802ed4fb9bed047c91103ea6ea77d25b906dd799fe622bea4a7a"
+      "source": "framework/connector_native_tests/fixtures/traefik_mtp1/client.rs",
+      "source_sha256": "ac5b48d91faebba72af7bb1fa219c07c3129ecc8f697b93e80d4f2190211d1c7"
     },
     {
       "contains_selected_definitions": [],
@@ -13924,6 +13927,22 @@
       ],
       "source": "framework/tests/connector_adapter/test_rust_common_integration.py",
       "source_sha256": "1b03ea6e31230e9d1dc01ff345a034c33ffd9c1fc621db540584d96cc0031c30"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_rust_fixture_archive.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_fixture_archive.RustFixtureArchiveTests.test_real_mtp1_client_retains_all_four_source_definitions",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_fixture_archive.RustFixtureArchiveTests.test_comments_and_all_literal_families_cannot_forge_definitions",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_fixture_archive.RustFixtureArchiveTests.test_stacked_attributes_visibility_raw_names_and_inline_modules",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_fixture_archive.RustFixtureArchiveTests.test_unexpanded_macros_and_inner_function_items_are_not_harness_tests",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_fixture_archive.RustFixtureArchiveTests.test_same_test_name_in_different_files_keeps_both_source_records",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_fixture_archive.RustFixtureArchiveTests.test_ordinary_rust_functions_and_rustlike_suffixes_are_not_tests",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_fixture_archive.RustFixtureArchiveTests.test_existing_python_go_native_and_yaml_availability_is_preserved",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_fixture_archive.RustFixtureArchiveTests.test_unterminated_ignored_regions_reject_instead_of_inventing_tests"
+      ],
+      "source": "framework/tests/connector_adapter/test_rust_fixture_archive.py",
+      "source_sha256": "bc60980ded9ab9eca4ecc57cae67d7081b463ec604ee69f17c440584ac649a06"
     },
     {
       "contains_selected_definitions": [],

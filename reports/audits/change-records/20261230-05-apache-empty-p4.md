@@ -10,6 +10,8 @@
 | UTC date | 2026-12-30 |
 | Framework base revision | `d9ece1676ca8766dd72dc4cec9593259ff8a6095` |
 | Issue or pull request | Apache functional migration continuation; separate Parent response change. |
+| MTP1 qualified Parent revision | `02034754fe3927d92836903bed8fa230c722e186` |
+| MTP1 qualified Framework revision | `09af377d815a7fa4bce955a19997c822cd91ed71` |
 
 Status: `IN_PROGRESS`; full profile acceptance `0/9`. This existing record also tracks the MTP1 increment.
 
@@ -28,8 +30,8 @@ an actual Traefik host observation.
 
 Framework owns the Apache caller/tests and five MTP1 files below. Parent owns
 separate Apache output-filter behavior and productive connector implementations.
-No Parent source/gitlink, production pin or MRTS source is changed here. The Go
-test fixture is retained pending equivalence; no Go source is deleted.
+No Parent source/gitlink, production pin or MRTS source is changed here. Root locally removed only the now-qualified Go test fixture; its historical
+reference is preserved below. Productive Go middleware remains outside that retirement.
 
 ## Acceptance criteria
 
@@ -50,7 +52,8 @@ service runs must qualify replacement before Go-peer retirement.
 HEAD cannot substitute for precommit GET, nor a rule match for a confirmed
 host effect. A hidden Go fallback would not replace the test dependency. A Rust
 PASS line or preparation checkpoint is not compiler/service/native/Traefik
-proof. Keep the original Go fixture until equivalence is observed.
+proof. The required peer equivalence is now observed; Root removed only that fixture
+locally and retains its exact historical Git reference.
 
 ## Implementation decision
 
@@ -64,8 +67,8 @@ modes, replacing Go compilation/invocation. Existing MTP1/MRC1 codecs, closed
 four-member Parent Rust projection plus build support, source/artifact bindings
 and resolved registry-package lock-subset checks remain in use. The fixture
 adds explicit bin `mtp1-rust-client`; its original host remains auto-discovered
-through projected `src/main.rs`. No Parent lock changes. Actual Cargo acceptance
-is still unobserved.
+through projected `src/main.rs`. No Parent lock changes. Actual Stable/MSRV compilation and both component/service peer modes now pass
+on the exact recorded pair.
 
 The client checks real nonzero `os::monotonic_ms()` in deadline/wait instead of
 an ineffective zero check on a helper falling back to one; 1s/2s bounds remain.
@@ -91,10 +94,12 @@ Exactly five MTP1 source/test files are integrated; `client.rs` is new:
 Three new preparation tests stop before any external process and check
 Rust-first invocation, service client projection and binding/change detection.
 Their bytes remain identical between RED/GREEN; ten old test methods, eight
-key guard ASTs and native rules remain unchanged. Four Rust unit methods are
-defined but **NOT_RUN**. `rust_peer_test.go` remains unchanged until actual
-qualification. Root owns official metadata/archive authors after freeze;
-this task edits neither generated outputs nor selectors.
+key guard ASTs and native rules remain unchanged. The four Rust unit methods
+now execute successfully on both physical compilers, alongside strict Clippy
+and actual component/service peer qualification. After both independent reviews,
+Root locally removed `connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go`;
+its exact historical Git reference/hash is below. This task updates records only;
+Root/AP-agent own archive recognition, official authors and final counts.
 
 ## Commands and results
 
@@ -112,6 +117,9 @@ Retained observations; this documentation update reruns no tests.
 | Existing Ruff `0.17.4`, actual Framework `pyproject.toml`, `--no-cache`, two owned Python files | 0 | PASS. | Integration receipt below |
 | Framework Python `3.15.3` AST/TOML and preservation checks | 0 | PASS; old methods/guards/rules retained. | Integration receipt below |
 | Physical Rust `1.90.0` rustfmt, `--check --edition 2021`, host/client | 0 | PASS; parser/formatting only, no typecheck. | Integration receipt below |
+| Recorded Stable/MSRV Rust-peer tests and all-target Clippy `-- -D warnings` | Exit 0 on each compiler; 4 Rust tests each, 0 failed/ignored; scoped Clippy PASS. | Peer source pair and receipts below. |
+| Recorded Stable/MSRV component and product-service peer runs | Four runs PASS; 16 normal transactions / 64 original events / 16 normal P5 in total. | Signal controls counted separately; no Traefik-host qualification. |
+| Independent Stable/MSRV stored-data reviews | PASS for both retained result sets; no new native execution. | Exact independent review hashes below. |
 
 Initial `python -m ruff` lacked its module; Root supplied existing standalone
 Ruff, with no installation. A private checker initially expected two explicit
@@ -154,39 +162,87 @@ Private receipts relative to `finish-nine-profiles-20261230/`:
 | `apache-native-stable-prefork-v2/output/catalogue/apache-native-4sag37f3/summary.json` | `17d07c1f74737b4bdd6523eb9f82b9bac4bc4306cacaed4392c1374da3a7ed25` |
 | `inventory/mtp1-rust-peer/main-integration/SOURCE_READY.json` | `c9313bba7849b72893774a731648d55c5aa89cb95b699784d8f7ee1caf271c80` |
 
-The new MTP1 files were not validated by these earlier Apache runs. MTP1 Python
-units prove preparation/receipt handling only, not compilation of its four Rust
-tests or actual component/service/native/Traefik traffic.
+These earlier Apache runs do not validate MTP1. Its Python preparation checks
+remain a separate layer; its later actual peer qualification follows below.
+
+The Rust MTP1 component/service peer is qualified on the separate recorded
+Parent `02034754fe3927d92836903bed8fa230c722e186` / Framework
+`09af377d815a7fa4bce955a19997c822cd91ed71` source pair, with SDK `3.0.19`.
+Stable physically uses Rust `1.100.1` / LLVM `23.1.5`; MSRV uses Rust `1.90.0`
+/ LLVM `20.1.8`. Each compiler passes the four `mtp1-rust-client` Rust tests
+(0 failed/ignored) and warnings-denied `mtp1-peer-fixture` all-target Clippy.
+Each compiler also passes both component and actual product-service peer mode:
+each run has 4 original native transactions, 16 original events and 4 normal
+P5 cleanups. Across these four runs: 16 normal transactions, 64 original events,
+16 normal P5 cleanups.
+
+Each normal service run records 13 observer frames and 2 expected EOF
+observations. Its separate admission/signal controls are not normal-run counts:
+each compiler has one signal-control transaction with 4 events on its error/cleanup
+path and native P5 cleanup. These two controls remain separate from the
+16/64/16 total. All recorded owned processes, sockets and worker projections
+are gone at completion. Independent stored-data reviews pass for both compiler
+runs; these readbacks are not additional native executions.
+
+The summaries bind Parent Rust source digest
+`554b3b13fc0dbfb246318f93d6537f39791849a600b766425129c4fd1d5ec621`
+and Framework source digest
+`946a49fa07e44a7e41e1e422ede3bb251d9ccb5949f29fe64f9e89f7d2714b73`,
+recording Parent dirty/Framework clean. This is peer-contract qualification
+of those snapshots, not a clean/latest-HEAD or actual Traefik-host result.
+
+After both qualifications and independent reviews, Root locally removed only
+`connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go`.
+Its original bytes remain at historical Framework Git reference
+`09af377d815a7fa4bce955a19997c822cd91ed71:connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go`,
+SHA256 `ae31180b603b802ed4fb9bed047c91103ea6ea77d25b906dd799fe622bea4a7a`.
+This closes that test-peer replacement gate; productive Go middleware, actual
+Traefik host acceptance and all nine-profile completion remain open.
+No current source-delivery or later-HEAD runtime result is inferred.
+
+| Peer receipt | SHA256 |
+| --- | --- |
+| `traefik-rust-peer-stable-v1/result.json` | `6139692ac01fa8f4558ca3945f27b412f24d86f886af87b308413364e62777a6` |
+| `resources/mtp1-stable-independent-data-review.json` | `a78223aa279e95f2d09c68bbec2d3837eb5490268c11aaaf2eaa07851be69551` |
+| `traefik-rust-peer-msrv-v1/result.json` | `491395b59d90bba1dfa2df300017431a0a2270965632dd2fdacc98015715b5ac` |
+| `resources/mtp1-msrv-independent-data-review.json` | `4419720b958f03858fea34dc93588f9bf0cf783353ddbc7dcfbada657c57e4d8` |
 
 ## Checks not run
 
-Four MTP1 Rust tests, Stable `1.100.1`/MSRV `1.90.0` compilation and Clippy,
-actual component and `--service` runs remain **NOT_RUN**. Original frame counts,
-native owner/phase/P5 events, deadlines/drain/TTL and process/socket cleanup need
-exact-source Rust-peer receipts. Actual Traefik host/productive middleware
-acceptance remains open. Full native-UDS functionality is preserved; no buffered
-downgrade is selected.
+MTP1 four-unit/Stable/MSRV/strict-Clippy/component/service peer gates now pass
+for the recorded pair. They are no longer NOT_RUN. Actual Traefik host, productive
+middleware, full native-UDS/external-API and complete profile acceptance remain
+open; no buffered downgrade was selected. Apache Worker/Event and MSRV at its
+response-source checkpoint, further original P2/P4 and broader profile checks
+remain NOT_RUN.
 
-Apache Worker/Event and MSRV at this response-source checkpoint, further
-original P2/P4 catalogue cases and broader profile acceptance remain NOT_RUN.
-Root verified the unchanged default source bindings and refreshed only the
-MTP1 caller digest through the official Rust-inventory author. The official
-archive now records 9852 available definitions/743 sources, not executed tests.
-All five standalone documentation checks pass. Hosted CI and actual Rust-peer
-execution remain pending. No new build/native run was performed for this
-documentation update. No coverage, Go retirement or full-profile completion is claimed.
+The official archive author now includes direct Rust fixture tests without
+selecting them automatically: genuine RED then the same eight Python tests
+GREEN, Ruff/AST PASS. Its generated archive records 9863 available definitions
+in744 source records, including the four actual MTP1 Rust tests; the retired
+Go definition is absent. Default70 selectors/92 cases and Rust13 selectors/13
+cases remain unchanged; both official binding authors pass unchanged. The
+13 peer Python tests also pass after Go removal. All five standalone Framework
+documentation checks and the Parent bilingual/link and record-schema checks
+pass. The first Parent bilingual invocation lacked CONNECTOR_REVISION and
+stopped before checking; the explicit0203/09af context-correct invocation passes.
+Final delivery/current-head CI remains pending. No new native execution,
+coverage, full migration, merge or later-HEAD runtime result is inferred.
 
 ## Limitations and residual risk
 
-Rust syntax, preparation wiring and codec reuse do not establish executable
-peer equivalence. Retain Go until actual Rust compiler/component/service and
-original-event/cleanup obligations pass. Apache's bounded P3/empty-GET results
-do not close other MPM/compiler/protocol/profile criteria. Historical results
-retain their actual sources and evidence layers.
+The bounded Rust peer replacement is qualified and its Go test fixture is
+locally retired, with original bytes retained by Git reference. That success
+is not actual Traefik hosting, productive middleware or complete-profile
+parity. Apache P3/empty-GET results retain their original pair and do not close
+other MPM/compiler/protocol/profile gates. Later source/archive/record changes
+need their own delivery/checkpoint evidence.
 
 ## Final diff and review status
 
-One existing EN/DE record is extended; identity and original catalogue remain.
-Five MTP1 sources remain frozen after observed RED/GREEN and source checks.
-Root owns official authors, documentation checks, source checkpoint, funded
-Rust/native validation and delivery. Status `IN_PROGRESS`, full acceptance `0/9`.
+The existing bilingual record identity is preserved. The bounded MTP1 peer
+compiler/component/service gates are closed on their exact recorded source
+pair; the qualified local Go-fixture removal is recorded separately from
+unproved actual Traefik/productive middleware/full-profile acceptance.
+Apache evidence retains its original source pair and scope. Root owns current
+authors, documentation, Git/delivery and CI. Status IN_PROGRESS, full acceptance 0/9.
