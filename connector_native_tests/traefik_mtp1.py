@@ -1,4 +1,4 @@
-"""On-demand actual Go observer / Rust MTP1+HTTP+MRC1 interoperability.
+"""On-demand actual Rust MTP1+HTTP+MRC1 peer component lane.
 
 Default mode uses the bounded library fixture; --service runs the actual product
 forwardAuth executable. Neither mode is a real Traefik-host qualification.
@@ -27,7 +27,7 @@ from connector_native_tests.traefik_service_lifecycle import run_lifecycle, serv
 PROFILE = "traefik-rust-mtp1-peer"
 SERVICE_PROFILE = "traefik-rust-forwardauth-service-peer"
 MEMBERS = ("modsecurity-rs", "modsecurity-core", "modsecurity-connectors/native-engine", "modsecurity-connectors/traefik")
-GO_FILES = ("go.mod", "observer.go", "provenance.go", "peercred_linux.go", "peercred_other.go")
+RUN_ID = "rust-mtp1-peer"
 RULES = '''SecRuleEngine On
 SecRequestBodyAccess On
 SecResponseBodyAccess On
@@ -129,7 +129,7 @@ class Lane(NativeLane):
     def execute(self):
         fixtures = self.context.tests / "connector_native_tests/fixtures/traefik_mtp1"
         projection = self.directory / "workspace"
-        members = list(MEMBERS) if self.service_mode else [*MEMBERS, "mtp1-peer-fixture"]
+        members = [*MEMBERS, "mtp1-peer-fixture"]
         for member in [*MEMBERS, "modsecurity-connectors/build-support"]:
             for path in (self.context.connector / member).rglob("*"):
                 if path.is_symlink():
@@ -146,24 +146,15 @@ class Lane(NativeLane):
             raise NativeLaneError("source workspace shape is unsupported")
         _private_file(projection / "Cargo.toml", manifest)
         self.projections[projection / "Cargo.toml"] = rust_invoke._source_digest(projection / "Cargo.toml")
-        if not self.service_mode:
-            self.copy_input(fixtures / "host.rs", projection / "mtp1-peer-fixture/src/main.rs")
-            self.copy_input(fixtures / "Cargo.toml", projection / "mtp1-peer-fixture/Cargo.toml")
-        go = self.directory / "go"
-        for name in GO_FILES:
-            self.copy_input(self.context.connector / "connectors/traefik/response_observer" / name, go / name)
-        self.copy_input(fixtures / "rust_peer_test.go", go / "rust_peer_test.go")
+        self.copy_input(fixtures / "host.rs", projection / "mtp1-peer-fixture/src/main.rs")
+        self.copy_input(fixtures / "client.rs", projection / "mtp1-peer-fixture/src/client.rs")
+        self.copy_input(fixtures / "Cargo.toml", projection / "mtp1-peer-fixture/Cargo.toml")
         target = rust_invoke._cargo_target_dir(self.context) / "mtp1-peer"
         target.mkdir(mode=0o700, parents=True, exist_ok=True)
-        self.environment.update(CARGO_TARGET_DIR=str(target), GOTOOLCHAIN="local", CGO_ENABLED="0")
-        for variable, name in [("GOCACHE", "go-build"), ("GOMODCACHE", "go-mod"), ("GOPATH", "go")]:
-            path = target / name
-            path.mkdir(mode=0o700, exist_ok=True)
-            self.environment[variable] = str(path)
-        self.stage("go-version", ["go", "version"])
+        self.environment.update(CARGO_TARGET_DIR=str(target))
         self.stage("rust-version", ["rustc", "--version", "--verbose"])
         target_name = "traefik_forwardauth_service" if self.service_mode else "mtp1-peer-fixture"
-        selection = ["-p", "modsecurity-connector-traefik", "--bin", target_name] if self.service_mode else ["-p", target_name]
+        selection = ["-p", "modsecurity-connector-traefik", "--bin", target_name] if self.service_mode else ["-p", target_name, "--bin", target_name]
         self.stage("build-peer", ["cargo", "build", "--manifest-path", str(projection / "Cargo.toml"),
                    *selection, "--offline", "--message-format=json"], 480)
         original_lock = tomllib.loads((self.context.connector / "Cargo.lock").read_text())
@@ -179,15 +170,23 @@ class Lane(NativeLane):
         binary = self.directory / ("rust-service" if self.service_mode else "rust-peer")
         shutil.copyfile(executables.pop(), binary)
         binary.chmod(0o700)
-        peer = self.directory / "go-peer"
-        self.stage("build-go", ["go", "-C", str(go), "test", "-c", "-tags=rustinterop", "-mod=readonly", "-o", str(peer)], 180)
+        self.stage("build-client", ["cargo", "build", "--manifest-path", str(projection / "Cargo.toml"),
+                   "-p", "mtp1-peer-fixture", "--bin", "mtp1-rust-client", "--locked", "--offline", "--message-format=json"], 480)
+        client_messages = [json.loads(line) for line in (self.directory / "build-client.stdout").read_text().splitlines() if line.startswith("{")]
+        client_executables = {item["executable"] for item in client_messages if item.get("reason") == "compiler-artifact"
+                              and item.get("target", {}).get("name") == "mtp1-rust-client" and item.get("executable")}
+        if len(client_executables) != 1:
+            raise NativeLaneError("Cargo must identify one actual Rust client executable")
+        peer = self.directory / "rust-client"
+        shutil.copyfile(client_executables.pop(), peer)
+        peer.chmod(0o700)
         self.stage("peer-loader", ["/usr/bin/ldd", str(binary)])
         library = Path(self.environment["MODSECURITY_LIB_DIR"]).resolve(strict=True)
         expected = {p.resolve(strict=True) for p in library.glob("libmodsecurity.so*") if p.is_file()}
         loaded = re.findall(r"^\s*libmodsecurity\.so(?:\.\d+)* => (.+?) \(", (self.directory / "peer-loader.stdout").read_text(), re.M)
         if len(expected) != 1 or len(loaded) != 1 or Path(loaded[0]).resolve(strict=True) not in expected:
             raise NativeLaneError("Cargo consumer did not select the explicit native SDK")
-        self.receipt["artifacts"] = {"rust_peer": _artifact(binary), "go_peer": _artifact(peer), "libmodsecurity": _artifact(next(iter(expected)))}
+        self.receipt["artifacts"] = {"rust_peer": _artifact(binary), "rust_client": _artifact(peer), "libmodsecurity": _artifact(next(iter(expected)))}
         self.verify_projection()
         active.validate_output_root(self.context.connector, self.args.socket_parent)
         self.worker_root = Path(tempfile.mkdtemp(prefix="mtp1-", dir=self.args.socket_parent))
@@ -213,13 +212,13 @@ class Lane(NativeLane):
             raise NativeLaneError("peer lifecycle receipt differs")
         owner = observed.get("owner_pid")
         rows = [json.loads(line) for line in (private / "events.jsonl").read_text().splitlines()]
-        groups = _validate_events(rows, "go-rust-mtp1", {owner}, connector="traefik", integration_mode="forwardAuth" if self.service_mode else "http-forwardauth-service", id_prefix="mtp")
+        groups = _validate_events(rows, RUN_ID, {owner}, connector="traefik", integration_mode="forwardAuth" if self.service_mode else "http-forwardauth-service", id_prefix="mtp")
         self.receipt["event_evidence"] = verify_outcomes(groups, owner)
         if self.service_mode:
             run_lifecycle(self, binary)
         if Path(f"/proc/{owner}").exists() or any((private / name).exists() for name in ("mtp.sock", "mrc.sock", "probe.sock")):
             raise NativeLaneError("peer process or endpoint survived")
-        for name in ("events.jsonl", "go-peer.log"):
+        for name in ("events.jsonl", "rust-peer.log"):
             self.copy_output(private / name, self.directory / name)
         self.receipt["input_sources"] = {str(path): digest for path, digest in self.inputs.items()}
         projection_record = self.directory / "projection-bindings.json"
@@ -254,13 +253,13 @@ class Lane(NativeLane):
         })
         self.environment.update(MSC_MTP_SOCKET=str(private / "mtp.sock"), MSC_MRC_SOCKET=str(private / "mrc.sock"),
                                 MSC_AUTH_ADDRESS=f"127.0.0.1:{port}", MSC_OWNER_PID=str(owner))
-        self.stage("interop", [str(peer), "-test.run=^TestRustMTP1Peer$", "-test.v"], 30)
+        self.stage("interop", [str(peer)], 30)
         self.process.wait(timeout=10)
         if self.process.returncode != 0:
             raise NativeLaneError("product service did not shut down successfully")
         controller = verify_service_report((self.directory / "service.stdout").read_text())
         self.receipt["controller"] = controller
-        self.copy_output(self.directory / "interop.stdout", private / "go-peer.log")
+        self.copy_output(self.directory / "interop.stdout", private / "rust-peer.log")
         return {"status": "PASS", "owner_pid": owner, "authorizations": controller["accepted"],
                 "companion_sessions": controller["observers"], "pending": 0, "private_sessions": 0,
                 "socket_paths_removed": not any((private / name).exists() for name in ("mtp.sock", "mrc.sock"))}
@@ -275,7 +274,7 @@ class Lane(NativeLane):
         # projection. Logs contain static fixture diagnostics, never capabilities.
         try:
             if self.worker_root is not None and self.worker_root.is_dir():
-                for name in ("events.jsonl", "go-peer.log", "runtime.conf", "rules.conf"):
+                for name in ("events.jsonl", "rust-peer.log", "runtime.conf", "rules.conf"):
                     source, destination = self.worker_root / name, self.directory / name
                     if source.is_file() and not destination.exists():
                         self.copy_output(source, destination)

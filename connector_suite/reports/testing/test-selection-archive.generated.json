@@ -817,7 +817,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9849,
+  "on_demand_definition_count": 9852,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14051,10 +14051,13 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_missing_and_extra_transactions_rejected",
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_projection_cannot_upgrade_or_change_resolved_sources",
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_materialized_build_input_change_is_rejected",
-        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_artifact_change_after_execution_is_rejected"
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_artifact_change_after_execution_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.RustPeerPreparation.test_component_preparation_first_process_is_rust_not_go",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.RustPeerPreparation.test_service_preparation_stages_actual_rust_client_input",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.RustPeerPreparation.test_client_projection_is_bound_and_detects_changes"
       ],
       "source": "framework/tests/connector_adapter/test_traefik_mtp1_lane.py",
-      "source_sha256": "b7948e648d4436fe0026aa18f75db4a6e5f8599e97f50df74b9d86b6a59035d3"
+      "source_sha256": "32e260ac28dfb9d2c2e072c12aaa9cc3f790e9d0cb9990986e7b5419b1ed7dc5"
     },
     {
       "contains_selected_definitions": [],

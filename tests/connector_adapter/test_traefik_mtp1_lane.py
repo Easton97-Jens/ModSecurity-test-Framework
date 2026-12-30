@@ -1,9 +1,14 @@
 """Receipt rejection guards; these synthetic rows are not native run evidence."""
 from copy import deepcopy
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from connector_native_tests import traefik_mtp1 as lane_module
 
 from connector_native_tests.traefik_mtp1 import Lane, NativeLaneError, _artifact, locked_packages, rust_invoke, verify_outcomes
 
@@ -149,6 +154,78 @@ class PeerReceiptGuards(unittest.TestCase):
             path.write_text("different artifact")
             with self.assertRaises(NativeLaneError):
                 lane.verify_final()
+
+
+class PreparationCheckpoint(Exception):
+    """The first external-process stage is observed and never executed."""
+
+
+class RustPeerPreparation(unittest.TestCase):
+    def prepare(self, service):
+        temporary = tempfile.TemporaryDirectory(prefix="mtp1-rust-preparation-")
+        self.addCleanup(temporary.cleanup)
+        base = Path(temporary.name)
+        parent, tests, output = base / "parent", base / "framework", base / "output"
+        output.mkdir(mode=0o700)
+        for member in [*lane_module.MEMBERS, "modsecurity-connectors/build-support"]:
+            path = parent / member
+            path.mkdir(mode=0o700, parents=True)
+            (path / "lib.rs").write_text("// synthetic preparation input\n")
+        (parent / "Cargo.toml").write_text("[workspace]\nmembers = " + repr(list(lane_module.MEMBERS)).replace("'", '"') + "\n")
+        (parent / "Cargo.lock").write_text("version = 4\n")
+        fixtures = tests / "connector_native_tests/fixtures/traefik_mtp1"
+        fixtures.mkdir(mode=0o700, parents=True)
+        source = Path(lane_module.__file__).parent / "fixtures/traefik_mtp1"
+        (fixtures / "Cargo.toml").write_bytes((source / "Cargo.toml").read_bytes())
+        (fixtures / "host.rs").write_bytes((source / "host.rs").read_bytes())
+        (fixtures / "client.rs").write_text("fn main() {} // synthetic client preparation source\n")
+        (fixtures / "rust_peer_test.go").write_text("package response_observer\n")
+        observer = parent / "connectors/traefik/response_observer"
+        observer.mkdir(mode=0o700, parents=True)
+        for name in ("go.mod", "observer.go", "provenance.go", "peercred_linux.go", "peercred_other.go"):
+            (observer / name).write_text("// synthetic former Go preparation input\n")
+        target_parent = base / "external-target"
+        target_parent.mkdir(mode=0o700)
+        lane = lane_module.Lane.__new__(lane_module.Lane)
+        lane.context = SimpleNamespace(connector=parent, tests=tests)
+        lane.directory = output
+        lane.service_mode = service
+        lane.inputs, lane.projections, lane.environment = {}, {}, {}
+        lane.receipt = {}
+        observed = []
+
+        def stop_before_process(name, argv, *args, **kwargs):
+            observed.append((name, argv))
+            raise PreparationCheckpoint()
+
+        lane.stage = stop_before_process
+        with patch.dict(os.environ, {"CARGO_TARGET_DIR": str(target_parent / "target")}):
+            with self.assertRaises(PreparationCheckpoint):
+                lane.execute()
+        return lane, observed, fixtures
+
+    def test_component_preparation_first_process_is_rust_not_go(self):
+        lane, observed, _ = self.prepare(False)
+        self.assertEqual(observed, [("rust-version", ["rustc", "--version", "--verbose"])])
+        self.assertNotIn("GOTOOLCHAIN", lane.environment)
+        self.assertFalse((lane.directory / "go").exists())
+
+    def test_service_preparation_stages_actual_rust_client_input(self):
+        lane, _, fixtures = self.prepare(True)
+        client = lane.directory / "workspace/mtp1-peer-fixture/src/client.rs"
+        self.assertTrue(client.is_file(), "service lane requires a Rust client projection")
+        self.assertEqual(client.read_bytes(), (fixtures / "client.rs").read_bytes())
+        self.assertIn(fixtures / "client.rs", lane.inputs)
+        self.assertIn(client, lane.projections)
+
+    def test_client_projection_is_bound_and_detects_changes(self):
+        lane, _, _ = self.prepare(False)
+        client = lane.directory / "workspace/mtp1-peer-fixture/src/client.rs"
+        self.assertIn(client, lane.projections, "the Rust peer must be a bound build input")
+        lane.verify_projection()
+        client.write_text("changed after projection\n")
+        with self.assertRaises(lane_module.NativeLaneError):
+            lane.verify_projection()
 
 
 if __name__ == "__main__":
