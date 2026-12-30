@@ -16,6 +16,7 @@
 | MTP1 qualified Framework revision | `09af377d815a7fa4bce955a19997c822cd91ed71` |
 | Consolidated draft pull request | #345, base `rust`; delivery is owned by the integrator. |
 | Isolated CI Parent test basis | `5c513addd5d6b3616d7f2bb5c0d740fbd295fdee`; replaces old `9ce07cd2` after 146-test CI failed with 4 assertions/8 setup errors on missing new sources and stale Sonar configuration. Only 3 SHA literals change; existing 5 setup tests and Ruff PASS. Product pins and all guards stay unchanged. |
+| Common fixture package alignment | Subsequent CI: 159 tests, 1 failure/1 error from stale libc/rustix records. Only their versions/checksums are aligned with the unchanged selected Parent lock (4 lines); all 16 fixture packages/14 registry packages/15 Parent identities and resolved dependencies verified. Both affected existing tests PASS; guards and test source unchanged. |
 
 This single record covers the Framework development series: readonly product-
 source admission, Apache empty-response and original P2/P4 callers, the Rust

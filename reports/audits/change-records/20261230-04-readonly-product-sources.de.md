@@ -16,6 +16,7 @@
 | MTP1-qualifizierte Framework-Revision | `09af377d815a7fa4bce955a19997c822cd91ed71` |
 | Konsolidierter Draft-Pull-Request | #345, Basis `rust`; die Auslieferung übernimmt der Integrator. |
 | Isolierte CI-Parent-Testbasis | `5c513addd5d6b3616d7f2bb5c0d740fbd295fdee`; ersetzt altes `9ce07cd2` nach 146er-CI mit 4 Assertions-/8 Setupfehlern wegen fehlender neuer Quellen und alter Sonar-Konfiguration. Nur 3 SHA-Literale ändern sich; bestehende 5 Setuptests und Ruff PASS. Produktpins und alle Guards bleiben gleich. |
+| Paketabgleich der Common-Fixture | Anschließende CI: 159 Tests, 1 Failure/1 Error wegen alter libc-/rustix-Einträge. Nur deren Versionen/Prüfsummen auf den unveränderten gewählten Parent-Lock abgeglichen (4 Zeilen); alle 16 Fixturepakete/14 Registrypakete/15 Parentidentitäten samt aufgelösten Dependencies geprüft. Beide betroffenen bestehenden Tests PASS; Guards und Testquelle gleich. |
 
 Dieser eine Record erfasst die Framework-Entwicklungsserie: Readonly-
 Produktquellzulassung, Apache-Caller für leere Antworten und originale P2/P4-
