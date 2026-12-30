@@ -53,6 +53,10 @@ kernel-readonly filesystem and its UID equals the selected readonly checkout
 owner. Existing root/current-UID allowances, mode checks and source snapshots
 remain intact.
 
+The ownership query consumes the already admitted directory descriptor. Git
+and source readers validate and open their selected roots before that query;
+the helper performs no additional path selection or opening.
+
 The fixture follows the existing `ON_DEMAND_TESTS`/`load_tests` selection
 convention. Explicit execution requires root in a private mount namespace;
 missing prerequisites raise `PermissionError` with `BLOCKED`. An unselected
@@ -83,6 +87,7 @@ Evidence belongs to the current `finish-nine-profiles-20261230` task.
 | Existing focused unit selection | 0 | 22 existing tests PASS. | Root unit receipt |
 | Complete integration/admission module selection | 1 | 54 PASS; recorded-pair test errors before execution because CONNECTOR_REVISION was not supplied. | Current task test output |
 | Ruff over the three changed source/test files | 0 | Three files PASS. | Root lint receipt |
+| Final descriptor-bound mount and context guards | 0 | 20 PASS: four kernel-mount regressions and 16 existing guards. | Current task execution |
 | Canonical Rust binding and archive checks | 0 | Both match their current source inputs. | Current task author checks |
 | make check-documentation | 0 | All five documentation components PASS. | Current task documentation check |
 
