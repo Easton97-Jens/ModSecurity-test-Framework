@@ -433,3 +433,19 @@ Autoren/Archiv und fünf Framework-Dokumentationsprüfungen bestehen; Parent-
 Bilingual- und Recordprüfungen bestanden ebenfalls. Gesamtmigration bleibt
 IN_PROGRESS,0/9abgenommen. Spätere Dokuheads behalten die exakte Identität
 dieses Quellnachweises.
+
+### Entfernter Parent-Testordner: Sonar-Verbraucher RED
+
+Die gelieferte Stilllegung deckte einen weiteren Parent-CI-Verbraucher auf:
+Sonar-Lauf52767016253/Job163321867376 bestand den exakten Quellenverifier und
+stoppte danach vor der Analyse, weil `sonar.tests=tests` den entfernten
+Root-Ordner benennt. Dieses Framework-Inkrement ergänzt drei ausführbare
+Workflow-Verbraucherregressionen. Mit unveränderten Parent109-Properties und
+Workflow laufen acht Tests: fünf bisherige PASS, drei neue Assertionsfehler,
+0Errors/0Skips. Tatsächliches eingebettetes Workflow-Python wird auf begrenzten
+Dateifixtures ausgeführt; nur sein lesendes Gitindexergebnis ist projiziert.
+Die zehn bisherigen Definitionen bleiben AST-identisch. Test-SHA256
+`e582afd2f9dee57d5aec0adf9b0be62c158294a1d3eb288c24fad3d8860d710f`.
+Kein Scanner oder nativer Job lief. Parent-Produktionsänderung und GREEN
+folgen nach diesem lokalen Test-first-Checkpoint; finales Quality Gate und
+alle verbliebenen Rustquellen bleiben vorgeschrieben.

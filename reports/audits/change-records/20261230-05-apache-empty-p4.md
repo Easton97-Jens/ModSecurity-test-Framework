@@ -409,3 +409,19 @@ Mode validation remains strict. All47focused units, Ruff, canonical authors/
 archive and five Framework documentation checks pass; Parent bilingual and
 record checks also passed. Full migration remainsIN_PROGRESS,0/9accepted.
 Further documentation heads preserve this exact source-proof identity.
+
+### Retired Parent test directory: Sonar-consumer RED
+
+The delivered retirement revealed a remaining Parent CI consumer: Sonar run
+52767016253/job163321867376 passed its exact-source verifier, then stopped
+before analysis because `sonar.tests=tests` named the removed Root directory.
+This next Framework increment adds three executable workflow-consumer
+regressions. On unchanged Parent109 properties/workflow, eight tests run:
+five previous tests pass, three new assertion failures,0errors/0skips. The
+actual embedded workflow Python executes on bounded filesystem fixtures; only
+its read-only Git index result is projected. Existing ten definitions are
+AST-identical. Test SHA256
+`e582afd2f9dee57d5aec0adf9b0be62c158294a1d3eb288c24fad3d8860d710f`.
+No scanner or native job ran. Parent production changes and GREEN follow this
+local test-first checkpoint; terminal Quality Gate and every retained Rust
+source remain required.
