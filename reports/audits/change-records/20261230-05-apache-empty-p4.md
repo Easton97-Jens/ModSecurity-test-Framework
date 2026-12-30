@@ -13,7 +13,7 @@
 | MTP1 qualified Parent revision | `02034754fe3927d92836903bed8fa230c722e186` |
 | MTP1 qualified Framework revision | `09af377d815a7fa4bce955a19997c822cd91ed71` |
 
-Status: `IN_PROGRESS`; full profile acceptance `0/9`. This existing record also tracks the MTP1 increment.
+Status: `IN_PROGRESS`; full profile acceptance `0/9`. This existing record also tracks the MTP1 increment and qualified resource-smoke retirement.
 
 ## Motivation and problem statement
 
@@ -32,6 +32,8 @@ Framework owns the Apache caller/tests and five MTP1 files below. Parent owns
 separate Apache output-filter behavior and productive connector implementations.
 No Parent source/gitlink, production pin or MRTS source is changed here. Root locally removed only the now-qualified Go test fixture; its historical
 reference is preserved below. Productive Go middleware remains outside that retirement.
+The separate resource-limit smoke retirement below changes only Framework
+fixture/catalogue sources; it adds no host qualification.
 
 ## Acceptance criteria
 
@@ -101,6 +103,15 @@ Root locally removed `connector_native_tests/fixtures/traefik_mtp1/rust_peer_tes
 its exact historical Git reference/hash is below. This task updates records only;
 Root/AP-agent own archive recognition, official authors and final counts.
 
+Qualified resource-smoke retirement changes exactly three further source files:
+
+- Remove `connector_suite/modsecurity_connector_tests/test_resource_limits_hard_caps.c`;
+  the original remains at Framework `fbe3aa8f47b50ca909d87f927c51192cbd16a28b`.
+- Remove only its entry from `ci/checks/analysis/native-cfamily-recipes.py`.
+- Update only the explicit native-unit count `84 → 83` in
+  `tests/security_regression/test_native_analysis_boundaries.py`; retain the
+  real inventory equality and every other assertion.
+
 ## Commands and results
 
 Retained observations; this documentation update reruns no tests.
@@ -120,6 +131,9 @@ Retained observations; this documentation update reruns no tests.
 | Recorded Stable/MSRV Rust-peer tests and all-target Clippy `-- -D warnings` | Exit 0 on each compiler; 4 Rust tests each, 0 failed/ignored; scoped Clippy PASS. | Peer source pair and receipts below. |
 | Recorded Stable/MSRV component and product-service peer runs | Four runs PASS; 16 normal transactions / 64 original events / 16 normal P5 in total. | Signal controls counted separately; no Traefik-host qualification. |
 | Independent Stable/MSRV stored-data reviews | PASS for both retained result sets; no new native execution. | Exact independent review hashes below. |
+| Resource-smoke AST/scoped Ruff and exact catalogue-delta checks | 0 | Both Python ASTs/Ruff PASS; exactly 83 unique remaining sources exist; other catalogue entries/assertions unchanged. | `inventory/retirement-candidates/resource-smoke/SOURCE_READY.json` |
+| Root: staged-source `NativeAnalysisBoundaryTests.test_native_inventory_matches_reviewed_recipes` | 0 | 1 PASS, 0.075 s; actual Git-index equality, no scanner/compiler. | Root execution after staging the three source changes |
+| Official `build-migration-map.py --check` | Aborted | Missing historical Git blob; stopped before checking current state, no PASS. | Exact missing historical source below |
 
 Initial `python -m ruff` lacked its module; Root supplied existing standalone
 Ruff, with no installation. A private checker initially expected two explicit
@@ -207,6 +221,22 @@ No current source-delivery or later-HEAD runtime result is inferred.
 | `traefik-rust-peer-msrv-v1/result.json` | `491395b59d90bba1dfa2df300017431a0a2270965632dd2fdacc98015715b5ac` |
 | `resources/mtp1-msrv-independent-data-review.json` | `4419720b958f03858fea34dc93588f9bf0cf783353ddbc7dcfbada657c57e4d8` |
 
+### Qualified resource-limit smoke retirement
+
+The removed manual C smoke had no active functional caller; filename tracing
+included workflow YAML. Its default-valid/five-cap-plus-one and default-config
+assertions are covered by existing Rust tests:
+`resource_limits::tests::defaults_are_the_limits_ceilings`,
+`resource_limits::tests::validate_requires_every_field_in_one_to_ceiling` and
+`config::tests::default_is_c_init_and_defaults_fill_it`.
+Existing push CI [52730684124](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/52730684124)
+on Parent `02034754fe3927d92836903bed8fa230c722e186` records these three tests
+PASS on Stable and MSRV (jobs `163199162473` / `163199163031`). Current replacement
+blobs match that commit; this is reused observed proof, not another Rust run.
+The catalogue reduction follows that replacement evidence. The preserved real
+catalogue/index test subsequently passed after Root staged the exact retirement.
+The source receipt is `a1fdf48d9a2937e1812dd508ed1cac882ec37965bc4a26637dbc13faa62d8c39`.
+
 ## Checks not run
 
 MTP1 four-unit/Stable/MSRV/strict-Clippy/component/service peer gates now pass
@@ -216,18 +246,29 @@ open; no buffered downgrade was selected. Apache Worker/Event and MSRV at its
 response-source checkpoint, further original P2/P4 and broader profile checks
 remain NOT_RUN.
 
-The official archive author now includes direct Rust fixture tests without
-selecting them automatically: genuine RED then the same eight Python tests
-GREEN, Ruff/AST PASS. Its generated archive records 9863 available definitions
-in744 source records, including the four actual MTP1 Rust tests; the retired
-Go definition is absent. Default70 selectors/92 cases and Rust13 selectors/13
-cases remain unchanged; both official binding authors pass unchanged. The
-13 peer Python tests also pass after Go removal. All five standalone Framework
-documentation checks and the Parent bilingual/link and record-schema checks
-pass. The first Parent bilingual invocation lacked CONNECTOR_REVISION and
-stopped before checking; the explicit0203/09af context-correct invocation passes.
-Final delivery/current-head CI remains pending. No new native execution,
-coverage, full migration, merge or later-HEAD runtime result is inferred.
+The earlier archive-recognition checkpoint includes direct Rust fixture tests
+without automatic selection: genuine RED then the same eight Python tests GREEN,
+Ruff/AST PASS. The 13 peer Python tests passed after Go removal, as did the five
+standalone Framework documentation checks and Parent bilingual/link/record-schema
+checks. The first Parent bilingual invocation lacked CONNECTOR_REVISION and
+stopped before checking; its explicit0203/09af invocation passed. These remain
+earlier observations, not reruns for the resource-smoke change.
+
+For this retirement, official Legacy bindings change only the two source-SHA
+slots for recipes/test; derived Rust bindings change only the Legacy-inventory
+digest. The current generated archive records 9863 definitions in744 sources,
+including four MTP1 Rust tests, and native-C count87 instead of88. Default70
+selectors/92 cases and Rust13 selectors/13 cases remain unchanged. Historical
+SourceMap/migration-baseline inputs are unchanged. Final current source/archive/
+schema checks, documentation and delivery/current-head CI remain Root-owned and
+pending; no future PASS is claimed.
+
+The official migration-map check stopped before its current-state check because
+historical Git blob
+`ec18f9e92286379a2410e917f76e6a5502675804:connectors/traefik/native_middleware/strict_h1_test.go`
+is unavailable. This is an open historical-evidence gap, not PASS or a current
+source verdict. No new native execution, coverage, full migration, merge or
+later-HEAD runtime result is inferred.
 
 ## Limitations and residual risk
 
@@ -236,7 +277,10 @@ locally retired, with original bytes retained by Git reference. That success
 is not actual Traefik hosting, productive middleware or complete-profile
 parity. Apache P3/empty-GET results retain their original pair and do not close
 other MPM/compiler/protocol/profile gates. Later source/archive/record changes
-need their own delivery/checkpoint evidence.
+need their own delivery/checkpoint evidence. The counted C-family/Go/include
+remainder after qualified Go-peer/C-smoke retirement is271 paths: Parent123 +
+Framework148. Active productive Go/Lighttpd host work and full acceptance0/9
+remain open; the missing historical migration-map blob is not resolved here.
 
 ## Final diff and review status
 

@@ -271,7 +271,7 @@ class NativeAnalysisBoundaryTests(unittest.TestCase):
     def test_native_inventory_matches_reviewed_recipes(self):
         recipes = __import__("runpy").run_path(str(ROOT / "ci/checks/analysis/native-cfamily-recipes.py"))
         self.assertEqual({ROOT / name for name in recipes["NATIVE_UNITS"]}, NATIVE.native_inventory(ROOT))
-        self.assertEqual(len(recipes["NATIVE_UNITS"]), 84)
+        self.assertEqual(len(recipes["NATIVE_UNITS"]), 83)
         self.assertIn("connector_suite/modsecurity_connector_tests/apache_phase4_config_probe.c", recipes["NATIVE_UNITS"])
         self.assertIn("connector_suite/adapters/traefik/harness/native_h2_observer.c", recipes["NATIVE_UNITS"])
         self.assertIn("tests/runners/protocol_acceptance_client.c", recipes["NATIVE_UNITS"])

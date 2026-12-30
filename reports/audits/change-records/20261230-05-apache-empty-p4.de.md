@@ -13,7 +13,7 @@
 | MTP1-qualifizierte Parent-Revision | `02034754fe3927d92836903bed8fa230c722e186` |
 | MTP1-qualifizierte Framework-Revision | `09af377d815a7fa4bce955a19997c822cd91ed71` |
 
-Status: `IN_PROGRESS`; vollständige Profilabnahme `0/9`. Dieser bestehende Record erfasst auch das MTP1-Inkrement.
+Status: `IN_PROGRESS`; vollständige Profilabnahme `0/9`. Dieser bestehende Record erfasst auch das MTP1-Inkrement und das qualifizierte Resource-Smoke-Retirement.
 
 ## Motivation und Problemstellung
 
@@ -34,6 +34,8 @@ Parent besitzt separates Apache-Outputfilterverhalten und produktive Connectoren
 Hier ändern sich kein Parent-Quelltext/Gitlink, Produktionspin oder MRTS-Quelltext.
 Root entfernte lokal nur die jetzt qualifizierte Go-Testfixture; die historische
 Referenz bleibt unten erhalten. Produktive Go-Middleware gehört nicht zu diesem Retirement.
+Das getrennte Resource-Limit-Smoke-Retirement unten betrifft nur Framework-
+Fixture-/Katalogquellen und ergänzt keine Hostqualifikation.
 
 ## Akzeptanzkriterien
 
@@ -106,6 +108,15 @@ unabhängigen Reviews entfernte Root lokal
 Gitreferenz/Hash folgen unten. Diese Aufgabe ändert nur Records; Root/AP-Agent
 besitzen Archiverkennung, offizielle Autoren und finale Zahlen.
 
+Qualifiziertes Resource-Smoke-Retirement betrifft genau drei weitere Quelldateien:
+
+- `connector_suite/modsecurity_connector_tests/test_resource_limits_hard_caps.c`
+  entfernen; das Original bleibt in Framework `fbe3aa8f47b50ca909d87f927c51192cbd16a28b`.
+- Nur seinen Eintrag aus `ci/checks/analysis/native-cfamily-recipes.py` entfernen.
+- Nur die explizite Native-Unit-Zahl `84 → 83` in
+  `tests/security_regression/test_native_analysis_boundaries.py` fortschreiben;
+  echte Inventargleichheit und jede übrige Assertion erhalten.
+
 ## Befehle und Ergebnisse
 
 Aufbewahrte Beobachtungen; dieses Dokumentationsupdate wiederholt keine Tests.
@@ -125,6 +136,9 @@ Aufbewahrte Beobachtungen; dieses Dokumentationsupdate wiederholt keine Tests.
 | Protokollierte Stable-/MSRV-Rustpeer-Tests und All-Target-Clippy `-- -D warnings` | Je Compiler Exit 0; je 4 Rust-Tests, 0 fehlgeschlagen/ignoriert; begrenztes Clippy PASS. | Peerquellpaar und Receipts unten. |
 | Protokollierte Stable-/MSRV-Component- und Produktservice-Peerläufe | Vier Läufe PASS; zusammen 16 normale Transaktionen / 64 Originalevents / 16 normale P5. | Signalkontrollen getrennt gezählt; keine Traefik-Hostqualifikation. |
 | Unabhängige Stable-/MSRV-Stored-Data-Reviews | PASS für beide aufbewahrten Ergebnissätze; keine neue Native-Ausführung. | Exakte unabhängige Reviewhashes unten. |
+| Resource-Smoke-AST/begrenztes Ruff und exakte Katalogdifferenz | 0 | Beide Python-ASTs/Ruff PASS; genau 83 eindeutige verbleibende Quellen vorhanden; übrige Katalogeinträge/Assertions unverändert. | `inventory/retirement-candidates/resource-smoke/SOURCE_READY.json` |
+| Root: gestagte Quellen, `NativeAnalysisBoundaryTests.test_native_inventory_matches_reviewed_recipes` | 0 | 1 PASS, 0,075 s; echte Git-Index-Gleichheit, kein Scanner/Compiler. | Root-Ausführung nach Staging der drei Quelländerungen |
+| Offizielles `build-migration-map.py --check` | Abgebrochen | Historischer Gitblob fehlt; Stopp vor Prüfung des aktuellen Stands, kein PASS. | Exakte fehlende historische Quelle unten |
 
 Dem ersten `python -m ruff` fehlte das Modul; Root benannte vorhandenes
 Standalone-Ruff, ohne Installation. Ein privater Checker erwartete zwei
@@ -215,6 +229,23 @@ abgeleitet.
 | `traefik-rust-peer-msrv-v1/result.json` | `491395b59d90bba1dfa2df300017431a0a2270965632dd2fdacc98015715b5ac` |
 | `resources/mtp1-msrv-independent-data-review.json` | `4419720b958f03858fea34dc93588f9bf0cf783353ddbc7dcfbada657c57e4d8` |
 
+### Qualifiziertes Resource-Limit-Smoke-Retirement
+
+Der entfernte manuelle C-Smoke hatte keinen aktiven funktionalen Caller;
+Dateinamenprüfung erfasste auch Workflow-YAML. Seine Assertions für gültige
+Defaults/fünf Cap-plus-eins-Werte und Defaultkonfiguration decken bestehende
+Rust-Tests ab: `resource_limits::tests::defaults_are_the_limits_ceilings`,
+`resource_limits::tests::validate_requires_every_field_in_one_to_ceiling` und
+`config::tests::default_is_c_init_and_defaults_fill_it`.
+Vorhandene Push-CI [52730684124](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/52730684124)
+auf Parent `02034754fe3927d92836903bed8fa230c722e186` protokolliert diese drei
+Tests für Stable und MSRV PASS (Jobs `163199162473` / `163199163031`). Aktuelle
+Ersatzblobs entsprechen diesem Commit; das ist wiederverwendeter beobachteter
+Beleg, kein weiterer Rust-Lauf. Die Katalogreduktion folgt dieser Ersatzprüfung.
+Der erhaltene echte Katalog-/Indextest bestand anschließend nach Roots Staging
+des exakten Retirements. Das Quellreceipt lautet
+`a1fdf48d9a2937e1812dd508ed1cac882ec37965bc4a26637dbc13faa62d8c39`.
+
 ## Nicht ausgeführte Prüfungen
 
 MTP1-Vier-Unit-/Stable-/MSRV-/strenge-Clippy-/Component-/Service-Peergates
@@ -224,19 +255,29 @@ und vollständige Profilabnahme bleiben offen; keine gepufferte Herabstufung.
 Apache Worker/Event und MSRV am Responsequellcheckpoint, weitere originale
 P2/P4- und übrige Profilprüfungen bleiben NOT_RUN.
 
-Der offizielle Archivautor erfasst jetzt direkte Rust-Fixturetests ohne
+Der frühere Archiverkennungscheckpoint erfasst direkte Rust-Fixturetests ohne
 automatische Auswahl: echter RED, danach dieselben acht Python-Tests GREEN;
-Ruff/AST PASS. Das erzeugte Archiv enthält 9863 verfügbare Definitionen in744
-Quellrecords, darunter die vier tatsächlichen MTP1-Rust-Tests; die stillgelegte
-Go-Definition fehlt. Standard70 Selektoren/92 Fälle und Rust13 Selektoren/13
-Fälle bleiben unverändert; beide offiziellen Bindingautoren bestehen ohne
-Änderung. Auch die13 Peer-Python-Tests bestehen nach Go-Entfernung. Alle fünf
-eigenständigen Framework-Dokumentationsprüfungen sowie Parent-Bilingual-/Link-
-und Recordschema-Prüfung bestehen. Beim ersten Parent-Bilinguallauf fehlte
-CONNECTOR_REVISION; er stoppte vor der Prüfung. Mit explizitem0203/09af-Kontext
-besteht der korrigierte Aufruf. Finale Lieferung/aktuelle Head-CI bleiben offen.
-Kein neuer Nativlauf, Coverage-, Gesamtmigrations-, Merge- oder späterer-HEAD-
-Runtime-Erfolg wird daraus abgeleitet.
+Ruff/AST PASS. Nach Go-Entfernung bestanden die13 Peer-Python-Tests sowie fünf
+eigenständige Framework-Dokumentationsprüfungen und Parent-Bilingual-/Link-/
+Recordschema-Prüfungen. Beim ersten Parent-Bilinguallauf fehlte CONNECTOR_REVISION;
+er stoppte vor der Prüfung, der explizite0203/09af-Aufruf bestand. Das bleiben
+frühere Beobachtungen, keine Wiederholung für die Resource-Smoke-Änderung.
+
+Für dieses Retirement ändern offizielle Legacy-Bindings nur die zwei Quell-SHA-
+Slots für Rezepte/Test, abgeleitete Rust-Bindings nur den Legacy-Inventardigest.
+Das aktuelle erzeugte Archiv enthält 9863 Definitionen in744 Quellen, darunter
+vier MTP1-Rust-Tests, und Native-C-Zahl87 statt88. Standard70 Selektoren/92 Fälle
+und Rust13 Selektoren/13 Fälle bleiben unverändert. Historische SourceMap-/
+Migration-Baseline-Inputs bleiben unverändert. Abschließende aktuelle Quell-/
+Archiv-/Schema-Prüfungen, Dokumentation und Lieferung/Head-CI liegen noch bei Root;
+kein künftiges PASS wird behauptet.
+
+Die offizielle Migration-Map-Prüfung stoppte vor ihrer aktuellen Zustandsprüfung,
+weil der historische Gitblob
+`ec18f9e92286379a2410e917f76e6a5502675804:connectors/traefik/native_middleware/strict_h1_test.go`
+nicht verfügbar ist. Das ist eine offene historische Beleglücke, kein PASS oder
+Urteil über aktuelle Quellen. Kein neuer Nativlauf, Coverage-, Gesamtmigrations-,
+Merge- oder späterer-HEAD-Runtime-Erfolg wird daraus abgeleitet.
 
 ## Einschränkungen und Restrisiko
 
@@ -245,7 +286,10 @@ retiriert und ihre Originalbytes per Gitreferenz erhalten. Das ist keine echte
 Traefik-Host-, produktive Middleware- oder vollständige Profilparität. Apaches
 P3-/Leer-GET-Ergebnisse behalten ihr ursprüngliches Paar und schließen andere
 MPM-/Compiler-/Protokoll-/Profilgates nicht. Spätere Quell-/Archiv-/Recordänderungen
-benötigen eigene Liefer-/Checkpointevidenz.
+benötigen eigene Liefer-/Checkpointevidenz. Der gezählte C-family-/Go-/Include-
+Rest nach qualifiziertem Go-Peer-/C-Smoke-Retirement beträgt271 Pfade:
+Parent123 + Framework148. Aktive produktive Go-/Lighttpd-Hostarbeit und vollständige
+Abnahme0/9 bleiben offen; der historische Migration-Map-Blob fehlt weiterhin.
 
 ## Finaler Diff- und Review-Status
 

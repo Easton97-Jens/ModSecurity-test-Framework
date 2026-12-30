@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "e696f1ae4d8c9c273d7dd11fbdd1beb91b7e5ac4535bb73403bfdb231c8e8552",
+  "inventory_sha256": "cc32b67cc39e35c33aa0b4b40d8b411de1f6e2937ef38641d2fa9eb89138eaab",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -775,11 +775,6 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_nginx_engine_call_budget.c",
       "source": "tests/test_nginx_engine_call_budget.c",
       "source_sha256": "8a350b171bad2f9e6fff94be088d8eead91615b8dd07bc1ed5d75448f182138a"
-    },
-    {
-      "framework_path": "connector_suite/modsecurity_connector_tests/test_resource_limits_hard_caps.c",
-      "source": "tests/test_resource_limits_hard_caps.c",
-      "source_sha256": "e8598c5494f05460a23c99f708d0fcf86dcf1dce797c7c7e4516d863df723eda"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/traefik_engine_worker_lifecycle_test.c",
@@ -16125,7 +16120,7 @@
         "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_fork_global_shell_foreign_action_and_host_mutations_are_rejected"
       ],
       "source": "framework/tests/security_regression/test_native_analysis_boundaries.py",
-      "source_sha256": "5ce8afa12584b00b9298016e75124bb544192811d322996cfa3f517af5924dbf"
+      "source_sha256": "d8e6750d6c8281356f4701f7b782d6c6189e59cbd1b9741c5f822c5d1aefa7f7"
     },
     {
       "contains_selected_definitions": [],

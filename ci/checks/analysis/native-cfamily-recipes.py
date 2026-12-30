@@ -88,7 +88,6 @@ NATIVE_UNITS = (
     "connector_suite/modsecurity_connector_tests/runtime_parallel_transactions_probe.c",
     "connector_suite/modsecurity_connector_tests/test_nginx_cleanup_observation.c",
     "connector_suite/modsecurity_connector_tests/test_nginx_engine_call_budget.c",
-    "connector_suite/modsecurity_connector_tests/test_resource_limits_hard_caps.c",
     "connector_suite/modsecurity_connector_tests/traefik_engine_worker_lifecycle_test.c",
     "connector_suite/modsecurity_connector_tests/traefik_i10_dispatcher_test.c",
     "connector_suite/modsecurity_connector_tests/traefik_i12_companion_invalid_outcome_probe.c",
