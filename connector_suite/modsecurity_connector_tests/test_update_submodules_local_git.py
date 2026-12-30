@@ -279,6 +279,306 @@ class UpdateSubmodulesLocalGitTests(unittest.TestCase):
             self.assertIn("Candidate is not a descendant", checkout.stderr)
 
 
+class UpdaterRouteAndBaselineTests(unittest.TestCase):
+    """Execute the selected workflow's route, baseline and final push shell."""
+
+    git = UpdateSubmodulesLocalGitTests.git
+    commit_file = UpdateSubmodulesLocalGitTests.commit_file
+    make_layout = UpdateSubmodulesLocalGitTests.make_layout
+    outputs = staticmethod(UpdateSubmodulesLocalGitTests.outputs)
+
+    def setUp(self) -> None:
+        self.workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.temporary = Path(temporary.name)
+        self.repository = self.temporary / "baseline"
+        self.repository.mkdir()
+        self.git(self.repository, "init", "--initial-branch=master")
+        self.git(self.repository, "config", "user.name", "Updater route fixture")
+        self.git(self.repository, "config", "user.email", "route@example.invalid")
+        self.baseline = self.commit_file(
+            self.repository, "README", "baseline\n", "baseline"
+        )
+        self.environment = {
+            **os.environ,
+            **self.workflow["env"],
+            "PATH": "/usr/bin:/bin",
+            "BASH_ENV": "/dev/null",
+            "GITHUB_REPOSITORY": "Easton97-Jens/ModSecurity-conector",
+            "GITHUB_REF": "refs/heads/master",
+            "GITHUB_SHA": self.baseline,
+            "GITHUB_EVENT_NAME": "workflow_dispatch",
+            "GITHUB_RUN_ID": "81",
+            "GITHUB_RUN_ATTEMPT": "2",
+            "REPOSITORY_IS_FORK": "false",
+            "REPOSITORY_DEFAULT_BRANCH": "master",
+            "REF_PROTECTED": "true",
+            "REQUESTED_VALIDATION_ONLY": "false",
+        }
+
+    def step(self, job: str, name: str) -> dict:
+        return next(
+            step
+            for step in self.workflow["jobs"][job]["steps"]
+            if step.get("name") == name
+        )
+
+    def run_inline(
+        self, script: str, *, repository: Path | None = None, **overrides: str
+    ):
+        with tempfile.TemporaryDirectory(dir=self.temporary) as raw:
+            output, exported = Path(raw) / "output", Path(raw) / "environment"
+            output.touch()
+            exported.touch()
+            result = subprocess.run(
+                ["/bin/bash", "-ceu", script],
+                cwd=repository or self.repository,
+                env={
+                    **self.environment,
+                    "GITHUB_OUTPUT": str(output),
+                    "GITHUB_ENV": str(exported),
+                    **overrides,
+                },
+                text=True,
+                capture_output=True,
+                check=False,
+                timeout=10,
+            )
+            return result, self.outputs(output), self.outputs(exported)
+
+    def route(self, branch: str = "master", **overrides: str):
+        script = self.step(
+            "resolve-submodule-update", "Select the official updater route"
+        )["run"]
+        return self.run_inline(
+            script, **{"GITHUB_REF": f"refs/heads/{branch}", **overrides}
+        )
+
+    def test_master_and_rust_resolve_their_actual_official_local_refs(self) -> None:
+        layout = self.temporary / "layout"
+        layout.mkdir()
+        parent, _checkout, source, master, rust = self.make_layout(layout)
+        self.git(source, "update-ref", "refs/heads/master", master)
+        self.git(source, "update-ref", "refs/heads/rust", rust)
+        event_sha = self.git(parent, "rev-parse", "HEAD")
+        for branch, candidate in (("master", master), ("rust", rust)):
+            with self.subTest(branch=branch):
+                route, selected, exported = self.route(branch, GITHUB_SHA=event_sha)
+                self.assertEqual(route.returncode, 0, route.stderr)
+                self.assertEqual(selected["base_branch"], branch)
+                self.assertEqual(selected["submodule_ref"], f"refs/heads/{branch}")
+                self.assertEqual(
+                    selected["checkout_ref"],
+                    "master" if branch == "master" else event_sha,
+                )
+                self.assertEqual(
+                    selected["update_branch"],
+                    "chore/update-submodules"
+                    if branch == "master"
+                    else "chore/update-submodules-rust-81-2",
+                )
+                self.assertEqual(
+                    selected["pr_title"],
+                    "chore: update submodules"
+                    if branch == "master"
+                    else "chore: update rust submodules",
+                )
+                self.assertEqual(
+                    selected["pr_marker"],
+                    "<!-- connector-submodule-updater -->"
+                    if branch == "master"
+                    else "<!-- connector-rust-submodule-updater -->",
+                )
+                for output, name in (
+                    ("base_branch", "DEFAULT_BRANCH"),
+                    ("submodule_ref", "SUBMODULE_REF"),
+                    ("update_branch", "UPDATE_BRANCH"),
+                    ("pr_title", "PR_TITLE"),
+                    ("pr_marker", "PR_MARKER"),
+                ):
+                    self.assertEqual(exported[name], selected[output])
+                script = self.step(
+                    "resolve-submodule-update",
+                    "Resolve exactly one official submodule commit",
+                )["run"]
+                script = script.replace(
+                    "${{ steps.route.outputs.validation_only }}",
+                    selected["validation_only"],
+                )
+                result, resolved, _ = self.run_inline(
+                    script,
+                    repository=parent,
+                    **{
+                        **exported,
+                        "SUBMODULE_PATH": "framework",
+                        "SUBMODULE_URL": str(source),
+                    },
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(resolved["candidate_sha"], candidate)
+                self.assertEqual(resolved["current_sha"], master)
+
+    def test_route_rejects_unofficial_context_and_invalid_route_inputs(self) -> None:
+        changes = (
+            {"GITHUB_REPOSITORY": "fork/ModSecurity-conector"},
+            {"REPOSITORY_IS_FORK": "true"},
+            {"REPOSITORY_IS_FORK": ""},
+            {"REPOSITORY_DEFAULT_BRANCH": "other"},
+            {"GITHUB_EVENT_NAME": "pull_request"},
+            {"GITHUB_EVENT_NAME": "schedule"},
+            {"GITHUB_REF": "refs/heads/feature/rust"},
+            {"GITHUB_REF": "refs/tags/rust"},
+            {"GITHUB_REF": "refs/heads/agent/framework-apr-util-submodule-validation"},
+            {"GITHUB_SHA": "deadbeef"},
+            {"REQUESTED_VALIDATION_ONLY": "yes"},
+            {"GITHUB_REF": "refs/heads/rust", "GITHUB_RUN_ID": "0"},
+            {"GITHUB_REF": "refs/heads/rust", "GITHUB_RUN_ATTEMPT": "1\n2"},
+        )
+        for values in changes:
+            with self.subTest(values=values):
+                result, selected, exported = self.route(**values)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(selected, {})
+                self.assertEqual(exported, {})
+
+    def test_validation_only_requires_protected_routes_and_keeps_repair_nonpublishing(
+        self,
+    ) -> None:
+        for branch in ("master", "rust"):
+            for protected in ("true", "false"):
+                with self.subTest(branch=branch, protected=protected):
+                    result, selected, _ = self.route(
+                        branch,
+                        REQUESTED_VALIDATION_ONLY="true",
+                        REF_PROTECTED=protected,
+                    )
+                    self.assertEqual(
+                        result.returncode == 0, protected == "true", result.stderr
+                    )
+                    if protected == "true":
+                        self.assertEqual(selected["validation_only"], "true")
+                        self.assertEqual(selected["checkout_ref"], self.baseline)
+        repair = "fix/ci-enforce-readonly-submodule-validation"
+        result, selected, _ = self.route(
+            repair, REQUESTED_VALIDATION_ONLY="true", REF_PROTECTED="false"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(selected["base_branch"], "master")
+        self.assertEqual(selected["submodule_ref"], "refs/heads/master")
+        self.assertEqual(selected["validation_only"], "true")
+        self.assertEqual(selected["checkout_ref"], self.baseline)
+        result, _, _ = self.route(repair)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_capture_and_both_followers_reject_a_different_actual_parent_checkout(
+        self,
+    ) -> None:
+        capture = self.step(
+            "resolve-submodule-update", "Capture the selected Parent baseline"
+        )["run"]
+        result, captured, _ = self.run_inline(capture, DEFAULT_BRANCH="rust")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(captured["parent_sha"], self.baseline)
+        self.git(self.repository, "remote", "add", "origin", str(self.repository))
+        self.git(self.repository, "update-ref", "refs/heads/rust", self.baseline)
+        jobs = ("validate-submodule-update", "create-submodule-update-pr")
+        for job in jobs:
+            script = self.step(job, "Verify the resolved Parent baseline")["run"]
+            result, _, _ = self.run_inline(
+                script, DEFAULT_BRANCH="rust", RESOLVED_PARENT_SHA=self.baseline
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+        drift = self.commit_file(self.repository, "README", "drift\n", "drift")
+        self.assertNotEqual(drift, self.baseline)
+        result, _, _ = self.run_inline(capture, DEFAULT_BRANCH="rust")
+        self.assertNotEqual(result.returncode, 0)
+        for job in jobs:
+            script = self.step(job, "Verify the resolved Parent baseline")["run"]
+            result, _, _ = self.run_inline(
+                script, DEFAULT_BRANCH="rust", RESOLVED_PARENT_SHA=self.baseline
+            )
+            self.assertNotEqual(result.returncode, 0)
+
+    def test_publisher_rejects_official_rust_drift_before_app_configuration(
+        self,
+    ) -> None:
+        self.git(self.repository, "remote", "add", "origin", str(self.repository))
+        drift = self.commit_file(
+            self.repository, "README", "remote drift\n", "remote drift"
+        )
+        self.git(self.repository, "update-ref", "refs/heads/rust", drift)
+        self.git(self.repository, "checkout", "--detach", self.baseline)
+        script = self.step(
+            "create-submodule-update-pr", "Verify the resolved Parent baseline"
+        )["run"]
+        result, _, _ = self.run_inline(
+            script, DEFAULT_BRANCH="rust", RESOLVED_PARENT_SHA=self.baseline
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Official Parent rust changed after resolution", result.stderr)
+
+    def test_final_push_case_creates_fresh_rust_branch_and_rejects_injected_reuse_states(
+        self,
+    ) -> None:
+        publisher = next(
+            step["run"]
+            for step in self.workflow["jobs"]["create-submodule-update-pr"]["steps"]
+            if step.get("id") == "publish"
+        )
+        selected = re.search(
+            r'(?ms)^case "\$DEFAULT_BRANCH:\$BRANCH_STATE" in\n.*?^esac', publisher
+        )
+        self.assertIsNotNone(selected)
+        assert selected is not None
+        remote = self.temporary / "official-origin.git"
+        self.git(self.temporary, "init", "--bare", str(remote))
+        self.git(self.repository, "remote", "add", "origin", str(remote))
+        calls = self.temporary / "push-calls"
+        calls.touch()
+        # Only auth setup is replaced; a normal push changes the actual local
+        # bare repository. Any force argument fails before Git is invoked.
+        guard = r"""
+gh() { test "$*" = "auth setup-git"; }
+git() {
+  for argument in "$@"; do
+    case "$argument" in --force*) return 96 ;; esac
+  done
+  printf '%s\n' "$*" >> "$TEST_CALLS"
+  /usr/bin/git "$@"
+}
+"""
+        branch = "chore/update-submodules-rust-81-2"
+        environment = {
+            "DEFAULT_BRANCH": "rust",
+            "UPDATE_BRANCH": branch,
+            "NEW_COMMIT": self.baseline,
+            "OPEN_PR_COUNT": "0",
+            "UPDATE_BRANCH_PRESENT": "false",
+            "TEST_CALLS": str(calls),
+        }
+        result, _, _ = self.run_inline(
+            guard + selected.group(0), **environment, BRANCH_STATE="A"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.git(remote, "rev-parse", f"refs/heads/{branch}"), self.baseline
+        )
+        self.assertEqual(
+            calls.read_text().splitlines(),
+            [f"push origin {self.baseline}:refs/heads/{branch}"],
+        )
+        for state in ("B", "C"):
+            with self.subTest(state=state):
+                calls.write_text("")
+                result, _, _ = self.run_inline(
+                    guard + selected.group(0), **environment, BRANCH_STATE=state
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Unrecognized maintenance branch state", result.stderr)
+                self.assertEqual(calls.read_text(), "")
+
+
 class SubmodulePublisherIdentityTests(unittest.TestCase):
     """Run the actual workflow guards with fixed, read-only API responses."""
 
@@ -420,7 +720,7 @@ gh() {
         if function == "merged_branch_state":
             # Execute the workflow's actual state-C guard, stopping before any
             # candidate preparation, credential setup, or publication.
-            match = re.search(r"(?ms)^\s*0:true\)\n(.*?)^\s*;;", self.script)
+            match = re.search(r"(?ms)^\s*master:0:true\)\n(.*?)^\s*;;", self.script)
             self.assertIsNotNone(match, "publisher merged branch state is missing")
             assert match is not None
             suffix = match.group(1)

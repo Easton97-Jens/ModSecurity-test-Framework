@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "31301668ad71159dfbe342d5b6bc5551502aab1e1aa2c79b23fcabf71de2c614",
+  "inventory_sha256": "94ac70829cd56c05dbf1411cb9168c51055656f1bd03f519600a940ee5e5c968",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9785,
+  "on_demand_definition_count": 9791,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13616,6 +13616,12 @@
         "modsecurity_connector_tests.test_update_submodules_local_git.UpdateSubmodulesLocalGitTests.test_noop_resolver_emits_a_successful_unchanged_result",
         "modsecurity_connector_tests.test_update_submodules_local_git.UpdateSubmodulesLocalGitTests.test_forward_candidate_matches_the_real_gitlink_worktree_shape",
         "modsecurity_connector_tests.test_update_submodules_local_git.UpdateSubmodulesLocalGitTests.test_bad_resolver_output_and_non_descendant_candidate_fail_closed",
+        "modsecurity_connector_tests.test_update_submodules_local_git.UpdaterRouteAndBaselineTests.test_master_and_rust_resolve_their_actual_official_local_refs",
+        "modsecurity_connector_tests.test_update_submodules_local_git.UpdaterRouteAndBaselineTests.test_route_rejects_unofficial_context_and_invalid_route_inputs",
+        "modsecurity_connector_tests.test_update_submodules_local_git.UpdaterRouteAndBaselineTests.test_validation_only_requires_protected_routes_and_keeps_repair_nonpublishing",
+        "modsecurity_connector_tests.test_update_submodules_local_git.UpdaterRouteAndBaselineTests.test_capture_and_both_followers_reject_a_different_actual_parent_checkout",
+        "modsecurity_connector_tests.test_update_submodules_local_git.UpdaterRouteAndBaselineTests.test_publisher_rejects_official_rust_drift_before_app_configuration",
+        "modsecurity_connector_tests.test_update_submodules_local_git.UpdaterRouteAndBaselineTests.test_final_push_case_creates_fresh_rust_branch_and_rejects_injected_reuse_states",
         "modsecurity_connector_tests.test_update_submodules_local_git.SubmodulePublisherIdentityTests.test_document_projection_paths_remain_bounded_regular_modifications",
         "modsecurity_connector_tests.test_update_submodules_local_git.SubmodulePublisherIdentityTests.test_pr_identity_is_derived_from_the_app_and_not_commit_metadata",
         "modsecurity_connector_tests.test_update_submodules_local_git.SubmodulePublisherIdentityTests.test_open_and_merged_prs_accept_only_the_configured_app",
@@ -13629,7 +13635,7 @@
         "modsecurity_connector_tests.test_update_submodules_local_git.SubmodulePublisherIdentityTests.test_app_identity_does_not_accept_an_unmerged_pr"
       ],
       "source": "tests/test_update_submodules_local_git.py",
-      "source_sha256": "4fe26b8c53960a7600191081f1532eea5b498a39f066e3fb91c7c3e2277381f0"
+      "source_sha256": "5677c37a79e34a05f3f3d4cf6de8b1f4d9c22332709596c84c26e353ed0e53e0"
     },
     {
       "contains_selected_definitions": [],
