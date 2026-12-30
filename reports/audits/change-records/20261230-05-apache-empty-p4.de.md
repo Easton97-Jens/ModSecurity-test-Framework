@@ -471,3 +471,65 @@ Nur die exakte Property-Key-Menge im alten Helper ändert7→5. Ruff und
 Diffprüfungen bestehen. Kein lokaler Scanner läuft; der gewöhnliche Workflow
 des nächsten Heads bleibt der tatsächliche Analyse-/Quality-Gate-Nachweis.
 Andere fehlgeschlagene aktuelle Gates werden nicht übergangen.
+
+### Externe Parent-Pufferungsabhängigkeit und Vorbereitung des Quellabschlusses
+
+Das getrennt verantwortete Parent-Inkrement integriert elf Apache-Rust-Dateien,
+darunter neue `modsecurity-connectors/apache/src/buffered.rs`,
+`modsecurity-connectors/apache/src/buffered/tests.rs` und
+`modsecurity-connectors/apache/src/ffi/buffered.rs`, sowie den gepaarten
+Apache-README-Nachtrag. Der neue Responsemodus wählt Buffered ausdrücklich
+mit begrenztem Capture-Limit; Defaultstreaming und native Engine-Limits bleiben
+erhalten. Dieses Framework-Inkrement deklariert die drei echten neuen Parent-
+Pfade; es liefert weder Apache-Hostcaller noch neue Laufzeitqualifikation.
+
+Als ausdrücklich externe Abhängigkeit verwendet Parents tatsächliche isolierte
+v4-Qualifikation Parent `473098e2863d36e2c58f1f38990d8fc375884478` / Framework
+`2a906c39591068317d5b058005f9d89caa744634` mit vollständigem Patch-SHA256
+`6c498b96fa7e8062e23bc872037d3353da391227a10961b68ae86a2f05114811`.
+Die elf integrierten Parent-Rust-Dateien sind bytegleich mit diesem Snapshot;
+der README-Nachtrag ist Dokumentationsarbeit. Der vorherige v3-Kandidat hatte
+Build und alle 30 Librarytests PASS, aber einen echten Clippy-STOP mit zwei unveränderlichen
+Schleifenbedingungen. V4 ersetzt nur diese beiden Bedingungen der durch APR
+veränderten Ringiteration durch frisches Lesen des Ringkopfs und ausdrückliche
+Sentinel-Abbrüche, ohne Unterdrückung oder geänderte Schleifenrümpfe. Alle 30
+Testdefinitionen bleiben bytegleich.
+
+Physisches Rust/Cargo/rustdoc `1.100.1`, Apache-SDK `2.4.72` und externe
+libModSecurity `3.0.19` führten diese Befehle mit Exit 0 aus:
+
+```sh
+cargo build --locked --offline -p modsecurity-connector-apache --all-targets --message-format=json-render-diagnostics
+cargo test --locked --offline -p modsecurity-connector-apache --lib --message-format=json-render-diagnostics
+cargo clippy --locked --offline -p modsecurity-connector-apache --all-targets --message-format=json-render-diagnostics -- -D warnings
+```
+
+Parents All-Target-Build, 30 Librarytests und All-Target-Clippy mit verbotenen
+Warnungen bestehen; die Tests haben 0 Fehler, 0 ignorierte und 0 gefilterte Fälle.
+Die vier konkreten Transportstatus-Regressionsmethoden sind tatsächlich enthalten:
+
+- `buffered::transport_rejection_tests::done_routes_each_real_transport_decision_to_abort`
+- `buffered::transport_rejection_tests::done_does_not_make_another_terminal_action_a_success`
+- `buffered::transport_rejection_tests::other_negative_and_nonterminal_statuses_stay_errors`
+- `buffered::transport_rejection_tests::http_replacements_keep_the_existing_status`
+
+Der begrenzte Lauf dauerte `49.103774 s`; alle taskeigenen Kindprozesse endeten.
+Ergebnis-SHA256: `0eea5b216d63fb3cb6e58289774564703f9851ba03067c0105aeb688ef14db6f`.
+Parent-Modul-SHA256: `334bb974af50d2b085f6983bfe0664cd33f64eacf52c2caa6aa693307ffa034f`.
+Parent-Test-ELF-SHA256: `8e8480a22130b056a75c3c86321ad77f3c013fe8db4699d94463ff1645a2d953`.
+Das sind Parent-Build-/Unit-/Clippy-Artefakte, keine Framework-Hostbelege.
+
+Die kanonische Parent-Mitgliedschaft wechselt 311→314. Der geplante abgeleitete
+Quellabschluss umfasst 314 Parent + 124 Framework-Bindings und 14 vollständige Zeilen
+mit 438 Indizes. Offizieller Inventar-/Archivrefresh und tatsächliche
+Zulassung des neuen committeten Quellpaars bleiben separate offene Prüfungen;
+dieser Unterabschnitt behauptet dafür kein PASS. Default 70 Selektoren/92 Fälle
+und 13 core + 1 offline bleiben erhalten. Aus dieser Deklaration folgt kein
+Produktionsgitlink-/Pin- oder MRTS-Update.
+
+Kein neuer Apache-Host-/ursprünglicher vollständiger Body-P4-, Worker-/Event-,
+vollständiger MSRV-, Protokoll- oder Lastnachweis der neuen Änderung wird
+behauptet. Bestehende Hostbelege behalten ihr früheres exaktes Quellpaar;
+das Vollprofil bleibt offen und die Migrationsabnahme bleibt IN_PROGRESS, 0/9.
+Quellintegration und ein bestandener Parent-Build schließen diese Laufzeit-
+oder Kombinationszulassungslücke nicht.

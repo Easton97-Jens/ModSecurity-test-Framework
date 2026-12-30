@@ -13977,7 +13977,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_supply_receipt_requires_exactly_one_started_method_without_skips_or_expected_failure"
       ],
       "source": "framework/tests/connector_adapter/test_rust_infrastructure_catalogue.py",
-      "source_sha256": "baed496fff821592d28ecd1cc33cab4083c4d173fed71e38ae13efb011f1422b"
+      "source_sha256": "bf6b9dfdff610d91a22fe8b4d489f9e6e8d49253473317dd6bb6b6e73d2e1898"
     },
     {
       "contains_selected_definitions": [],

@@ -444,3 +444,62 @@ then GREEN8/0errors/skips; all eight method ASTs are preserved. Only the old
 helper's exact property-key set changes7→5. Ruff and diff checks pass. No local
 scanner runs; the ordinary next-head workflow remains the actual analysis and
 Quality Gate proof. Other failing current gates are not overridden.
+
+### Parent buffered-response dependency and source-closure preparation
+
+The separately owned Parent increment integrates eleven Apache Rust files,
+including new `modsecurity-connectors/apache/src/buffered.rs`,
+`modsecurity-connectors/apache/src/buffered/tests.rs` and
+`modsecurity-connectors/apache/src/ffi/buffered.rs`, plus the paired Apache
+README update. The new response mode is opt-in buffered with an explicit bounded
+capture limit; default streaming and native engine limits remain unchanged.
+This Framework increment declares the three real new Parent paths; it does not
+supply an Apache host caller or a new runtime qualification.
+
+As an explicitly external dependency, Parent's actual isolated v4 qualification
+uses Parent `473098e2863d36e2c58f1f38990d8fc375884478` / Framework
+`2a906c39591068317d5b058005f9d89caa744634` plus full patch SHA256
+`6c498b96fa7e8062e23bc872037d3353da391227a10961b68ae86a2f05114811`.
+The eleven integrated Parent Rust files are byte-identical to that snapshot;
+the README change is documentation follow-up. The previous v3 candidate had
+build and all 30 library tests PASS but a real Clippy STOP with two immutable-loop
+conditions. V4 replaces only those two APR-mutated ring traversal conditions
+with fresh head reads and explicit sentinel breaks, without suppression or
+changed loop bodies. All 30 test definitions remain byte-identical.
+
+Physical Rust/Cargo/rustdoc `1.100.1`, Apache SDK `2.4.72` and external
+libModSecurity `3.0.19` ran these commands with exit 0:
+
+```sh
+cargo build --locked --offline -p modsecurity-connector-apache --all-targets --message-format=json-render-diagnostics
+cargo test --locked --offline -p modsecurity-connector-apache --lib --message-format=json-render-diagnostics
+cargo clippy --locked --offline -p modsecurity-connector-apache --all-targets --message-format=json-render-diagnostics -- -D warnings
+```
+
+Parent's all-target build, 30 library tests and all-target Clippy with warnings
+denied pass; tests have 0 failures, 0 ignored and 0 filtered. The four concrete
+transport-status regression methods are actually included:
+
+- `buffered::transport_rejection_tests::done_routes_each_real_transport_decision_to_abort`
+- `buffered::transport_rejection_tests::done_does_not_make_another_terminal_action_a_success`
+- `buffered::transport_rejection_tests::other_negative_and_nonterminal_statuses_stay_errors`
+- `buffered::transport_rejection_tests::http_replacements_keep_the_existing_status`
+
+The bounded run took `49.103774 s` and all task-owned children exited.
+Result SHA256: `0eea5b216d63fb3cb6e58289774564703f9851ba03067c0105aeb688ef14db6f`.
+Parent module SHA256: `334bb974af50d2b085f6983bfe0664cd33f64eacf52c2caa6aa693307ffa034f`.
+Parent test ELF SHA256: `8e8480a22130b056a75c3c86321ad77f3c013fe8db4699d94463ff1645a2d953`.
+These are Parent build/unit/Clippy artifacts, not Framework host evidence.
+
+Canonical Parent membership changes311→314. The intended derived closure is
+314 Parent + 124 Framework bindings, with 14 complete rows of 438 indices. Official
+inventory/archive refresh and actual admission of the new committed source
+pair are separate pending checks; this subsection claims neither as PASS.
+Default 70 selectors/92 cases and 13 core + 1 offline remain unchanged. No production
+gitlink/pin or MRTS update is inferred from this declaration.
+
+No new Apache host/original full-body P4, Worker/Event, full new-change MSRV,
+protocol or load result is claimed. Existing host evidence keeps its earlier
+exact source pair; the complete profile remains open and migration acceptance
+stays IN_PROGRESS, 0/9. Source integration and a passed Parent build do not close
+that runtime or combination-admission gap.
