@@ -3784,3 +3784,12 @@ The original failure is reproduced, then the existing method passes directly
 with a real external temporary directory. Its package-installing class fixture
 and the full API suite are not run locally; no API implementation or validator
 changes are made.
+
+At Framework f5de22dd, CI passes all30 public API methods. The subsequent
+documentation step finds two links to the retired SPOP H2 adapter. The paired
+HAProxy harness guides now describe the retained native Rust HTX caller, shared
+original YAML cases and HTX H2 specialist; removed SPOP commands and current
+runtime claims are gone. MRC1 and response-companion requirements remain. The
+old twelve-case HTX result qualifies only its recorded d8b/15df source pair.
+This documentation correction changes no source, case selection or runtime
+evidence. Validation uses the standalone Framework documentation scope.

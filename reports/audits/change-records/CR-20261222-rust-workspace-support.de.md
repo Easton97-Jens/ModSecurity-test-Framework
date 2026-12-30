@@ -4105,3 +4105,13 @@ unverändert. Der ursprüngliche Fehler wird reproduziert; danach besteht die
 bestehende Methode direkt mit einem echten externen temporären Verzeichnis.
 Ihre paketinstallierende Klassenfixture und die vollständige API-Suite laufen
 lokal nicht; API-Implementierung und Validatoren bleiben unverändert.
+
+Am Framework-Stand f5de22dd bestehen in der CI alle30 öffentlichen API-Methoden.
+Der anschließende Dokumentationsschritt findet zwei Links auf den entfernten
+SPOP-H2-Adapter. Die gepaarten HAProxy-Harness-Anleitungen beschreiben jetzt den
+erhaltenen nativen Rust-HTX-Caller, gemeinsame ursprüngliche YAML-Fälle und den
+HTX-H2-Spezialpfad; entfernte SPOP-Befehle und aktuelle Laufzeitbehauptungen
+entfallen. MRC1- und Response-Companion-Vorgaben bleiben erhalten. Das alte
+HTX-Ergebnis mit zwölf Fällen qualifiziert nur sein aufgezeichnetes Quellpaar
+d8b/15df. Die Dokumentationskorrektur ändert weder Quellen, Fallauswahl noch
+Laufzeitbelege. Die Prüfung verwendet den eigenständigen Framework-Dokumentationskontext.
