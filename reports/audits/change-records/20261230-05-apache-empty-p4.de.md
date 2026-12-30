@@ -533,3 +533,54 @@ behauptet. Bestehende Hostbelege behalten ihr früheres exaktes Quellpaar;
 das Vollprofil bleibt offen und die Migrationsabnahme bleibt IN_PROGRESS, 0/9.
 Quellintegration und ein bestandener Parent-Build schließen diese Laufzeit-
 oder Kombinationszulassungslücke nicht.
+
+### Originale Apache-P2/P4 und gemeinsame Rust-Phasenfreigabe als Abhängigkeit
+
+Der Originalfall-Materializer ist jetzt in `apache_catalog.py` und
+`catalog_cases.py` samt bestehender Suite `test_apache_catalog_lane.py`
+integriert. Der unveränderte Original-P4 behält Regel `1100301`, seine Entity
+mit 27 Byte und `text/plain`; `--buffered-p4` wählt diesen Pfad ausdrücklich.
+P2 wurde mit 32 Tests RED/GREEN beobachtet, dieselbe finale P4-Suite mit
+36 Tests RED/GREEN. Nach exakter Integration bestehen erneut alle 36 Tests
+mit null Failures, Errors oder Skips sowie begrenztes Ruff und AST-Prüfungen.
+Die alten 28 Methoden und vier P2-Methoden behalten ihre Bytes. Vier weitere
+private CLI-/Origin-/Auditprüfungen bestanden bei der Vorbereitung. Das sind
+Vorbereitungs-/Finalizerprüfungen: Es lief kein neuer Apache-Prozess oder
+Original-Hostfall mit vollständigem P4-Body.
+
+Der Caller erhält originale Regeln und Fallidentitäten. Die Finalisierung
+prüft Original-Responseentscheidung, Ergebnis vor Commit, Originalbesitzer und
+-transaktion, Origin, Client-/Accesszuordnung, Replay und normalen P5-Abschluss.
+Die optionale Content-Type-Pflicht ist für andere Caller standardmäßig false.
+Bestehende native Guards und frühere exakte Apache-Hostbelege bleiben erhalten.
+
+Das getrennte Parent-Inkrement portiert die optionale geordnete P1/P2/P3-
+Freigabe nach `modsecurity-core/src/phase_release.rs` samt `tests.rs`. Seine
+drei exakten Rust-Quelldateien bestehen auf physischem Rust 1.100.1 den
+vollständigen Core-All-Target-Build, alle 561 ungefilterten Librarytests
+(einschließlich aller 14 neuen Phasenfreigabemethoden) und All-Target-Clippy
+mit `-D warnings`. Kein Test schlug fehl, wurde ignoriert oder gefiltert.
+Die getrennte unveränderte echte Phase-/Modulprüfung bestand 16 Tests auf
+Rust 1.100.1 und ebenso auf 1.90.0. Ganze-Core-MSRV- und Hostabnahme dieses
+Inkrements bleiben unausgeführt. Nach dem ganzen Stable-Core-Ergebnis entfernt
+Parent ausschließlich die zwei ersetzten C-Phasenfreigabedateien; diese
+Framework-Änderung entfernt keine Parent-Dateien und liefert keinen Hostlauf.
+
+Die Registry deklariert jetzt genau die zwei neuen Parent-Rustpfade. Der
+offizielle Autor leitet 316 Parentquellen + 124 Framework-Bindings mit allen
+14 vollständigen Zeilen zu je 440 Indizes ab. Alle 25 fokussierten Quell-/
+Katalogprüfungen bestehen; Standardbindungen, ausdrückliche Rustmitgliedschaft
+und Archivprüfung bestehen. Standardauswahl bleibt 70 Selektoren/92 Fälle,
+mit 13 Core-Ausführungen und einer getrennten Offline-Definition. Verfügbarkeit
+umfasst 9886 Definitionen aus 744 Quellen, mit 87 nativen Quellen und
+16 erhaltenen Funktionen; Verfügbarkeit ist keine ausgeführte Testzahl.
+Aktuelle Quellzulassung des committeten Paars und Lieferung folgen Roots
+getrenntem Commit-Schritt. Produktionsgitlink/Pins/MRTS bleiben unverändert;
+Gesamtmigrationsabnahme bleibt IN_PROGRESS, 0/9.
+
+Aufbewahrte Integrationsbelege relativ zum Tasklauf:
+
+| Receipt | SHA256 |
+| --- | --- |
+| `apache-originals-main-integration-v1/SOURCE_READY.json` | `7bf47f8da83e53088dc42496a2a7f0ec2a6ab3d1c83096d0b131de9005c0889e` |
+| `common-phase-release-cargo-v1/result.json` (externe Parent-Abhängigkeit) | `e00168763cfd5c61f52717127f8c76f8e8746acc7c11fc8e593002b52044a881` |

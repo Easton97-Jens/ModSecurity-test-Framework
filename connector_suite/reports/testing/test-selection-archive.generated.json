@@ -812,7 +812,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9878,
+  "on_demand_definition_count": 9886,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13241,10 +13241,18 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_finalizer_consumes_original_outputs_and_reports_only_executing_workers",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_finalizer_cannot_pass_correct_native_events_with_wrong_actual_client_status",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_cli_on_demand_and_selection_are_checked_before_lane_factory",
-        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_cli_passes_selected_originals_to_existing_cleanup_factory"
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_cli_passes_selected_originals_to_existing_cleanup_factory",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_p2_full_offered_body_eos_retention_and_compatibility_counter",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_p2_rehashed_partial_missing_eos_or_commit_cannot_pass",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_p2_actual_deny_outcome_cannot_be_substituted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_baseline_trio_cannot_hide_an_echo_origin_request",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_buffered_p4_explicit_cli_and_default_closed_response_binding",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_buffered_p4_materializer_retains_original_rules_audit_origin_and_scope",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_buffered_p4_finalizer_requires_complete_precommit_denial",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_buffered_original_allow_replays_exact_bytes_once"
       ],
       "source": "framework/tests/connector_adapter/test_apache_catalog_lane.py",
-      "source_sha256": "5488b2055953d4900d02043c2389944089576d6baf96a79194522b44fa2bc6fb"
+      "source_sha256": "ff5144df5efd48ea983611d351368f23dbde5b1cb2d49636690557a68750b6ac"
     },
     {
       "contains_selected_definitions": [],
@@ -13977,7 +13985,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_supply_receipt_requires_exactly_one_started_method_without_skips_or_expected_failure"
       ],
       "source": "framework/tests/connector_adapter/test_rust_infrastructure_catalogue.py",
-      "source_sha256": "bf6b9dfdff610d91a22fe8b4d489f9e6e8d49253473317dd6bb6b6e73d2e1898"
+      "source_sha256": "557102817b19b16176a36cf743f5d201d48c9a48fa987e6c234cb9dff72773b5"
     },
     {
       "contains_selected_definitions": [],

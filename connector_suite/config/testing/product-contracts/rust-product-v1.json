@@ -304,6 +304,8 @@
       "modsecurity-core/src/os.rs",
       "modsecurity-core/src/path_policy.rs",
       "modsecurity-core/src/phase.rs",
+      "modsecurity-core/src/phase_release.rs",
+      "modsecurity-core/src/phase_release/tests.rs",
       "modsecurity-core/src/profile_registry.rs",
       "modsecurity-core/src/redaction.rs",
       "modsecurity-core/src/request.rs",

@@ -503,3 +503,51 @@ protocol or load result is claimed. Existing host evidence keeps its earlier
 exact source pair; the complete profile remains open and migration acceptance
 stays IN_PROGRESS, 0/9. Source integration and a passed Parent build do not close
 that runtime or combination-admission gap.
+
+### Original Apache P2/P4 and shared Rust phase-release dependency
+
+The original-case materializer is now integrated in `apache_catalog.py` and
+`catalog_cases.py`, with its existing `test_apache_catalog_lane.py` suite.
+The unchanged original P4 case retains rule `1100301`, its 27-byte entity and
+`text/plain`; `--buffered-p4` opts into that lane. P2 was observed RED/GREEN
+with 32 tests; the same final P4 suite was observed RED/GREEN with 36 tests.
+After exact integration, all 36 tests pass again with zero failures, errors or
+skips, together with scoped Ruff and AST checks. The old 28 methods and four
+P2 methods retain their bytes. Four additional private CLI/origin/audit checks
+passed during preparation. These are preparation/finalizer tests: no new
+Apache process or original full-body P4 host run was executed.
+
+The caller retains original rules and case identities. Finalization checks the
+original response decision, before-commit outcome, original owner/transaction,
+origin, client/access association, replay and normal P5 cleanup. The optional
+content-type requirement defaults to false for other callers. Existing native
+guards and the earlier exact Apache host evidence remain unchanged.
+
+The separate Parent increment ports the optional ordered P1/P2/P3 release gate
+to `modsecurity-core/src/phase_release.rs` and its `tests.rs`. Its three exact
+Rust source files passed a full physical Rust 1.100.1 Core all-target build,
+all 561 unfiltered library tests (including all 14 new phase-release methods),
+and all-target Clippy with `-D warnings`. No tests failed, were ignored or
+filtered. The separate unchanged real-Phase/module qualification passed 16
+tests on each of Rust 1.100.1 and 1.90.0. Whole-Core MSRV and host acceptance
+for this increment remain unexecuted. After the whole-Core Stable result,
+Parent removed only its two replaced C phase-release files; this Framework
+change neither removes Parent files nor supplies a host-runtime result.
+
+The registry now declares exactly the two new Parent Rust paths. The official
+author derives 316 Parent sources + 124 Framework bindings, with all 14 full
+rows containing 440 indices. All 25 focused source/catalogue checks pass;
+default bindings, explicit Rust membership and archive checks pass. Default
+selection stays 70 selectors/92 cases, with 13 Core executions and one separate
+offline definition. Availability is 9886 definitions from 744 sources, with
+87 native sources and 16 preserved functions; availability is not an executed
+test count. Current committed-pair source admission and delivery follow Root's
+separate commit step. Production gitlink/pins/MRTS remain unchanged; full
+migration acceptance remains IN_PROGRESS, 0/9.
+
+Retained integration receipts relative to the task run:
+
+| Receipt | SHA256 |
+| --- | --- |
+| `apache-originals-main-integration-v1/SOURCE_READY.json` | `7bf47f8da83e53088dc42496a2a7f0ec2a6ab3d1c83096d0b131de9005c0889e` |
+| `common-phase-release-cargo-v1/result.json` (external Parent dependency) | `e00168763cfd5c61f52717127f8c76f8e8746acc7c11fc8e593002b52044a881` |
