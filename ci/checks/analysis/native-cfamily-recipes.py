@@ -56,7 +56,6 @@ NATIVE_UNITS = (
     "connector_suite/modsecurity_connector_tests/engine_http_request_stream_test.c",
     "connector_suite/modsecurity_connector_tests/engine_response_limit_test.c",
     "connector_suite/modsecurity_connector_tests/event_json_query_redaction_test.c",
-    "connector_suite/modsecurity_connector_tests/event_json_utf8_smoke.c",
     "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_native.c",
     "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_sidecar.c",
     "connector_suite/modsecurity_connector_tests/fixtures/nginx_common_input_fault.c",

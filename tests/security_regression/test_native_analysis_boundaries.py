@@ -271,7 +271,7 @@ class NativeAnalysisBoundaryTests(unittest.TestCase):
     def test_native_inventory_matches_reviewed_recipes(self):
         recipes = __import__("runpy").run_path(str(ROOT / "ci/checks/analysis/native-cfamily-recipes.py"))
         self.assertEqual({ROOT / name for name in recipes["NATIVE_UNITS"]}, NATIVE.native_inventory(ROOT))
-        self.assertEqual(len(recipes["NATIVE_UNITS"]), 82)
+        self.assertEqual(len(recipes["NATIVE_UNITS"]), 81)
         self.assertIn("connector_suite/modsecurity_connector_tests/apache_phase4_config_probe.c", recipes["NATIVE_UNITS"])
         self.assertIn("connector_suite/adapters/traefik/harness/native_h2_observer.c", recipes["NATIVE_UNITS"])
         self.assertIn("tests/runners/protocol_acceptance_client.c", recipes["NATIVE_UNITS"])
@@ -569,15 +569,15 @@ class ReviewedActionTokenBoundaryTests(unittest.TestCase):
 
 
 class InterventionRustDispatchTests(unittest.TestCase):
-    """Exercise only the real normalization shell block with inert tools."""
+    """Exercise only the shared original-Core shell block with inert tools."""
 
     METHODS = (
-        "intervention::tests::framework_original_redirect_vectors",
-        "intervention::tests::framework_original_status_vectors",
-        "intervention::tests::framework_original_request_body_limit_vectors",
-        "intervention::tests::framework_original_response_body_limit_vectors",
+        "intervention::tests::framework_original_redirect_vectors", "intervention::tests::framework_original_status_vectors",
+        "intervention::tests::framework_original_request_body_limit_vectors", "intervention::tests::framework_original_response_body_limit_vectors",
+        "event::tests::framework_original_utf8_smoke_metadata_bound", "event_jsonl::tests::framework_original_transport_provenance_vectors",
+        "event_jsonl::tests::framework_original_utf8_smoke_jsonl_vectors", "json_escape::tests::framework_original_utf8_smoke_escape_vectors",
     )
-    FILTER = "intervention::tests::framework_original_"
+    FILTER = "framework_original_"
     STUB_BODY = r'''
 import json
 import os
@@ -619,7 +619,7 @@ if "--list" in arguments:
         print(method + ": test")
     print(f"{len(methods)} tests, 0 benchmarks")
     sys.exit(31 if scenario == "list-exit" else 0)
-print("running 4 tests")
+print(f"running {len(methods)} tests")
 failed = ignored = 0
 for index, method in enumerate(methods):
     if scenario == "missing-terminal" and index == 0:
@@ -633,7 +633,7 @@ for index, method in enumerate(methods):
     if scenario == "duplicate-terminal" and index == 0:
         print(f"test {method} ... {outcome}")
 status = "FAILED" if failed else "ok"
-print(f"test result: {status}. {4 - failed - ignored} passed; {failed} failed; "
+print(f"test result: {status}. {len(methods) - failed - ignored} passed; {failed} failed; "
       f"{ignored} ignored; 0 measured; 561 filtered out; finished in 0.00s")
 sys.exit(32 if scenario == "run-exit" else 0)
 '''
@@ -764,7 +764,7 @@ sys.exit(32 if scenario == "run-exit" else 0)
         self.assertNotEqual(completed.returncode, 0, self.dispatch_observations)
         self.assert_cargo_selection(calls, expected_stages)
 
-    def test_selects_and_runs_the_four_original_core_tests(self):
+    def test_selects_and_runs_the_eight_original_core_tests(self):
         completed, calls = self.run_dispatch()
         self.assertEqual(completed.returncode, 0, self.dispatch_observations)
         self.assert_cargo_selection(calls, 2)

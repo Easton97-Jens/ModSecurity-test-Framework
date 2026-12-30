@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "7c7fb9a5c52c041eb28038a35c5039656a750a055a824aa853702780ba24810c",
+  "inventory_sha256": "7dbebe24688ea270c3bc4818d2a4612cfc2dc76eb8fe67a7a86c1e6153e84a63",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -615,11 +615,6 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/event_json_query_redaction_test.c",
       "source": "tests/event_json_query_redaction_test.c",
       "source_sha256": "cce6ffc09f7d96e265333332a201fe7003f171d73f5aeef898b23d2ba6de1342"
-    },
-    {
-      "framework_path": "connector_suite/modsecurity_connector_tests/event_json_utf8_smoke.c",
-      "source": "tests/event_json_utf8_smoke.c",
-      "source_sha256": "8cbe2a27d2894400400df4f55c5a19a315d46860f6fd40c9a3e718ecf5700e9b"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_native.c",
@@ -16136,7 +16131,7 @@
         "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_parent_closed_guard_rejects_bypasses_and_unjustified_write_permissions",
         "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_java_memory_limit_cannot_gain_execution_options",
         "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_fork_global_shell_foreign_action_and_host_mutations_are_rejected",
-        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_selects_and_runs_the_four_original_core_tests",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_selects_and_runs_the_eight_original_core_tests",
         "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_empty_selection",
         "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_missing_original_name",
         "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_additional_selection",
@@ -16147,7 +16142,7 @@
         "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_propagates_listing_or_execution_failure"
       ],
       "source": "framework/tests/security_regression/test_native_analysis_boundaries.py",
-      "source_sha256": "ccefc435bd863c35b163bf1ed977384ccc46f1619cfcc03b4d6e383ab92f74f5"
+      "source_sha256": "39190467166127f17bd3686ddfaabaabfeeb480a6ba178b13f2dbcc072ac4dbe"
     },
     {
       "contains_selected_definitions": [],

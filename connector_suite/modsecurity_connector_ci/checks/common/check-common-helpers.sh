@@ -1864,7 +1864,12 @@ EXPECTED = {
     "intervention::tests::framework_original_status_vectors",
     "intervention::tests::framework_original_request_body_limit_vectors",
     "intervention::tests::framework_original_response_body_limit_vectors",
+    "event::tests::framework_original_utf8_smoke_metadata_bound",
+    "event_jsonl::tests::framework_original_transport_provenance_vectors",
+    "event_jsonl::tests::framework_original_utf8_smoke_jsonl_vectors",
+    "json_escape::tests::framework_original_utf8_smoke_escape_vectors",
 }
+COUNT = len(EXPECTED)
 MAX_OUTPUT = 1024 * 1024
 
 
@@ -1947,28 +1952,29 @@ try:
     command = [
         cargo, "test", "--offline", "--locked", "--manifest-path",
         str(parent / "Cargo.toml"), "--package", "modsecurity-core", "--lib",
-        "--message-format=json", "intervention::tests::framework_original_", "--",
+        "--message-format=json", "framework_original_", "--",
     ]
     listed = test_lines(stage(
         [*command, "--list", "--format=pretty"], environment, parent, 300,
     ))
-    if (len(listed) != 5
-            or set(listed) != {*(name + ": test" for name in EXPECTED), "4 tests, 0 benchmarks"}):
-        raise RuntimeError("Cargo selection must contain exactly the four original Core tests")
+    if (len(listed) != COUNT + 1
+            or set(listed) != {*(name + ": test" for name in EXPECTED),
+                              f"{COUNT} tests, 0 benchmarks"}):
+        raise RuntimeError(f"Cargo selection must contain exactly {COUNT} original Core tests")
     observed = test_lines(stage(
         [*command, "--format=pretty", "--test-threads=1"], environment, parent, 60,
     ))
-    if (len(observed) != 6 or observed[0] != "running 4 tests"
+    if (len(observed) != COUNT + 2 or observed[0] != f"running {COUNT} tests"
             or set(observed[1:-1]) != {f"test {name} ... ok" for name in EXPECTED}
             or re.fullmatch(
-                r"test result: ok\. 4 passed; 0 failed; 0 ignored; 0 measured; "
+                rf"test result: ok\. {COUNT} passed; 0 failed; 0 ignored; 0 measured; "
                 r"[0-9]+ filtered out; finished in [^\r\n]+", observed[-1],
             ) is None):
-        raise RuntimeError("All four original Core tests must finish exactly once with PASS")
+        raise RuntimeError(f"All {COUNT} original Core tests must finish exactly once with PASS")
 except (KeyError, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
-    print(f"common_helper_smoke: Rust intervention normalization: {error}", file=sys.stderr)
+    print(f"common_helper_smoke: Rust Core originals: {error}", file=sys.stderr)
     raise SystemExit(1) from None
-print("common_helper_smoke: Rust intervention normalization: PASS (4 original tests)")
+print(f"common_helper_smoke: Rust Core originals: PASS ({COUNT} original tests)")
 PY_INTERVENTION_NORMALIZATION
 
 . "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/common/common-harness.sh"
