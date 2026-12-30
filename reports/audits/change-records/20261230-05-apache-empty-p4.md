@@ -290,3 +290,24 @@ pair; the qualified local Go-fixture removal is recorded separately from
 unproved actual Traefik/productive middleware/full-profile acceptance.
 Apache evidence retains its original source pair and scope. Root owns current
 authors, documentation, Git/delivery and CI. Status IN_PROGRESS, full acceptance 0/9.
+
+## Rust membership authoring: RED checkpoint
+
+The next Framework increment makes reviewed Parent source-list changes
+derivable through the existing official author. Normal maintenance must stay
+digest-only. This checkpoint adds eleven meaningful regressions, retaining all
+eleven existing tests and their helper ASTs. Production author bytes remain
+`fddea545e3ce21017557e2d9fc1099548dc1e8fae812c6351bd336e7865037a8`.
+
+With explicit `ON_DEMAND_TESTS=1`, Framework Python3.15.3 ran
+`python -B -P -m unittest -v modsecurity_connector_tests.test_inventory_bindings_maintenance`:
+22 tests,24 assertion failures across subtests,0 errors,0 skips,exit1. The
+existing tests and the added ordinary-digest-only control pass. A pure
+membership change incorrectly returns VERIFIED and preserves the old list.
+Test SHA256 is `05d5d0b2af2641203c9b723ecea395f6f05e0d7c7c4df38eb039bdf5cc50b3f3`;
+Root independently observed the same RED with unchanged author/test bytes.
+The first Root attempt lacked the specialist variable and skipped all22; it
+is retained as NOT_RUN and provides no behavioral proof. Ruff and diff checks
+pass. Implementation, GREEN, current-source admission and delivery of this
+feature remain pending at this intentionally local test-first checkpoint.
+No generated metadata, product source, gitlink, pin or MRTS file changes here.

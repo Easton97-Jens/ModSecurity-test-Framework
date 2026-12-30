@@ -300,3 +300,27 @@ echter Traefik-/produktiver Middleware-/Vollprofilabnahme getrennt. Apache-
 Evidenz behält ihr ursprüngliches Paar und ihren Umfang. Root verantwortet
 aktuelle Autoren, Dokumentation, Git/Lieferung und CI. Status IN_PROGRESS,
 vollständige Abnahme 0/9.
+
+## Rust-Quellmitgliedschaft: RED-Checkpoint
+
+Das nächste Framework-Inkrement macht geprüfte Änderungen der Parent-Quellliste
+über den vorhandenen offiziellen Autor ableitbar. Normale Pflege bleibt
+Digest-only. Dieser Checkpoint ergänzt elf aussagekräftige Regressionstests;
+alle elf bisherigen Tests samt Helper-ASTs bleiben erhalten. Die Bytes des
+Produktionsautors bleiben
+`fddea545e3ce21017557e2d9fc1099548dc1e8fae812c6351bd336e7865037a8`.
+
+Mit explizitem `ON_DEMAND_TESTS=1` führte Framework-Python3.15.3
+`python -B -P -m unittest -v modsecurity_connector_tests.test_inventory_bindings_maintenance`
+aus:22 Tests,24 Assertionsfehler über Subtests,0 Errors,0 Skips,Exit1. Die
+bisherigen Tests und die neue Kontrolle des gewöhnlichen Digest-only-Modus
+bestehen. Eine reine Mitgliedschaftsänderung ergibt fälschlich VERIFIED und
+erhält die alte Liste. Test-SHA256 ist
+`05d5d0b2af2641203c9b723ecea395f6f05e0d7c7c4df38eb039bdf5cc50b3f3`;
+Root beobachtete unabhängig denselben RED mit identischen Autor-/Testbytes.
+Beim ersten Rootversuch fehlte die Spezialistenvariable, weshalb alle22
+übersprungen wurden; er bleibt als NOT_RUN ohne Verhaltensnachweis erhalten.
+Ruff und Diffprüfungen bestehen. Implementierung, GREEN, aktuelle
+Quellzulassung und Lieferung dieses Features stehen an diesem absichtlich
+lokalen Test-first-Checkpoint noch aus. Hier ändern sich keine generierten
+Metadaten, Produktquellen, Gitlinks, Pins oder MRTS-Dateien.

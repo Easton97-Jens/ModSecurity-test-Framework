@@ -1,5 +1,6 @@
 """Framework-only on-demand maintenance regressions; never read a product tree."""
 
+import argparse
 import contextlib
 import copy
 import hashlib
@@ -154,6 +155,266 @@ class InventoryBindingsMaintenanceTests(unittest.TestCase):
         }
         path.write_text(json.dumps(value) + "\n")
         return path, value
+
+    def membership_fixture(self, root):
+        legacy, _ = self.fixture(root)
+        path, value = self.rust_fixture(root)
+        registry_path = (
+            root / "connector_suite/config/testing/product-contracts/rust-product-v1.json"
+        )
+        registry_path.parent.mkdir(parents=True, exist_ok=True)
+        registry = json.loads(
+            (test_root() / registry_path.relative_to(root)).read_bytes()
+        )
+        # Simulate the former source membership independently of whether the
+        # live canonical registry has already retired this historical fixture.
+        registry["source_policy"]["paths"] = sorted(
+            (set(registry["source_policy"]["paths"])
+             - {"modsecurity-core/src/new_member.rs", "modsecurity-core/src/new_other.rs"})
+            | {"tests/cargo-test.rs"}
+        )
+        value["connector_source_paths"] = list(registry["source_policy"]["paths"])
+        size = len(value["source_bindings"]) + len(value["connector_source_paths"])
+        for row in value["executions"] + value["offline_unit_exceptions"]:
+            row["sources"] = list(range(size))
+        path.write_text(json.dumps(value) + "\n")
+        with (
+            mock.patch.object(maintenance, "test_root", return_value=root),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(
+                maintenance.main(["--inventory", RUST_INVENTORY, "--apply"]), 0
+            )
+        value = json.loads(path.read_bytes())
+        registry["source_policy"]["paths"].remove("tests/cargo-test.rs")
+        registry["source_policy"]["paths"].extend(
+            ("modsecurity-core/src/new_member.rs", "modsecurity-core/src/new_other.rs")
+        )
+        registry["source_policy"]["paths"].sort()
+        registry_path.write_text(json.dumps(registry) + "\n")
+        return legacy, path, value, registry_path, registry
+
+    def membership_main(self, root, *, apply=False, inventory_path=RUST_INVENTORY):
+        # Feed the already parsed request through the existing main path. This
+        # exposes missing membership behavior before the new flag is registered.
+        arguments = argparse.Namespace(
+            inventory=inventory_path,
+            check=not apply,
+            apply=apply,
+            refresh_rust_membership=True,
+        )
+        output, errors = io.StringIO(), io.StringIO()
+        with (
+            mock.patch.object(maintenance, "test_root", return_value=root),
+            mock.patch.object(argparse.ArgumentParser, "parse_args", return_value=arguments),
+            contextlib.redirect_stdout(output),
+            contextlib.redirect_stderr(errors),
+        ):
+            code = maintenance.main([])
+        return code, output.getvalue(), errors.getvalue()
+
+    def test_rust_membership_check_reports_registry_drift_without_writing(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            legacy, path, _, registry_path, _ = self.membership_fixture(root)
+            before = {item: item.read_bytes() for item in (legacy, path, registry_path)}
+            code, output, _ = self.membership_main(root)
+            self.assertEqual(code, 1, "membership-only drift must fail check mode")
+            self.assertIn("SOURCE_MEMBERSHIP_DRIFT", output)
+            for item, original in before.items():
+                self.assertEqual(item.read_bytes(), original)
+
+    def test_rust_membership_apply_reindexes_only_sources_and_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            legacy, path, value, registry_path, registry = self.membership_fixture(root)
+            legacy_before, registry_before = legacy.read_bytes(), registry_path.read_bytes()
+            self.assertEqual(self.membership_main(root, apply=True)[0], 0)
+            expected = copy.deepcopy(value)
+            expected["connector_source_paths"] = registry["source_policy"]["paths"]
+            size = len(expected["source_bindings"]) + len(expected["connector_source_paths"])
+            for row in expected["executions"] + expected["offline_unit_exceptions"]:
+                row["sources"] = list(range(size))
+            self.assertEqual(json.loads(path.read_bytes()), expected)
+            first = path.read_bytes()
+            with mock.patch.object(maintenance, "atomic_write") as write:
+                self.assertEqual(self.membership_main(root)[0], 0)
+                self.assertEqual(self.membership_main(root, apply=True)[0], 0)
+                write.assert_not_called()
+            self.assertEqual(path.read_bytes(), first)
+            self.assertEqual(legacy.read_bytes(), legacy_before)
+            self.assertEqual(registry_path.read_bytes(), registry_before)
+            self.assertFalse((root / "modsecurity-core").exists())
+
+    def test_rust_membership_removal_shrinks_each_complete_row(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, path, value, registry_path, registry = self.membership_fixture(root)
+            registry["source_policy"]["paths"] = [
+                name for name in value["connector_source_paths"]
+                if name != "tests/cargo-test.rs"
+            ]
+            registry_path.write_text(json.dumps(registry) + "\n")
+            self.assertEqual(self.membership_main(root, apply=True)[0], 0)
+            changed = json.loads(path.read_bytes())
+            self.assertEqual(
+                changed["connector_source_paths"], registry["source_policy"]["paths"]
+            )
+            old_size = len(value["source_bindings"]) + len(value["connector_source_paths"])
+            for row in changed["executions"] + changed["offline_unit_exceptions"]:
+                self.assertEqual(row["sources"], list(range(old_size - 1)))
+            self.assertEqual(changed["source_bindings"], value["source_bindings"])
+
+    def test_rust_membership_rejects_partially_bound_core_or_specialist_row(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, path, value, _, _ = self.membership_fixture(root)
+            for section in ("executions", "offline_unit_exceptions"):
+                changed = copy.deepcopy(value)
+                changed[section][0]["sources"].pop()
+                path.write_text(json.dumps(changed) + "\n")
+                before = path.read_bytes()
+                with (
+                    self.subTest(section=section),
+                    mock.patch.object(maintenance, "atomic_write") as write,
+                ):
+                    self.assertEqual(self.membership_main(root, apply=True)[0], 2)
+                    write.assert_not_called()
+                    self.assertEqual(path.read_bytes(), before)
+
+    def test_rust_membership_rejects_legacy_maintenance(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            legacy, _, _, _, _ = self.membership_fixture(root)
+            before = legacy.read_bytes()
+            with mock.patch.object(maintenance, "atomic_write") as write:
+                self.assertEqual(
+                    self.membership_main(root, apply=True, inventory_path=maintenance.INVENTORY)[0],
+                    2,
+                )
+                write.assert_not_called()
+            self.assertEqual(legacy.read_bytes(), before)
+
+    def test_rust_membership_rejects_invalid_registry_contract_or_ownership(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, path, _, registry_path, registry = self.membership_fixture(root)
+            paths = registry["source_policy"]["paths"]
+            variants = (
+                (("schema_version",), True),
+                (("product_contract_id",), "legacy-c-v1"),
+                (("inventory_path",), maintenance.INVENTORY),
+                (("source_policy", "paths"), paths + [paths[0]]),
+                (("source_policy", "paths"), paths + ["../outside.rs"]),
+                (("source_policy", "paths"), paths + ["foreign/source.rs"]),
+                (("source_policy", "paths"), paths + ["tests/unit.py"]),
+                (("source_policy", "paths"), [p for p in paths if p != "Cargo.toml"]),
+                (("source_policy", "scopes"), ["foreign"]),
+                (("source_policy", "workspace_members"), ["foreign"]),
+                (("required_core_case_ids",), ["foreign.case"]),
+                (("original_vector", "sha256"), "0" * 64),
+            )
+            for keys, replacement in variants:
+                changed = copy.deepcopy(registry)
+                destination = changed
+                for key in keys[:-1]:
+                    destination = destination[key]
+                destination[keys[-1]] = replacement
+                registry_path.write_text(json.dumps(changed) + "\n")
+                before = path.read_bytes()
+                with (
+                    self.subTest(keys=keys, replacement=str(replacement)[:80]),
+                    mock.patch.object(maintenance, "atomic_write") as write,
+                ):
+                    self.assertEqual(self.membership_main(root, apply=True)[0], 2)
+                    write.assert_not_called()
+                    self.assertEqual(path.read_bytes(), before)
+
+    def test_rust_membership_requires_regular_present_and_unique_json_registry(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, path, _, registry_path, registry = self.membership_fixture(root)
+            before = path.read_bytes()
+            for kind in ("absent", "symlink", "duplicate-key"):
+                registry_path.unlink(missing_ok=True)
+                if kind == "symlink":
+                    registry_path.symlink_to(path)
+                elif kind == "duplicate-key":
+                    raw = json.dumps(registry)
+                    registry_path.write_text('{"schema_version":1,' + raw[1:])
+                with (
+                    self.subTest(kind=kind),
+                    mock.patch.object(maintenance, "atomic_write") as write,
+                ):
+                    self.assertEqual(self.membership_main(root, apply=True)[0], 2)
+                    write.assert_not_called()
+                    self.assertEqual(path.read_bytes(), before)
+
+    def test_rust_membership_rejects_oversized_expanded_source_rows(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, path, _, registry_path, registry = self.membership_fixture(root)
+            registry["source_policy"]["paths"].extend(
+                "tests/" + str(index) + "a" * 10000 + ".rs" for index in range(30)
+            )
+            registry_path.write_text(json.dumps(registry) + "\n")
+            before = path.read_bytes()
+            with mock.patch.object(maintenance, "atomic_write") as write:
+                self.assertEqual(self.membership_main(root, apply=True)[0], 2)
+                write.assert_not_called()
+            self.assertEqual(path.read_bytes(), before)
+
+    def test_rust_membership_keeps_atomic_concurrent_replacement_guard(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, path, _, _, _ = self.membership_fixture(root)
+            concurrent = path.read_bytes() + b" "
+            original_write = maintenance.atomic_write
+
+            def replace_before_write(root, original, updated, **keywords):
+                path.write_bytes(concurrent)
+                return original_write(root, original, updated, **keywords)
+
+            with mock.patch.object(maintenance, "atomic_write", side_effect=replace_before_write):
+                self.assertEqual(self.membership_main(root, apply=True)[0], 2)
+            self.assertEqual(path.read_bytes(), concurrent)
+
+    def test_rust_membership_cli_flag_performs_actual_roundtrip(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, path, _, _, registry = self.membership_fixture(root)
+            arguments = ["--inventory", RUST_INVENTORY, "--refresh-rust-membership"]
+            with (
+                mock.patch.object(maintenance, "test_root", return_value=root),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                try:
+                    code = maintenance.main(arguments + ["--apply"])
+                except SystemExit as error:
+                    code = error.code
+                self.assertEqual(code, 0, "explicit membership CLI must be executable")
+                self.assertEqual(maintenance.main(arguments + ["--check"]), 0)
+            self.assertEqual(
+                json.loads(path.read_bytes())["connector_source_paths"],
+                registry["source_policy"]["paths"],
+            )
+
+    def test_ordinary_rust_apply_does_not_consult_membership_registry(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, path, value, registry_path, _ = self.membership_fixture(root)
+            registry_path.write_bytes(b"not selected by ordinary maintenance")
+            before = path.read_bytes()
+            with (
+                mock.patch.object(maintenance, "test_root", return_value=root),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(
+                    maintenance.main(["--inventory", RUST_INVENTORY, "--apply"]), 0
+                )
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(json.loads(path.read_bytes()), value)
 
     def test_explicit_rust_authoring_refreshes_only_existing_digest_slots(self):
         with tempfile.TemporaryDirectory() as temporary:
