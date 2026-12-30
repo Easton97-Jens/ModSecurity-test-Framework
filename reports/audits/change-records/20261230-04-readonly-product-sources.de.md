@@ -15,6 +15,7 @@
 | MTP1-qualifizierte Parent-Revision | `02034754fe3927d92836903bed8fa230c722e186` |
 | MTP1-qualifizierte Framework-Revision | `09af377d815a7fa4bce955a19997c822cd91ed71` |
 | Konsolidierter Draft-Pull-Request | #345, Basis `rust`; die Auslieferung übernimmt der Integrator. |
+| Isolierte CI-Parent-Testbasis | `5c513addd5d6b3616d7f2bb5c0d740fbd295fdee`; ersetzt altes `9ce07cd2` nach 146er-CI mit 4 Assertions-/8 Setupfehlern wegen fehlender neuer Quellen und alter Sonar-Konfiguration. Nur 3 SHA-Literale ändern sich; bestehende 5 Setuptests und Ruff PASS. Produktpins und alle Guards bleiben gleich. |
 
 Dieser eine Record erfasst die Framework-Entwicklungsserie: Readonly-
 Produktquellzulassung, Apache-Caller für leere Antworten und originale P2/P4-
