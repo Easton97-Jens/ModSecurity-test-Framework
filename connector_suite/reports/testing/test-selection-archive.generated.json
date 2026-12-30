@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "d9f6b97611725d977ee5edb664eef5cc33fb39e0803a155fa09cbea41866b3bd",
+  "inventory_sha256": "8509e8a6750b1dd2cb5086a4193a8ba45fa0126f2a05b3e7bc3d0182e87107b1",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -812,7 +812,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9874,
+  "on_demand_definition_count": 9875,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6840,7 +6840,7 @@
         "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_invalid_index_rejects_before_write"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_inventory_bindings_maintenance.py",
-      "source_sha256": "05d5d0b2af2641203c9b723ecea395f6f05e0d7c7c4df38eb039bdf5cc50b3f3"
+      "source_sha256": "6103f49de06ddecacf22f3ed1f58a00a95f98d39e0036dd969c8d26939354fbe"
     },
     {
       "contains_selected_definitions": [],
@@ -13829,6 +13829,7 @@
       "framework_path": "tests/connector_adapter/test_product_contract_admission.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.ProductContractAdmissionTests.test_exact_rust_source_closure_and_contained_build_support_are_admitted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.ProductContractAdmissionTests.test_retired_root_test_scope_needs_no_placeholder_and_rejects_new_rust",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.ProductContractAdmissionTests.test_unknown_profile_does_not_fall_back_to_legacy_or_existing_cargo",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.ProductContractAdmissionTests.test_uncommitted_registry_or_catalog_cannot_authorize_itself",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.ProductContractAdmissionTests.test_missing_extra_build_source_and_cargo_configuration_are_rejected",
@@ -13855,7 +13856,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.RustCommonControllerTests.test_exit_zero_requires_exact_nonempty_strict_utf8_notice"
       ],
       "source": "framework/tests/connector_adapter/test_product_contract_admission.py",
-      "source_sha256": "7f391db130ded497a3327a39822dff54564eb1f92a15ea4c181cd34b0f151c0c"
+      "source_sha256": "a6126dd97dadc87834d7ce8f345f40466081f9d8c1d44270847803fcec01793b"
     },
     {
       "contains_selected_definitions": [],

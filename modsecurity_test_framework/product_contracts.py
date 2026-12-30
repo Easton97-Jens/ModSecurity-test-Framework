@@ -33,7 +33,7 @@ WORKSPACE_MEMBERS = (
     "modsecurity-connectors/ext_authz",
 )
 PRODUCT_SCOPES = ("modsecurity-core", "modsecurity-rs", "modsecurity-connectors",
-                  "ci", ".github/workflows", "scripts", "tests")
+                  "ci", ".github/workflows", "scripts")
 REQUIRED_FILES = ("Cargo.toml", "Cargo.lock", "Makefile", "rust-toolchain.toml",
                   ".python-version", ".github/actionlint.yaml", ".gitattributes", ".gitignore", ".gitmodules",
                   "driver.py", "driver_extended.py", ".github/dependabot.yml", ".github/ISSUE_TEMPLATE/config.yml",

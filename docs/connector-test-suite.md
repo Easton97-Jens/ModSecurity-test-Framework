@@ -97,7 +97,8 @@ the Rust partition, and atomically replaces only the selected canonical file.
 This option neither selects an execution inventory nor bypasses committed-source
 admission; the maintained metadata must still be committed and authenticated.
 
-For a reviewed Rust product-file addition or retirement, first edit only
+For a reviewed Rust product-file addition or retirement within retained product
+scopes, first edit only
 `source_policy.paths` in the canonical
 `connector_suite/config/testing/product-contracts/rust-product-v1.json`.
 Then explicitly request `--refresh-rust-membership` together with the Rust
@@ -111,6 +112,10 @@ is idempotent. Ordinary maintenance does not consult the membership registry.
 This Framework-only author neither reads nor authenticates a product tree;
 commit both repositories separately and verify the actual selected source pair
 through normal admission before treating the new combination as admitted.
+The obsolete empty Root `tests/` scope is retired from the closed policy.
+Crate-local Rust tests remain included. A new unregistered source under the
+old Root test directory is still rejected; no placeholder is required.
+
 
 
 ### Prefer observed host behavior

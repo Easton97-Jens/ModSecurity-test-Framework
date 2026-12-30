@@ -366,3 +366,26 @@ Their logs remain setup failures. Exact local info/exclude entries for those
 eight Markdown plans make canonical status clean; no product guard changes
 or source exclusions were introduced. This is a local RED checkpoint; the
 scope correction and subsequent committed-pair GREEN remain pending.
+
+### Empty Root scope: GREEN and unchanged source guards
+
+Local RED checkpoint bf45a07a is followed by the minimal closed-policy
+correction: remove only Root `tests` from PRODUCT_SCOPES and the matching
+registry scopes. All35guard function ASTs remain unchanged. No directory,
+source discovery, authenticated-membership, ownership or extra-source check
+is relaxed; new tests/*.rs remains unregistered in both physical and committed
+trees. Independent functional review finds no concrete defect. The same
+new snapshot regression now passes and confirms extra-source rejection.
+
+New authoring fixtures model obsolete product tests under the retained
+`modsecurity-rs/tests/` scope. Their membership/selection assertions remain;
+the size vector still exceeds the expanded budget, and its ownership-collision
+vector still uses an approved-scope Framework binding. The thirteen original
+methods/helpers remain AST-identical. Author4db758a0 is unchanged; its
+previous220/235line measurement retains its exact earlier test identity.
+Current full selection passes47tests with0errors/failures/skips, including
+22maintenance,17infrastructure,7admission and1canonical unit. Ruff passes all
+five changed Pythonfiles; official default/Rust and archive apply/check pass.
+Availability is now9875definitions/744sources, nativeSources87. Default stays
+70selectors/92cases; Rust stays13+1rows with311+124source membership. The
+actual committed new-pair CLI check follows after this source checkpoint.

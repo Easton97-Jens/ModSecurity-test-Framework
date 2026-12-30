@@ -166,12 +166,12 @@ class InventoryBindingsMaintenanceTests(unittest.TestCase):
         registry = json.loads(
             (test_root() / registry_path.relative_to(root)).read_bytes()
         )
-        # Simulate the former source membership independently of whether the
-        # live canonical registry has already retired this historical fixture.
+        # Model an obsolete test under a retained crate scope; this fixture
+        # neither requires nor authorizes the retired Root tests/ scope.
         registry["source_policy"]["paths"] = sorted(
             (set(registry["source_policy"]["paths"])
              - {"modsecurity-core/src/new_member.rs", "modsecurity-core/src/new_other.rs"})
-            | {"tests/cargo-test.rs"}
+            | {"modsecurity-rs/tests/obsolete_script.rs"}
         )
         value["connector_source_paths"] = list(registry["source_policy"]["paths"])
         size = len(value["source_bindings"]) + len(value["connector_source_paths"])
@@ -186,7 +186,7 @@ class InventoryBindingsMaintenanceTests(unittest.TestCase):
                 maintenance.main(["--inventory", RUST_INVENTORY, "--apply"]), 0
             )
         value = json.loads(path.read_bytes())
-        registry["source_policy"]["paths"].remove("tests/cargo-test.rs")
+        registry["source_policy"]["paths"].remove("modsecurity-rs/tests/obsolete_script.rs")
         registry["source_policy"]["paths"].extend(
             ("modsecurity-core/src/new_member.rs", "modsecurity-core/src/new_other.rs")
         )
@@ -252,7 +252,7 @@ class InventoryBindingsMaintenanceTests(unittest.TestCase):
             _, path, value, registry_path, registry = self.membership_fixture(root)
             registry["source_policy"]["paths"] = [
                 name for name in value["connector_source_paths"]
-                if name != "tests/cargo-test.rs"
+                if name != "modsecurity-rs/tests/obsolete_script.rs"
             ]
             registry_path.write_text(json.dumps(registry) + "\n")
             self.assertEqual(self.membership_main(root, apply=True)[0], 0)
@@ -307,7 +307,7 @@ class InventoryBindingsMaintenanceTests(unittest.TestCase):
                 (("source_policy", "paths"), paths + [paths[0]]),
                 (("source_policy", "paths"), paths + ["../outside.rs"]),
                 (("source_policy", "paths"), paths + ["foreign/source.rs"]),
-                (("source_policy", "paths"), paths + ["tests/unit.py"]),
+                (("source_policy", "paths"), paths + ["ci/checks/security/check-workflow-fixture.sh"]),
                 (("source_policy", "paths"), [p for p in paths if p != "Cargo.toml"]),
                 (("source_policy", "scopes"), ["foreign"]),
                 (("source_policy", "workspace_members"), ["foreign"]),
@@ -355,7 +355,7 @@ class InventoryBindingsMaintenanceTests(unittest.TestCase):
             root = Path(temporary)
             _, path, _, registry_path, registry = self.membership_fixture(root)
             registry["source_policy"]["paths"].extend(
-                "tests/" + str(index) + "a" * 10000 + ".rs" for index in range(30)
+                "modsecurity-rs/tests/" + str(index) + "a" * 10000 + ".rs" for index in range(30)
             )
             registry_path.write_text(json.dumps(registry) + "\n")
             before = path.read_bytes()

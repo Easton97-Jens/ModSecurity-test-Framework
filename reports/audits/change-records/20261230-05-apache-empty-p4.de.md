@@ -384,3 +384,29 @@ Setupfehler. Exakte lokale info/exclude-Einträge für diese acht Markdownpläne
 ergeben einen sauberen kanonischen Status; keine Produktguards oder
 Produktquellausschlüsse wurden geändert. Dies ist ein lokaler RED-Checkpoint;
 Bereichskorrektur und nachfolgender GREEN des committeten Paars stehen aus.
+
+### Leerer Root-Bereich: GREEN und unveränderte Quellguards
+
+Auf den lokalen RED-Checkpoint bf45a07a folgt die minimale Korrektur der
+festen Policy: nur Root `tests` aus PRODUCT_SCOPES und passender Registryliste
+entfernen. Alle35Guardfunktions-ASTs bleiben unverändert. Verzeichnis-,
+Quellsuche-, authentifizierte Mitgliedschafts-, Eigentums- und Zusatzquellen-
+prüfungen bleiben wirksam; neue tests/*.rs sind im physischen und committeten
+Baum weiterhin unregistriert. Die unabhängige funktionale Gegenprüfung findet
+keinen konkreten Fehler. Dieselbe neue Snapshotregression besteht jetzt und
+bestätigt die Zusatzquellenablehnung.
+
+Neue Autorenfixtures modellieren tote Produkttests unter dem erhaltenen
+Bereich `modsecurity-rs/tests/`. Mitgliedschafts-/Auswahlassertions bleiben;
+der Größenvektor überschreitet weiter das expandierte Budget, und der
+Eigentumskollisionsvektor nutzt weiter ein Framework-Binding in zulässigem
+Bereich. Die dreizehn ursprünglichen Methoden/Helper bleiben AST-identisch.
+Autor4db758a0 ist unverändert; seine frühere220/235Zeilenmessung behält ihre
+exakte frühere Testidentität. Die aktuelle gesamte Auswahl besteht47Tests
+mit0Errors/Failures/Skips:22Wartungs-,17Infrastruktur-,7Zulassungs- und
+1kanonischer Test. Ruff besteht für alle fünf geänderten Pythondateien;
+offizielle Default-/Rust- und Archivautoren bestehen mit Apply/Check.
+Verfügbarkeit beträgt jetzt9875Definitionen/744Quellen, nativeSources87.
+Default bleibt70Selektoren/92Fälle; Rust behält13+1Zeilen mit311+124Quellen.
+Die tatsächliche CLI-Prüfung des neuen committeten Paars folgt nach diesem
+Quellcheckpoint.

@@ -9,8 +9,7 @@
       "modsecurity-connectors",
       "ci",
       ".github/workflows",
-      "scripts",
-      "tests"
+      "scripts"
     ],
     "required_files": [
       "Cargo.toml",
