@@ -63,7 +63,7 @@ LOCKED_ACTION_USE = re.compile(
     r"(?P<prefix>uses:\s+[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?@)"
     r"(?P<sha>[a-f0-9]{40})(?:\s+#\s*v[^\n]+)?"
 )
-SUBMODULE_PUBLISHER_NORMALIZED_SHA256 = "246cd41822c306d95641ba2e1d475d14b7c2830a3c72ba970b2286f71c78cc23"
+SUBMODULE_PUBLISHER_NORMALIZED_SHA256 = "1b209fced331b648ab3f0e06f09b5fe880e901798af88edd5b1df6551e9b4ed2"
 # Reviewed PR #628 route and immutable-baseline scripts, normalized for layout.
 SUBMODULE_ROUTE_SCRIPT_SHA256 = "9f51e14a6c1216d77a010a34ea28f9a71568f3ac4efa33581ff2aa192453a8bf"
 SUBMODULE_PARENT_CAPTURE_SHA256 = "1f827c87e9711458ad9cff57a637d91387a712b856f3f402cf0ae5fa8c3a56a9"
@@ -458,36 +458,21 @@ def readonly_submodule_validator_errors(validator: str) -> list[str]:
         if term in validator:
             errors.append(f"workflow must delegate {term!r} exclusively to the namespace helper")
 
-    # Only the sealed, fixed data projection may be handed back to the runner.
-    # The source tree and candidate-owned outputs never receive recursive chown.
-    projection_assignment = 'artifact_root="$RUNNER_TEMP/submodule-documents-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"'
-    projection_seal = " ".join((
-        "sudo -n python3 -I ci/tools/submodule-document-projection.py seal",
-        '--projection-root "$VALIDATION_WRITE_ROOT/external/submodule-docs"',
-        '--artifact-root "$artifact_root"',
-        '--parent-sha "$EXPECTED_PARENT_HEAD"',
-        '--candidate-sha "$CANDIDATE_SHA"',
-        '--run-id "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"',
-    ))
-    projection_chown = 'sudo -n chown -R "$(id -u):$(id -g)" "$artifact_root"'
-    seal_step = validator.partition("- name: Seal verified submodule document projection")[2].partition(
-        "- name: Upload verified submodule document data"
-    )[0]
-    seal_without_comments = re.sub(r"(?m)^[ \t]*#.*$", "", seal_step)
-    sealed_handoff = normalize_shell_script(seal_without_comments)
-    expected_handoff = " ".join((projection_assignment, projection_seal, projection_chown))
-    if (expected_handoff not in sealed_handoff
-            or normalized.count(projection_chown) != 1
-            or re.search(r"\bchown[ \t]+-R\b", normalized.replace(projection_chown, ""))
-            or len(re.findall(r"(?m)^[ \t]*artifact_root=", validator)) != 1):
-        errors.append("recursive ownership handoff must target only the freshly sealed fixed document projection")
-    result_gate_index = normalized.find('test "$CANDIDATE_RESULT" = success')
-    seal_index = normalized.find(projection_seal)
-    handoff_index = normalized.find(projection_chown)
-    upload_index = normalized.find("- name: Upload verified submodule document data")
-    if min(result_gate_index, seal_index, handoff_index, upload_index) < 0 or not (
-            result_gate_index < seal_index < handoff_index < upload_index):
-        errors.append("document ownership handoff must follow candidate success and sealing, before upload")
+    # The retired document projection has no producer in this workflow.
+    # Reintroducing it must not permit any recursive ownership handoff.
+    if re.search(r"\bchown[ \t]+-R\b", normalized):
+        errors.append("validator must not recursively change ownership")
+    for term in (
+        "submodule-document-projection.py",
+        "submodule-documents-",
+        "submodule-docs",
+        '"$artifact_root"',
+        "artifact_root=",
+        "Seal verified submodule document projection",
+        "Upload verified submodule document data",
+    ):
+        if term in validator:
+            errors.append(f"validator must not restore retired document projection {term!r}")
 
     namespace_count = normalized.count(READONLY_SUBMODULE_NAMESPACE_CALL)
     if namespace_count != 1:
@@ -3551,21 +3536,25 @@ namespace_status=0
                 "--cleanup-disabled",
             ),
             "ownership handoff targets source instead of sealed data": (
-                'sudo -n chown -R "$(id -u):$(id -g)" "$artifact_root"',
-                'sudo -n chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"',
+                '          test "$CANDIDATE_RESULT" = success\n',
+                '          test "$CANDIDATE_RESULT" = success\n'
+                '          sudo -n chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"\n',
             ),
             "ownership handoff runs before sealing": (
-                'sudo -n python3 -I ci/tools/submodule-document-projection.py seal',
-                'sudo -n chown -R "$(id -u):$(id -g)" "$artifact_root"\n'
-                '          sudo -n python3 -I ci/tools/submodule-document-projection.py seal',
+                '          test "$CANDIDATE_RESULT" = success\n',
+                '          test "$CANDIDATE_RESULT" = success\n'
+                '          sudo -n chown -R "$(id -u):$(id -g)" "$artifact_root"\n'
+                '          sudo -n python3 -I ci/tools/submodule-document-projection.py seal\n',
             ),
             "document sealing is bypassed": (
-                'sudo -n python3 -I ci/tools/submodule-document-projection.py seal',
-                'sudo -n python3 -I ci/tools/submodule-document-projection.py seal-bypassed',
+                '          test "$CANDIDATE_RESULT" = success\n',
+                '          test "$CANDIDATE_RESULT" = success\n'
+                '          sudo -n python3 -I ci/tools/submodule-document-projection.py seal-bypassed\n',
             ),
             "ownership handoff accepts an uncontrolled artifact root": (
-                'artifact_root="$RUNNER_TEMP/submodule-documents-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"',
-                'artifact_root="$GITHUB_WORKSPACE"',
+                '          test "$CANDIDATE_RESULT" = success\n',
+                '          test "$CANDIDATE_RESULT" = success\n'
+                '          artifact_root="$GITHUB_WORKSPACE"\n',
             ),
             "workflow regains ACL mutation": (
                 "printf 'write_root=%s\\n' \"$write_root\" >> \"$GITHUB_OUTPUT\"",
@@ -3918,7 +3907,8 @@ namespace_status=0
         first_proof = publisher.index("--verify-primary")
         staged_proof = publisher.rindex("--verify-primary")
         staging = publisher.index('git -c core.hooksPath=/dev/null add --')
-        self.assertLess(publisher.index("python3 scripts/generate_compiler_guides.py"), first_proof)
+        self.assertLess(publisher.index("python3 ci/tools/sync-framework-component-versions.py"), first_proof)
+        self.assertLess(publisher.index('--expected-parent-framework-sha "$CANDIDATE_SHA"'), first_proof)
         self.assertLess(first_proof, staging)
         self.assertLess(staging, staged_proof)
         self.assertLess(staged_proof, publisher.index('git write-tree'))
@@ -3939,16 +3929,40 @@ namespace_status=0
             publisher.index('--expected-parent-framework-sha "$CANDIDATE_SHA"'),
         )
         self.assertEqual(publisher.count("ci/tooling/project-versions.lock.json"), 3)
-        self.assertEqual(publisher.count(".github/workflows/test-connectors-with-crs-no-mrts.yml"), 3)
+        self.assertEqual(publisher.count(".github/workflows/lint.yml"), 3)
+        self.assertNotIn(".github/workflows/test-connectors-with-crs-no-mrts.yml", publisher)
         self.assertNotIn("tests/test_ci_security_workflows.py", publisher)
         candidate_root = '--candidate-framework-root "$GITHUB_WORKSPACE/$SUBMODULE_PATH"'
         self.assertEqual(publisher.count(candidate_root), 2)
         self.assertEqual(validator.count(candidate_root), 1)
-        self.assertIn("python3 scripts/generate_compiler_guides.py", publisher)
-        self.assertGreaterEqual(publisher.count("scripts/generate_compiler_guides.py"), 3)
+        self.assertNotIn("scripts/generate_compiler_guides.py", publisher)
         self.assertNotIn("tests/test_compiler_guides.py", publisher)
         self.assertNotIn("tests/test_prepare_runtime_components.py", publisher)
-        self.assertIn("docs/build/compilers/lighttpd.de.md", publisher)
+        self.assertNotIn("docs/build/compilers/", publisher)
+        self.assertNotIn("examples/apache/", publisher)
+        production_paths = (
+            "connectors/envoy/config/envoy-ext-proc-versions.env",
+            "connectors/lighttpd/lighttpd-version.contract",
+            "connectors/lighttpd/SOURCE_MAP.json",
+            "connectors/haproxy/htx-overlay/version-contract.json",
+            "ci/tooling/project-versions.lock.json",
+            ".github/workflows/lint.yml",
+        )
+        allowed_paths = publisher.partition("          require_only_allowed_update_paths() {")[2].partition(
+            "\n          }"
+        )[0]
+        self.assertEqual(
+            tuple(re.findall(r"(?m)^\s*-e\s+(\S+)", allowed_paths)),
+            ('"$SUBMODULE_PATH"', *production_paths),
+        )
+        raw_paths = publisher.partition("          require_expected_update_raw() {")[2].partition(
+            "\n          }"
+        )[0]
+        self.assertEqual(tuple(re.findall(r'\$6 == "([^"]+)"', raw_paths)), production_paths)
+        staged_paths = publisher.partition('git -c core.hooksPath=/dev/null add --')[2].partition(
+            "\n\n"
+        )[0]
+        self.assertEqual(tuple(staged_paths.replace("\\", "").split()), production_paths)
         self.assertIn('git -c core.hooksPath=/dev/null add --', publisher)
         self.assertNotIn("git add .", publisher)
         self.assertNotIn("git add -A", publisher)
