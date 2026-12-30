@@ -56,6 +56,10 @@ auf einem Kernel-Readonly-Dateisystem liegt und ihre UID der des ausgewählten
 Readonly-Checkout-Owners entspricht. Bestehende Root-/aktuelle-UID-Ausnahmen,
 Modusprüfungen und Quellsnapshots bleiben erhalten.
 
+Die Eigentümerabfrage verwendet den bereits zugelassenen Verzeichnisdeskriptor.
+Git- und Quellleser validieren und öffnen ihre ausgewählten Wurzeln vor dieser
+Abfrage; die Hilfsfunktion wählt oder öffnet keinen zusätzlichen Pfad.
+
 Die Fixture folgt der bestehenden `ON_DEMAND_TESTS`/`load_tests`-Auswahlkonvention.
 Explizite Ausführung erfordert Root in einem privaten Mountnamespace;
 fehlende Voraussetzungen lösen `PermissionError` mit `BLOCKED` aus. Eine
@@ -89,6 +93,7 @@ Die Evidenz gehört zur aktuellen Aufgabe
 | Bestehende fokussierte Unit-Auswahl | 0 | 22 vorhandene Tests PASS. | Root-Unit-Beleg |
 | Vollständige Integrations-/Zulassungsmodulauswahl | 1 | 54 PASS; Test zum aufgezeichneten Paar bricht vor Ausführung wegen fehlender CONNECTOR_REVISION ab. | Aktuelle Testausgabe |
 | Ruff über die drei geänderten Quell-/Testdateien | 0 | Drei Dateien PASS. | Root-Lint-Beleg |
+| Finale deskriptorgebundene Mount- und Kontextguards | 0 | 20 PASS: vier Kernel-Mount-Regressionen und 16 vorhandene Guards. | Aktuelle Aufgabenausführung |
 | Kanonische Rust-Binding- und Archivprüfungen | 0 | Beide stimmen mit ihren aktuellen Quelleingaben überein. | Aktuelle Autorenprüfungen |
 | make check-documentation | 0 | Alle fünf Dokumentationskomponenten PASS. | Aktuelle Dokumentationsprüfung |
 

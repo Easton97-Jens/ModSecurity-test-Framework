@@ -249,7 +249,11 @@ def _read(root: Path, relative: str) -> tuple[bytes, os.stat_result]:
             owner_allowed = before.st_uid in {0, os.geteuid()}
             if not owner_allowed and os.fstatvfs(stream.fileno()).f_flag & os.ST_RDONLY:
                 from . import connector_integration as integration
-                owner_allowed = before.st_uid == integration.readonly_checkout_owner(root)
+                source_directory = _directory(integration.physical_directory(root))
+                try:
+                    owner_allowed = before.st_uid == integration._readonly_directory_owner(source_directory)
+                finally:
+                    os.close(source_directory)
             if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or
                     not owner_allowed or before.st_mode & 0o022 or
                     before.st_size > MAX_SOURCE_BYTES):
