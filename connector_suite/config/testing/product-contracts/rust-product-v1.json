@@ -357,8 +357,7 @@
       "scripts/select-python-update-pr.py",
       "scripts/update-python-version.py",
       "scripts/version_updater_common.py",
-      "sonar-project.properties",
-      "tests/cargo-test.rs"
+      "sonar-project.properties"
     ]
   },
   "required_core_case_ids": [

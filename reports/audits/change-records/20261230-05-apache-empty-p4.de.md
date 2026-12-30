@@ -301,7 +301,7 @@ Evidenz behält ihr ursprüngliches Paar und ihren Umfang. Root verantwortet
 aktuelle Autoren, Dokumentation, Git/Lieferung und CI. Status IN_PROGRESS,
 vollständige Abnahme 0/9.
 
-## Rust-Quellmitgliedschaft: RED-Checkpoint
+### Rust-Quellmitgliedschaft: RED-Checkpoint
 
 Das nächste Framework-Inkrement macht geprüfte Änderungen der Parent-Quellliste
 über den vorhandenen offiziellen Autor ableitbar. Normale Pflege bleibt
@@ -324,3 +324,40 @@ Ruff und Diffprüfungen bestehen. Implementierung, GREEN, aktuelle
 Quellzulassung und Lieferung dieses Features stehen an diesem absichtlich
 lokalen Test-first-Checkpoint noch aus. Hier ändern sich keine generierten
 Metadaten, Produktquellen, Gitlinks, Pins oder MRTS-Dateien.
+
+### Rust-Quellmitgliedschaft und tote Referenz: GREEN
+
+Der absichtlich lokale RED-Checkpoint ist `4ee1fee7`. Dieselben eingefrorenen22
+Tests bestehen jetzt mit0 Failures/Errors/Skips; Testbytes bleiben05d5d0b2.
+Roots unabhängige begrenzte Standardbibliotheksmessung besteht22Tests und
+erfasst220/235 ausführbare Autorzeilen (93,617%, Zeilen-, keine Zweigabdeckung).
+Der erste Coverage-Helper führte22GREEN aus, scheiterte bei der Nennerermittlung
+aber an einer künstlichen None-Zeile von Python3.15; daraus folgt keine
+Coveragezahl. Der korrigierte getrennte Lauf erhält seine Zähler und besteht.
+Keine Coverage-Abhängigkeit wurde installiert.
+
+Neues `--refresh-rust-membership` ist auf das kanonische Rustinventar begrenzt.
+Es validiert alte Struktur/Partition, verlangt die vollständige alte Quellunion
+in jeder Zeile, validiert die geschlossene kanonische Registry, leitet Pfade/
+Indizes mechanisch ab und prüft das Ergebnis erneut. Normale/Standardpflege
+bleibt Digest-only; atomare Ersetzung und acht bestehende Funktions-ASTs
+bleiben erhalten. Die unabhängige funktionale Prüfung von Autor4db758a0 findet
+keinen zusätzlichen konkreten Fehler; kein Quellzulassungs-Guard ist gelockert.
+
+Framework entfernt ausschließlich `tests/cargo-test.rs` aus den deklarativen
+Produktpfaden, abgestimmt auf die getrennt verantwortete Parent-Entfernung.
+Der Infrastrukturkatalog erhält Gleichheits-/Vollständigkeitsassertions und
+aktualisiert nur312→311Parentpfade sowie436→435Vollzeilenindizes;124 Framework-
+Bindings und14Zeilen bleiben. Die gewöhnliche Digestliste der CLI behält ihre
+Bedeutung; reine Mitgliedschaftsdrift wird separat als SOURCE_MEMBERSHIP_DRIFT
+gemeldet. Tool und Autorenablauf sind im bestehenden EN/DE-Test-Suite-Paar
+dokumentiert. Offizielle Default-/Rustautoren sowie Archivautor bestehen jeweils mit
+Apply/Check. Die abgeleitete Union beträgt311+124 über13Core- und1Spezialisten-
+zeile; Default bleibt70Selektoren/92Fälle. Das Archiv enthält9874verfügbare
+Definitionen/744Quellen und87native Quellen;11neue Wartungsmethoden ergänzen
+Verfügbarkeit, keine automatische Ausführung. Nach tatsächlicher Entfernung
+bestehen39Wartungs-/Infrastrukturtests mit0Skips; Ruff besteht für alle3
+geänderten Pythondateien. Dokumentationsprüfungen und tatsächliche Zulassung
+des committeten Quellpaars folgen noch; kein neuer nativer Hostnachweis wird
+behauptet. Die deklarative Registry behält ihre Formatierung und verliert
+nur den veralteten letzten Pfad mit notwendiger Kommaanpassung.

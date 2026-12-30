@@ -291,7 +291,7 @@ unproved actual Traefik/productive middleware/full-profile acceptance.
 Apache evidence retains its original source pair and scope. Root owns current
 authors, documentation, Git/delivery and CI. Status IN_PROGRESS, full acceptance 0/9.
 
-## Rust membership authoring: RED checkpoint
+### Rust membership authoring: RED checkpoint
 
 The next Framework increment makes reviewed Parent source-list changes
 derivable through the existing official author. Normal maintenance must stay
@@ -311,3 +311,38 @@ is retained as NOT_RUN and provides no behavioral proof. Ruff and diff checks
 pass. Implementation, GREEN, current-source admission and delivery of this
 feature remain pending at this intentionally local test-first checkpoint.
 No generated metadata, product source, gitlink, pin or MRTS file changes here.
+
+### Rust membership authoring and orphan retirement: GREEN
+
+The intentionally local RED checkpoint is `4ee1fee7`. The same frozen22
+tests now pass with0 failures/errors/skips; test bytes remain05d5d0b2. Root's
+independent restricted stdlib measurement passes22 and covers220/235 executable
+author lines (93.617%, line coverage, not branch coverage). The first coverage
+harness completed22GREEN but its denominator failed on a Python3.15 artificial
+None line; it supplies no coverage result. The corrected separate run retains
+its counts and passes. No coverage dependency was installed.
+
+New `--refresh-rust-membership` is restricted to the canonical Rust inventory.
+It validates the original schema/partition, requires every old row's complete
+source union, validates the closed canonical registry, derives paths/ordinals
+mechanically and revalidates the output. Normal/default maintenance stays
+digest-only; the existing atomic replacement and eight existing function ASTs
+remain unchanged. Independent functional review of author4db758a0 finds no
+additional concrete defect; no source-admission guard was relaxed.
+
+Framework removes only `tests/cargo-test.rs` from declarative product paths in
+coordination with its separately owned Parent removal. The infrastructure
+catalogue retains its equality/completeness assertions and updates only312→311
+Parent paths and436→435 full-row indices;124 Framework bindings and14rows
+remain. The CLI's ordinary digest list keeps its previous meaning; pure
+membership drift has a separate SOURCE_MEMBERSHIP_DRIFT report. The tool and
+this authoring workflow are documented in the existing EN/DE test-suite pair.
+Official default/Rust author apply/check and archive apply/check now pass.
+The derived closure is311+124 across13core+1specialist rows; Default stays
+70selectors/92cases. The archive has9874available definitions/744sources and
+87native sources;11new maintenance methods add availability, not automatic
+execution. After actual removal39maintenance/infrastructure tests pass with
+0skips, and Ruff passes for all3changed Pythonfiles. Documentation checks and
+actual committed source-pair admission are next; no new native host result is
+claimed. The declarative registry retains its original formatting and loses
+only the obsolete final path plus its required comma separator.

@@ -1,8 +1,11 @@
-"""Review or refresh only existing Framework schema-4/5 source digest slots.
+"""Review Framework source digests and explicitly derive Rust source membership.
 
 Run with explicit TEST_ROOT and the Framework package on PYTHONPATH. The default
 is --check; --apply is an explicit local maintenance write, never activation.
 --inventory selects only canonical legacy or Rust metadata, never execution.
+Normal maintenance refreshes only existing digest slots. The Rust-only opt-in
+--refresh-rust-membership derives product paths and complete row ordinals from
+its canonical reviewed registry, without reading or activating a product tree.
 """
 from __future__ import annotations
 
@@ -128,17 +131,69 @@ def _refresh_inventory_bindings(root, pool, mapping):
     return changes
 
 
-def planned(root: Path, *, inventory_path=INVENTORY):
+def _rust_membership_paths(root):
+    products = inventory.products
+    registry = products._json(inventory._read_regular_source(root, products.CONTRACT_PATH))
+    products._keys(registry, {"schema_version", "product_contract_id", "inventory_path",
+                              "source_policy", "required_core_case_ids",
+                              "allowed_specialist_case_ids", "original_vector"}, "product contract")
+    if (type(registry["schema_version"]) is not int or registry["schema_version"] != 1
+            or registry["product_contract_id"] != products.RUST_CONTRACT
+            or registry["inventory_path"] != products.RUST_INVENTORY_PATH):
+        raise ValueError("membership requires the canonical Rust product registry")
+    policy = registry["source_policy"]
+    products._keys(policy, {"scopes", "required_files", "workspace_members",
+                            "expected_absent", "paths"}, "source policy")
+    for key, approved in (("scopes", products.PRODUCT_SCOPES),
+                          ("required_files", products.REQUIRED_FILES),
+                          ("workspace_members", products.WORKSPACE_MEMBERS),
+                          ("expected_absent", products.ABSENT_CARGO_CONFIGS)):
+        if products._paths(policy[key], key) != approved:
+            raise ValueError("membership differs from the closed Rust source policy: " + key)
+    names = products._paths(policy["paths"], "product sources")
+    if (set(products.REQUIRED_FILES) - set(names)
+            or any(sum(products._under(name, scope) for scope in products.PRODUCT_SCOPES)
+                   + (name in products.REQUIRED_FILES) != 1 for name in names)):
+        raise ValueError("membership source ownership is missing, ambiguous or outside approved scopes")
+    if (registry["required_core_case_ids"] != list(products.CORE_CASES)
+            or registry["allowed_specialist_case_ids"] != list(products.SPECIALIST_CASES)
+            or registry["original_vector"] != {"path": products.VECTOR_PATH,
+                                               "sha256": products.VECTOR_SHA256}):
+        raise ValueError("membership requires the unchanged closed Rust cases and original vector")
+    return list(names)
+
+
+def _refresh_rust_membership(root, value):
+    count = len(value["source_bindings"]) + len(value["connector_source_paths"])
+    complete = set(range(count))
+    rows = value["executions"] + value["offline_unit_exceptions"]
+    if any(set(row["sources"]) != complete for row in rows):
+        raise ValueError("membership refresh requires every existing row's complete source union")
+    names = _rust_membership_paths(root)
+    if names == value["connector_source_paths"]:
+        return False
+    value["connector_source_paths"] = names
+    references = list(range(len(value["source_bindings"]) + len(names)))
+    for row in rows:
+        row["sources"] = list(references)
+    _validate_maintenance_inventory(value, inventory.products.RUST_CONTRACT)
+    return True
+
+
+def planned(root: Path, *, inventory_path=INVENTORY, refresh_rust_membership=False):
     product_contract_id = _inventory_product_contract(inventory_path)
+    if refresh_rust_membership and product_contract_id != inventory.products.RUST_CONTRACT:
+        raise ValueError("membership refresh requires the explicitly selected canonical Rust inventory")
     original = inventory._read_regular_source(root, inventory_path)
     value = decode(original)
     pool = _validate_maintenance_inventory(value, product_contract_id)
+    membership_changed = refresh_rust_membership and _refresh_rust_membership(root, value)
     mapping = _maintenance_source_map(root)
     changes = _refresh_inventory_bindings(root, pool, mapping)
     updated = (json.dumps(value, separators=(",", ":"), ensure_ascii=False) + "\n").encode()
     if len(updated) > LIMIT:
         raise ValueError("updated inventory exceeds 2 MiB")
-    return original, updated if changes else original, changes
+    return original, updated if changes or membership_changed else original, changes
 
 
 def atomic_write(root: Path, original: bytes, updated: bytes, *, inventory_path=INVENTORY):
@@ -187,25 +242,33 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--inventory", choices=AUTHORING_INVENTORIES, default=INVENTORY,
                         help="canonical metadata file to maintain; legacy is the default")
+    parser.add_argument("--refresh-rust-membership", action="store_true",
+                        help="derive complete Rust source rows from its canonical registry; Rust only")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--apply", action="store_true")
     args = parser.parse_args(argv)
     try:
         root = test_root()
-        original, updated, changes = planned(root, inventory_path=args.inventory)
+        original, updated, changes = planned(
+            root, inventory_path=args.inventory, refresh_rust_membership=args.refresh_rust_membership
+        )
+        if (args.refresh_rust_membership and decode(original)["connector_source_paths"]
+                != decode(updated)["connector_source_paths"]):
+            print("SOURCE_MEMBERSHIP_DRIFT " + inventory.products.CONTRACT_PATH)
         for path in changes:
             print("SOURCE_DIGEST_DRIFT " + path)
-        if changes and args.apply:
+        drift = updated != original
+        if drift and args.apply:
             atomic_write(root, original, updated, inventory_path=args.inventory)
-        if changes and args.apply:
+        if drift and args.apply:
             status = "UPDATED"
-        elif changes:
+        elif drift:
             status = "DRIFT"
         else:
             status = "VERIFIED"
         print("INVENTORY_BINDINGS_" + status)
-        return 1 if changes and not args.apply else 0
+        return 1 if drift and not args.apply else 0
     except (OSError, ValueError) as error:
         print("INVENTORY_BINDINGS_REJECTED: " + str(error), file=sys.stderr)
         return 2

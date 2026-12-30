@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "cc32b67cc39e35c33aa0b4b40d8b411de1f6e2937ef38641d2fa9eb89138eaab",
+  "inventory_sha256": "d9f6b97611725d977ee5edb664eef5cc33fb39e0803a155fa09cbea41866b3bd",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -812,7 +812,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9863,
+  "on_demand_definition_count": 9874,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6816,6 +6816,17 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_inventory_bindings_maintenance.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_check_reports_registry_drift_without_writing",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_apply_reindexes_only_sources_and_is_idempotent",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_removal_shrinks_each_complete_row",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_rejects_partially_bound_core_or_specialist_row",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_rejects_legacy_maintenance",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_rejects_invalid_registry_contract_or_ownership",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_requires_regular_present_and_unique_json_registry",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_rejects_oversized_expanded_source_rows",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_keeps_atomic_concurrent_replacement_guard",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_cli_flag_performs_actual_roundtrip",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_ordinary_rust_apply_does_not_consult_membership_registry",
         "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_explicit_rust_authoring_refreshes_only_existing_digest_slots",
         "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_default_and_explicit_legacy_ignore_an_unrelated_rust_inventory",
         "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_only_exact_canonical_authoring_paths_are_admitted_before_io",
@@ -6829,7 +6840,7 @@
         "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_invalid_index_rejects_before_write"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_inventory_bindings_maintenance.py",
-      "source_sha256": "bec20f7b2555c8cd69754bbffc9ed90dc9d253265610ba25fdecb8b633958fba"
+      "source_sha256": "05d5d0b2af2641203c9b723ecea395f6f05e0d7c7c4df38eb039bdf5cc50b3f3"
     },
     {
       "contains_selected_definitions": [],
@@ -13962,7 +13973,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_supply_receipt_requires_exactly_one_started_method_without_skips_or_expected_failure"
       ],
       "source": "framework/tests/connector_adapter/test_rust_infrastructure_catalogue.py",
-      "source_sha256": "dfd4aebc3de665fa3ed1edd95803bff77233d1f5e5109057c5503d6ff90f5f5a"
+      "source_sha256": "baed496fff821592d28ecd1cc33cab4083c4d173fed71e38ae13efb011f1422b"
     },
     {
       "contains_selected_definitions": [],

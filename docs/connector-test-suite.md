@@ -97,6 +97,22 @@ the Rust partition, and atomically replaces only the selected canonical file.
 This option neither selects an execution inventory nor bypasses committed-source
 admission; the maintained metadata must still be committed and authenticated.
 
+For a reviewed Rust product-file addition or retirement, first edit only
+`source_policy.paths` in the canonical
+`connector_suite/config/testing/product-contracts/rust-product-v1.json`.
+Then explicitly request `--refresh-rust-membership` together with the Rust
+`--inventory` and `--check` or `--apply`. The author requires each existing
+core/specialist row to bind the complete old source union, copies the closed
+registry paths and derives the new schema-5 ordinals mechanically. It preserves
+Framework bindings, selectors, cases and partitions; partial old rows or an
+invalid registry are rejected. Check mode reports `SOURCE_MEMBERSHIP_DRIFT`
+without writing. Apply uses the same captured-original atomic replacement and
+is idempotent. Ordinary maintenance does not consult the membership registry.
+This Framework-only author neither reads nor authenticates a product tree;
+commit both repositories separately and verify the actual selected source pair
+through normal admission before treating the new combination as admitted.
+
+
 ### Prefer observed host behavior
 
 The retained No-CRS smoke selections use two-case allow/deny observations.
