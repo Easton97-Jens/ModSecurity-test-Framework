@@ -812,7 +812,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9875,
+  "on_demand_definition_count": 9878,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13815,6 +13815,9 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_parent_rust_workflows.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_sonar_scope_without_root_tests_keeps_crate_local_rust_tests",
+        "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_sonar_scope_verifier_rejects_missing_configured_source_directory",
+        "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_sonar_scope_verifier_rejects_rust_outside_three_retained_scopes",
         "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_sonar_uses_root_identity_official_signed_scanner_and_real_gate",
         "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_sonar_contract_rejects_wrong_project_host_secret_scope_and_signature",
         "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_all_current_parent_rust_sources_remain_in_sonar_scope",
@@ -13822,7 +13825,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_recorded_framework_contract_job_has_no_runtime_or_secret_authority"
       ],
       "source": "framework/tests/connector_adapter/test_parent_rust_workflows.py",
-      "source_sha256": "a29a1a7a556a8c97e50e978ec5f49e210099ba72dd3e2668755dc5f8ba2c914d"
+      "source_sha256": "7a15cc274b4541864c86fa9fe23978d2a518e3010c8f332c629ff203ac7a418c"
     },
     {
       "contains_selected_definitions": [],

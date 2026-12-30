@@ -425,3 +425,22 @@ AST-identical. Test SHA256
 No scanner or native job ran. Parent production changes and GREEN follow this
 local test-first checkpoint; terminal Quality Gate and every retained Rust
 source remain required.
+
+### Sonar configuration after Root test retirement
+
+Actual Parent109 CI run52767016253/job163321867376 verified the bound source
+then failed before analysis: sonar.tests referred to the removed Root tests
+directory. Remove only that obsolete property and the unused test-inclusions
+property, with matching strict workflow expectations. The same three source
+roots still contain all217tracked retained Rust files, including crate-local
+tests, with the same **/*.rs inclusion. The inline verifier now rejects a
+missing configured source directory and a new Root test outside those scopes.
+No coverage exclusion, source exclusion or scanner option is added; exact SHA,
+clean checkout, official signed scanner and terminal Quality Gate stay intact.
+
+Framework executes the real inline Python with a bounded read-only Git index
+fixture. Eight methods show RED(5previousPASS/3newassertions/0errors/skips)
+then GREEN8/0errors/skips; all eight method ASTs are preserved. Only the old
+helper's exact property-key set changes7→5. Ruff and diff checks pass. No local
+scanner runs; the ordinary next-head workflow remains the actual analysis and
+Quality Gate proof. Other failing current gates are not overridden.

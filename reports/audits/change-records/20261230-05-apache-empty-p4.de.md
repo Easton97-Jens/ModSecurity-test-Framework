@@ -449,3 +449,25 @@ Die zehn bisherigen Definitionen bleiben AST-identisch. Test-SHA256
 Kein Scanner oder nativer Job lief. Parent-Produktionsänderung und GREEN
 folgen nach diesem lokalen Test-first-Checkpoint; finales Quality Gate und
 alle verbliebenen Rustquellen bleiben vorgeschrieben.
+
+### Sonar-Konfiguration nach Root-Teststilllegung
+
+Der tatsächliche Parent109-CI-Lauf52767016253/Job163321867376 prüfte die
+gebundene Quelle und scheiterte danach vor der Analyse: sonar.tests verwies
+auf den entfernten Root-Testordner. Nur diese veraltete Property und die
+unbenutzte Test-Inclusions-Property werden mit den passenden strikten
+Workflow-Erwartungen entfernt. Dieselben drei Quellwurzeln enthalten weiterhin
+alle217getrackten Rustdateien einschließlich Crate-Tests mit gleichem
+**/*.rs-Einschluss. Der Inline-Verifier weist jetzt ein fehlendes konfiguriertes
+Quellverzeichnis sowie einen neuen Roottest außerhalb dieser Bereiche ab.
+Keine Coverage-/Quellausschlüsse oder Scanneroptionen kommen hinzu; exakter
+SHA, sauberer Checkout, offizieller signierter Scanner und finales Quality Gate
+bleiben erhalten.
+
+Framework führt echtes Inline-Python mit begrenzter lesender Gitindexfixture
+aus. Acht Methoden zeigen RED(5bisherigePASS/3neueAssertionsfehler/0Errors/Skips)
+und danach GREEN8/0Errors/Skips; alle acht Methoden-ASTs bleiben erhalten.
+Nur die exakte Property-Key-Menge im alten Helper ändert7→5. Ruff und
+Diffprüfungen bestehen. Kein lokaler Scanner läuft; der gewöhnliche Workflow
+des nächsten Heads bleibt der tatsächliche Analyse-/Quality-Gate-Nachweis.
+Andere fehlgeschlagene aktuelle Gates werden nicht übergangen.

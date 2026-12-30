@@ -62,9 +62,7 @@ def assert_sonar_contract(case, workflow, config):
             "sonar.organization",
             "sonar.host.url",
             "sonar.sources",
-            "sonar.tests",
             "sonar.inclusions",
-            "sonar.test.inclusions",
         },
     )
     case.assertNotIn("sonar.coverage.exclusions", config)
