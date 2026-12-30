@@ -24,11 +24,11 @@ def build(output: Path, include: Path) -> dict:
     obj = output / "apache-multipart-observer.o"
     library = output / "apache-multipart-observer.so"
     headers = [] if include == Path("/usr/include") else ["-isystem", str(include)]
-    command = ["rtk", "proxy", *shlex.split(os.environ.get("CXX", "c++")), "-std=c++17",
+    command = [*shlex.split(os.environ.get("CXX", "c++")), "-std=c++17",
                "-Wall", "-Wextra", "-Werror", "-fPIC", "-fno-lto", *headers,
                "-c", str(source), "-o", str(obj)]
     compilation = subprocess.run(command, capture_output=True, text=True, timeout=90)
-    link_command = ["rtk", "proxy", *shlex.split(os.environ.get("CXX", "c++")), "-shared",
+    link_command = [*shlex.split(os.environ.get("CXX", "c++")), "-shared",
                     str(obj), "-pthread", "-o", str(library)]
     linked = subprocess.run(link_command, capture_output=True, text=True, timeout=90) if compilation.returncode == 0 else None
     receipt = {"compile_command": command, "compile_exit": compilation.returncode,

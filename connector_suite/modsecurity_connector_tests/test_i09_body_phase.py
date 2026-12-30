@@ -22,7 +22,7 @@ from modsecurity_connector_tests.test_runtime_event_sink_failures import FUNCTIO
 
 ROOT = connector_root()
 PROFILES = (
-    "envoy-ext-authz", "traefik-forwardauth", "haproxy-spoe-spop",
+    "envoy-ext-authz", "traefik-forwardauth",
     "traefik-native-uds", "lighttpd-stock", "lighttpd-patched",
 )
 EXTRA_FUNCTIONS = (

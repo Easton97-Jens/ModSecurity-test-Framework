@@ -120,7 +120,7 @@ def mrts_gitlink(bindings):
     binding = bindings.get('/mnt/git-framework')
     if not binding:
         return None
-    result = subprocess.run(['rtk', 'proxy', 'git', '--git-dir=' + binding['source'], 'ls-tree', 'HEAD', 'tools/MRTS'], capture_output=True, text=True, check=False)
+    result = subprocess.run(['git', '--git-dir=' + binding['source'], 'ls-tree', 'HEAD', 'tools/MRTS'], capture_output=True, text=True, check=False)
     if result.returncode:
         return None
     parts = result.stdout.strip().split()

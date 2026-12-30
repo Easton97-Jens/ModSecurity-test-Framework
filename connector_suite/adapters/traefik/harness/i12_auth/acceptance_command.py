@@ -25,7 +25,7 @@ def validate_command(root, label, argv, seconds):
             raise ValueError('fixed readiness identity required')
     elif actual[10:]:
         raise ValueError('fixed target client required')
-    return ['rtk', 'proxy', *actual]
+    return [*actual]
 
 
 def wait_process(process, command, deadline, seconds):

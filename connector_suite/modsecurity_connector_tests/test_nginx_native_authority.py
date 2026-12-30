@@ -50,7 +50,7 @@ class AuthorityTests(unittest.TestCase):
 
     def git(self, root, *args):
         env = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
-        result = subprocess.run(["rtk", "proxy", "git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-C", str(root), *args], env=env, capture_output=True, check=True)
+        result = subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-C", str(root), *args], env=env, capture_output=True, check=True)
         return result.stdout.decode().strip()
 
     def pin(self, root, name, target):

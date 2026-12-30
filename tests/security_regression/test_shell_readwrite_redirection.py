@@ -11,8 +11,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = (
-    ROOT / "ci/fixtures/sonar-shell-readwrite-adjacent.sh",
-    ROOT / "ci/fixtures/sonar-shell-readwrite-spaced.sh",
+    ROOT / "ci/fixtures/shell-readwrite-adjacent.sh",
+    ROOT / "ci/fixtures/shell-readwrite-spaced.sh",
 )
 
 

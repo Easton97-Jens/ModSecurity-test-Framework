@@ -35,7 +35,6 @@ Important inherited owners include:
 - `PARENT-FRAMEWORK-ORCHESTRATION`
 - `PARENT-PYTHON-POLICY`
 - `PARENT-TESTING-AND-EVIDENCE`
-- `PARENT-SONARQUBE-POLICY`
 - `PARENT-DEFINITION-OF-DONE`
 
 ## Repository-native authority

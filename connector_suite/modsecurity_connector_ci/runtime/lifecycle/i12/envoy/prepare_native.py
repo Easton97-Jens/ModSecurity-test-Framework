@@ -167,6 +167,7 @@ def prepare_paths(args):
     env.update(PYTHONNOUSERSITE="1", PYTHONDONTWRITEBYTECODE="1",
                PIP_REQUIRE_VIRTUALENV="true", PIP_DISABLE_PIP_VERSION_CHECK="1")
     receipt = {"schema": "i12.envoy.native-build.v1", "host_launched": False,
+               "command_execution": "direct",
                "source_copy": str(source), "checks": [], "status": "in_progress"}
     parser = argparse.ArgumentParser(description=__doc__)
     if args.validate_existing:
@@ -193,7 +194,7 @@ class CommandRunner:
                        for check in receipt["checks"])
         if previous:
             label += "-retry-" + str(previous)
-        argv = ["rtk", "proxy", *map(str, command)]
+        argv = [*map(str, command)]
         started = time.time_ns()
         try:
             proc = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, timeout=timeout)
@@ -203,6 +204,7 @@ class CommandRunner:
         for name, data in (("stdout", stdout), ("stderr", stderr)):
             (out / (label + "." + name)).write_bytes(data)
         receipt["checks"].append({"label": label, "argv": argv, "cwd": str(cwd),
+            "command_execution": "direct",
             "start_ns": started, "finish_ns": time.time_ns(), "exit_code": code,
             "environment": {key: env[key] for key in (
                 "CGO_ENABLED", "CGO_CFLAGS", "CGO_LDFLAGS", "TMPDIR",
@@ -219,7 +221,7 @@ class CommandRunner:
 
 
 def validate_existing(args, source, out, receipt, env, run):
-    source_inventory.verify(source, receipt)
+    source_inventory.verify(source, receipt, allow_legacy_commands=True)
     module = source / MODULE_PATH
     if receipt["module_inputs"] != {name: sha(module / name) for name in (GO_MOD, GO_SUM)}:
         raise ValueError("existing build Go module input hash mismatch")

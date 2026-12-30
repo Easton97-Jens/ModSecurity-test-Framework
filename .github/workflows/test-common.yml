@@ -61,6 +61,8 @@ jobs:
       - name: Initialize runner temp paths
         run: |
           set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ModSecurity-conector-verified"
           {
             echo "VERIFIED_RUN_ROOT=$RUNNER_TEMP/ModSecurity-conector-verified"
             echo "XDG_STATE_HOME=$RUNNER_TEMP/state"
@@ -72,6 +74,106 @@ jobs:
           set -euo pipefail
           mapfile -t ci_python_files < <(find ci -type f -name '*.py' -print | sort)
           python3 -m py_compile tests/normalizers/*.py tests/runners/*.py "${ci_python_files[@]}"
+
+      - name: Install hash-locked CI dependency
+        run: bash ci/tools/install-hash-locked-ci-dependencies.sh
+
+      - name: Test Rust receipts and component evidence guards
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/connector_suite
+          ON_DEMAND_TESTS: "1"
+        run: >-
+          python3 -P -m unittest
+          tests.connector_adapter.test_rust_receipts
+          tests.connector_adapter.test_nginx_native_lane
+          tests.connector_adapter.test_nginx_h2_lane
+          tests.connector_adapter.test_apache_native_lane
+          tests.connector_adapter.test_apache_catalog_lane
+          tests.connector_adapter.test_traefik_mtp1_lane
+          tests.connector_adapter.test_envoy_native_lane
+          tests.connector_adapter.test_envoy_catalog_lane
+          tests.connector_adapter.test_envoy_worker_lane
+          tests.connector_adapter.test_traefik_wasm_api
+          tests.connector_adapter.test_traefik_wasm_mse1
+
+      - name: Test direct commands and authenticated fixture staging
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/connector_suite
+          ON_DEMAND_TESTS: "1"
+        run: |
+          set -euo pipefail
+          umask 077
+          guard_parent="$RUNNER_TEMP/direct-command-parent"
+          git -c protocol.file.allow=never clone --depth 1 --single-branch \
+            --branch rust --no-tags \
+            https://github.com/Easton97-Jens/ModSecurity-conector.git "$guard_parent"
+          export CONNECTOR_ROOT="$guard_parent"
+          CONNECTOR_REVISION="$(git -C "$guard_parent" rev-parse HEAD)"
+          FRAMEWORK_REVISION="$(git -C "$TEST_ROOT" rev-parse HEAD)"
+          export CONNECTOR_REVISION FRAMEWORK_REVISION
+          export I12_TEST_ROOT="$TMPDIR"
+          export CODEX_TEMP_ROOT="$TMPDIR"
+          export CODEX_PROJECT_STATE="$TMPDIR"
+          export TEST_STORAGE_ROOT="$TMPDIR"
+          printf 'Guard context: Parent rust@%s, Framework@%s; no host qualification\n' \
+            "$CONNECTOR_REVISION" "$FRAMEWORK_REVISION"
+          python3 -P -m unittest \
+            tests.connector_adapter.test_direct_command_execution \
+            tests.connector_adapter.test_direct_isolation_projection \
+            tests.connector_adapter.test_envoy_direct_isolation \
+            tests.connector_adapter.test_haproxy_htx_retirement \
+            tests.connector_adapter.test_haproxy_native_lane \
+            tests.connector_adapter.test_lighttpd_patched_native_lane \
+            tests.connector_adapter.test_lighttpd_stock_native_lane
+
+      - name: Test exact Rust product and Common admission guards
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/connector_suite
+          ON_DEMAND_TESTS: "1"
+          RUST_GUARD_PARENT_SHA: 659f7956bb239c467f4b0790c67ec5343a1ff471
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$RUST_GUARD_PARENT_SHA" =~ ^[a-f0-9]{40}$ ]]
+          guard_parent="$RUNNER_TEMP/rust-product-guard-parent"
+          test ! -e "$guard_parent" && test ! -L "$guard_parent"
+          GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=0 \
+            git -c protocol.file.allow=never init --quiet "$guard_parent"
+          GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=0 \
+            GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false \
+            git -C "$guard_parent" -c credential.helper= \
+            -c protocol.file.allow=never fetch --depth=1 --no-tags \
+            --no-recurse-submodules \
+            https://github.com/Easton97-Jens/ModSecurity-conector.git \
+            "$RUST_GUARD_PARENT_SHA"
+          git -C "$guard_parent" cat-file -e "${RUST_GUARD_PARENT_SHA}^{commit}"
+          git -C "$guard_parent" fsck --strict --connectivity-only
+          # Keep Git metadata private and materialize canonical source modes.
+          umask 022
+          git -C "$guard_parent" checkout --quiet --detach "$RUST_GUARD_PARENT_SHA"
+          test "$(git -C "$guard_parent" rev-parse HEAD)" = "$RUST_GUARD_PARENT_SHA"
+          test -z "$(git -C "$guard_parent" status --porcelain --untracked-files=all)"
+          FRAMEWORK_REVISION="$(git -C "$TEST_ROOT" rev-parse HEAD)"
+          test "$FRAMEWORK_REVISION" = "$GITHUB_SHA"
+          test -z "$(git -C "$TEST_ROOT" status --porcelain --untracked-files=all)"
+          export CONNECTOR_ROOT="$guard_parent"
+          export CONNECTOR_REVISION="$RUST_GUARD_PARENT_SHA"
+          export FRAMEWORK_REVISION
+          export I12_TEST_ROOT="$TMPDIR"
+          export CODEX_TEMP_ROOT="$TMPDIR"
+          export CODEX_PROJECT_STATE="$TMPDIR"
+          export TEST_STORAGE_ROOT="$TMPDIR"
+          printf 'Rust guard context: Parent@%s, Framework@%s; no Common or host execution\n' \
+            "$CONNECTOR_REVISION" "$FRAMEWORK_REVISION"
+          python3 -P -m unittest \
+            tests.connector_adapter.test_product_contract_admission \
+            tests.connector_adapter.test_common_rust_lane \
+            tests.connector_adapter.test_rust_common_integration \
+            tests.connector_adapter.test_common_source_binding \
+            tests.connector_adapter.test_parent_rust_workflows \
+            tests.connector_adapter.test_product_make_selection \
+            tests.connector_adapter.test_rust_infrastructure_catalogue \
+            tests.connector_adapter.test_rust_runtime_policy_contract
 
       - name: Check shared YAML materialization
         run: |

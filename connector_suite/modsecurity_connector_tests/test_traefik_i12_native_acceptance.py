@@ -314,7 +314,7 @@ class NativePrivateToolchainControls(unittest.TestCase):
             exec(selection, namespace)
             self.assertEqual(namespace['env'], allowed)
 
-    def test_transformed_environment_preserves_controller_rtk_lookup(self):
+    def test_transformed_environment_preserves_private_compiler_lookup(self):
         text = self.acceptance.instrument_private_toolchain(self.central_driver())
         start = text.index('    env.update(')
         end = text.index("    go_root = Path(env['GOROOT'])", start)
@@ -326,12 +326,8 @@ class NativePrivateToolchainControls(unittest.TestCase):
         self.assertEqual(environment['GO'], '/mnt/artifacts/toolchains/go1.27.2/bin/go')
         controller = self.root / 'controller'
         controller.mkdir()
-        proxy = controller / 'rtk'
-        proxy.write_text('#!/bin/sh\nexit 0\n')
-        proxy.chmod(0o700)
         lookup_path = environment['PATH'].replace('/mnt/artifacts/toolchains/go1.27.2', str(self.toolchain))
         lookup_path = lookup_path.replace('/opt/controller', str(controller))
-        self.assertEqual(shutil.which('rtk', path=lookup_path), str(proxy))
         self.assertEqual(shutil.which('go', path=lookup_path), str(self.toolchain / 'bin/go'))
 
     def test_runtime_receipt_requires_actual_version_root_and_hash(self):
@@ -1120,7 +1116,8 @@ func main() {
                 'http_terminator_send_started_ns': 18, 'http_terminator_sendall_returned_ns': 19,
                 'http_terminator_wire_bytes': 5, 'http_terminator_wire_sha256': hashlib.sha256(b'0\r\n\r\n').hexdigest()}
             measurement = {'client': {'wrapper_pid': 21, 'started_ns': 1, 'completed_ns': 31, 'exit_code': 0}}
-            before = {'processes': {'file-backend': {'pid': 22, 'proxy_pid': 21}}}
+            before = {'processes': {'file-backend': {'pid': 22, 'proxy_pid': 22,
+                'parent_pid': 21, 'launcher_parent_pid': 21}}}
             if mode == 'client':
                 row.update(actual_status=200, response_headers_latin1='HTTP/1.1 200 OK\r\nContent-Length: 4',
                     response_http_complete=True, response_http_framing='content-length')
@@ -1149,6 +1146,7 @@ func main() {
             self.assertFalse(result['native_file_api'])
             self.assertIsNone(result['native_eos'])
             mutations = [lambda value: value.update(pid=23),
+                lambda value: value['process'].update(ppid=23),
                 lambda value: value['file_source'].update(sha256='0' * 64),
                 lambda value: value['file_source']['close'].update(result=-1),
                 lambda value: value['http_chunks'][0].update(source_offset=1),
@@ -1277,13 +1275,13 @@ func main() {
         marker = str(fixtures / 'i12_file/run.py')
         self.assertEqual(list(map(str, argv[:3])), ['/usr/local/bin/python3', '-P', marker])
         self.assertEqual(execution['env']['PYTHONPATH'], str(fixtures / 'i12_file'))
-        process = subprocess.Popen(['rtk', 'proxy', *map(str, argv)], env=execution['env'],
+        process = subprocess.Popen([*map(str, argv)], env=execution['env'],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             listening = driver.file_backend_ready(process, marker, execution['evidence_root'], case['key'], port)
             actual_pid = bound.actual_pid(process, marker)
             self.assertEqual(actual_pid, listening['pid'])
-            self.assertNotEqual(actual_pid, process.pid)
+            self.assertEqual(actual_pid, process.pid)
             bound.snapshot('file-script', {'file-backend': (process, marker)})
             self.assertTrue(any(value.get('processes', {}).get('file-backend', {}).get('pid') == actual_pid
                                 for value in snapshots.values()))
@@ -1464,12 +1462,12 @@ int main(void) {
 }
 ''')
         binary = self.root / 'retained-sdk'
-        compiled = subprocess.run(['rtk', 'proxy', 'gcc', '-std=c17', '-Wall', '-Wextra', '-Werror',
+        compiled = subprocess.run(['gcc', '-std=c17', '-Wall', '-Wextra', '-Werror',
             '-pthread', str(source), '-lmodsecurity', '-o', str(binary)], capture_output=True, text=True)
         self.assertEqual(compiled.returncode, 0, compiled.stderr)
         with tempfile.TemporaryFile(dir=self.root) as trace:
             env = os.environ | {'I12_ACCEPTANCE_FAULT_FD': str(trace.fileno())}
-            result = subprocess.run(['rtk', 'proxy', str(binary)], env=env, pass_fds=(trace.fileno(),), capture_output=True, text=True)
+            result = subprocess.run([str(binary)], env=env, pass_fds=(trace.fileno(),), capture_output=True, text=True)
             trace.seek(0)
             rows = [json.loads(line) for line in trace.read().splitlines()]
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -1486,7 +1484,7 @@ int main(void) {
         env = os.environ | {'I12_ACCEPTANCE_FAULT': fault, 'I12_ACCEPTANCE_FAULT_URI': '/selected'}
         with tempfile.TemporaryFile(dir=self.root) as trace:
             env['I12_ACCEPTANCE_FAULT_FD'] = str(trace.fileno())
-            result = subprocess.run(['rtk', 'proxy', str(self.binary), mode, uri], env=env,
+            result = subprocess.run([str(self.binary), mode, uri], env=env,
                 pass_fds=(trace.fileno(),), capture_output=True, text=True, check=False)
             trace.seek(0)
             receipts = [json.loads(line) for line in trace.read().splitlines()]
@@ -1539,7 +1537,7 @@ int main(void) {
                                 'I12_ACCEPTANCE_FAULT_FD': str(stream.fileno())}
             if recover:
                 env['I12_ACCEPTANCE_VERIFY_RECOVERY'] = '1'
-            result = subprocess.run(['rtk', 'proxy', str(self.binary), str(event)], env=env,
+            result = subprocess.run([str(self.binary), str(event)], env=env,
                 pass_fds=(stream.fileno(),), capture_output=True, text=True, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         rows = [json.loads(s) for s in receipt.read_text().splitlines()]

@@ -214,7 +214,7 @@ class DiagnosticTests(unittest.TestCase):
             host.chmod(0o500)
             directory = root / "parser"
             directory.mkdir()
-            argv = ["rtk", "proxy", str(host), "-c", "exit 255"]
+            argv = [str(host), "-c", "exit 255"]
             actual = subprocess.run(argv, capture_output=True, timeout=5)
             self.assertEqual(actual.returncode, 255)
             record = {"argv": argv, "cwd": str(Path.cwd()), "exitcode": actual.returncode,

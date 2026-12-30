@@ -8,7 +8,6 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from modsecurity_test_framework.sonar_diagnostics_contract import ACTION_PATH, validate_frozen_metadata
 
 from modsecurity_connector_ci.lib.active_test_inventory import validate_output_root
 from modsecurity_test_framework.workflow_sources import (
@@ -51,18 +50,8 @@ def main() -> int:
     if not sources:
         raise ValueError("Framework composite action source is empty")
     workflows = []
-    reviewed_nodes = 0
-    role = framework / ACTION_PATH
-    if role.is_dir() and not (role / ACTION_METADATA_FILENAME).is_file():
-        raise ValueError("reviewed private action metadata is missing or renamed")
-    if (framework / "ci/lib/common.sh").is_file() and not (role / ACTION_METADATA_FILENAME).is_file():
-        raise ValueError("reviewed private action is missing from declared inventory")
     for number, source in enumerate(sources):
         relative = source.relative_to(framework).as_posix()
-        if relative.startswith(ACTION_PATH + "/"):
-            validate_frozen_metadata(framework, relative, read_composite_action_source)
-            reviewed_nodes += 1
-            continue
         destination = output / f"action-{number}.yml"
         text = read_composite_action_source(framework, relative)
         destination.write_text(composite_validation_workflow(text, framework_root=framework), encoding="utf-8")
@@ -75,7 +64,7 @@ def main() -> int:
     result = subprocess.run([args.actionlint, "-config-file", str(configuration),
                              "-shellcheck=" + shellcheck, *workflows],
                             cwd=framework, check=False, timeout=120)
-    print(f"composite_source_count={len(workflows)} reviewed_node_count={reviewed_nodes} syntax_artifacts={output}")
+    print(f"composite_source_count={len(workflows)} syntax_artifacts={output}")
     return result.returncode
 
 

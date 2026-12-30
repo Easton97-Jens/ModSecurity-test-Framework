@@ -38,8 +38,8 @@ commands. The output must be a fresh physical descendant; existing ancestors
 inside that root must belong to the invoking UID and prohibit group/world writes.
 
 ```sh
-rtk proxy "$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/adapters/traefik/harness/i12_auth/prepare.py" --repository "$CONNECTOR_ROOT" --output "$CODEX_TEMP_ROOT/your-run/auth-inputs" --leg traefik-forwardauth-request
-ON_DEMAND_TESTS=1 rtk proxy "$FRAMEWORK_PYTHON" -P -B -m unittest -v modsecurity_connector_tests.test_traefik_i12_auth
+"$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/adapters/traefik/harness/i12_auth/prepare.py" --repository "$CONNECTOR_ROOT" --output "$CODEX_TEMP_ROOT/your-run/auth-inputs" --leg traefik-forwardauth-request
+ON_DEMAND_TESTS=1 "$FRAMEWORK_PYTHON" -P -B -m unittest -v modsecurity_connector_tests.test_traefik_i12_auth
 ```
 
 For an independent companion execution select
@@ -123,7 +123,7 @@ Admission requires integer schema version2 and rejects booleans, old versions
 and a missing version. Version1's profile-name mapping is no longer admitted.
 
 ```sh
-rtk bypass "$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/adapters/traefik/harness/i12/regenerate_capture.py" --check
+"$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/adapters/traefik/harness/i12/regenerate_capture.py" --check
 ```
 
 Regeneration requires the selected checkouts and the historical Parent Git

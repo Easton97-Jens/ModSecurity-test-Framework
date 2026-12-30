@@ -190,10 +190,7 @@ class WorkflowToolUpdaterTests(unittest.TestCase):
     def test_proposed_input_closure_contains_real_readonly_contract_package(
         self,
     ) -> None:
-        paths = (
-            "modsecurity_test_framework/__init__.py",
-            "modsecurity_test_framework/sonar_diagnostics_contract.py",
-        )
+        paths = ("modsecurity_test_framework/__init__.py",)
         with tempfile.TemporaryDirectory() as directory:
             root = self.copied_update_root(Path(directory))
             ambient = Path(directory) / "ambient"

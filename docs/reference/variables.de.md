@@ -516,6 +516,12 @@ benötigen weiterhin eine Herkunftsprüfung.
 | `CONNECTOR_REVISION` | Exakter Git-HEAD des explizit ausgewählten Produktcheckouts; Aufrufer dürfen keine andere Revision übergeben. |
 | `TEST_ROOT` | Expliziter Framework-Checkout für den öffentlichen Connector-Testeinstieg; muss zum ausgeführten Framework-Paket gehören. |
 | `CONNECTOR_TEST_OUTPUT_ROOT` | Vorhandenes vertrauenswürdiges Ausgabeverzeichnis außerhalb beider Quellcheckouts; Vorfahren mit Symlinks ablehnen. |
+| `CONNECTOR_TEST_PROFILE` | Explizite kleingeschriebene Testprofil-Identität; der Rust-Workspace-Lauf verwendet `rust-workspace`. Sie deklariert keine Host-Capability. |
+| `CONNECTOR_TEST_PRODUCT_CONTRACT` | Make-Argument zur Auswahl von `legacy-c` (generischer Standard) oder `rust-product-v1`; geerbte Umgebungswerte werden abgewiesen. Parent-Make übergibt Rust wörtlich. |
+| `CONNECTOR_TEST_EXPECTED_PRODUCT_CONTRACT` | Make-Argument für den vom Aufrufer erwarteten Vertrag; standardmäßig `legacy-c`, muss zum gewählten Produkt passen. Für Rust beide Argumente setzen. |
+| `CONNECTOR_TEST_DEVELOPMENT_FRAMEWORK_REVISION` | Optionales Make-Argument für eine explizit geprüfte Rust-Entwicklungskombination: exakter ausgewählter Framework-Git-SHA mit vierzig kleingeschriebenen Hexzeichen. Leer bedeutet die gespeicherte Abhängigkeit; Auswahl per Umgebung wird abgewiesen. |
+| `CARGO_NEXTEST` | Rust-Workspace-Testwerkzeug, standardmäßig `cargo-nextest` im PATH; ein expliziter Programmpfad ist zulässig. Der Receipt-Adapter verlangt Version `0.9.154`. Dieses QA-Werkzeug kann mit einer separaten Rust-Toolchain ab 1.91 installiert werden; die Projekt-MSRV bleibt 1.90. |
+| `NEXTEST_EXPERIMENTAL_LIBTEST_JSON` | Der Rust-Runner setzt intern `1` für das gepinnte Format `libtest-json-plus` `0.1`. Testinventar und eindeutige Endereignisse werden abgeglichen; Zähler der Kompatibilitäts-Suite werden nicht addiert. |
 | `EXTERNAL_OUTPUT` | Vom Aufrufer gewählter Alias dieses externen Ausgabeverzeichnisses in Dokumentationsbeispielen; kein impliziter Standard. |
 | `FRAMEWORK_PYTHON` | Expliziter kompatibler Python-Interpreter für den ausgewählten Framework-Quellcheckout. |
 | `ON_DEMAND_TESTS` | Nur für einen explizit ausgewählten Spezialistenaufruf auf `1` setzen; dies autorisiert nicht jeden archivierten Fall. |
@@ -581,6 +587,7 @@ Diese Aufrufervariablen der Beispiele ändern keine Runtimeprofilvorgaben.
 | `<connector>` | Connector-Katalogschlüssel | `apache`, `nginx`, `haproxy`, `envoy`, `traefik` oder `lighttpd`; zum Beispiel `nginx`. |
 | `<run-id>` | dateisystemsicheres Evidence-Run-Token | kein `/` oder `..`; zum Beispiel `six-connectors-core-20260712T164725Z`. |
 | `<workspace>` | portable Checkout-Überordnung oder CI-Workspace | absoluter Workspace-Pfad, zum Beispiel `/work/modsecurity`. |
+| `<full-framework-revision>` | Explizit geprüfter Framework-Entwicklungscommit | Exakter ausgewählter Git-SHA mit vierzig kleingeschriebenen Hexzeichen; Kurzrevisionen und Auswahl über geerbte Umgebungswerte werden abgewiesen. |
 | `<temporary-work-root>` | portabler Alias für ein temporäres Arbeitsverzeichnis eines Generators | absoluter, beschreibbarer Pfad außerhalb des Git-Worktrees, zum Beispiel ein vom Aufrufer bereitgestelltes `TMP_ROOT`; dies ist ein Darstellungsalias und kein wörtlicher Pfad zum Kopieren in einen Befehl. |
 | `<case>` und `<name>` | Katalog-Fallkennung oder Metadatenname | vorhandenen YAML-`name` verwenden, zum Beispiel `request-headers-basic`. |
 | `<TAG>` | vorhandenes Upstream-Tag | geprüftes Upstream-Tag verwenden, zum Beispiel `v1.27.0`. |

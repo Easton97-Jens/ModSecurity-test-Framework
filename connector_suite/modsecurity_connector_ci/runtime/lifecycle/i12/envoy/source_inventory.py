@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import tarfile
+from modsecurity_test_framework.command_projection import receipt_command_argv
 
 ADAPTER_CONTRACT = 'i12.envoy.preserve-a622-observer.v1'
 MANIFEST = 'ci/runtime/lifecycle/i12/manifest.json'
@@ -391,14 +392,14 @@ def archive_inventory(data):
     return expected, manifest
 
 
-def verify_revision_and_adapter(proof, expected, manifest):
+def verify_revision_and_adapter(proof, expected, manifest, *, allow_legacy_commands=False):
     if 'source_revision_selection' in proof:
         revision = full_revision(proof['actual_source_commit'])
         if proof['source_revision_selection'] != {'requested': revision, 'resolved': revision}:
             raise ValueError('source revision selection differs')
         resolutions = [check for check in proof['checks'] if check['label'] == 'source-head'
                        and check['exit_code'] == 0
-                       and check['argv'] == ['rtk', 'proxy', 'git', 'rev-parse', '--verify', revision + '^{commit}']
+                       and receipt_command_argv(proof, check, allow_legacy=allow_legacy_commands) == ['git', 'rev-parse', '--verify', revision + '^{commit}']
                        and check['stdout_sha256'] == digest((revision + '\n').encode())]
         if len(resolutions) != 1:
             raise ValueError('source revision resolution unavailable')
@@ -408,7 +409,7 @@ def verify_revision_and_adapter(proof, expected, manifest):
         verify_adapter(proof, expected, manifest)
 
 
-def expected_inventory(proof):
+def expected_inventory(proof, *, allow_legacy_commands=False):
     """Reconstruct old receipts too; never bless the current source by hashing it."""
     archive = Path(proof['source_copy']).parent / 'native-build/source-archive.stdout'
     data = archive.read_bytes()
@@ -427,7 +428,7 @@ def expected_inventory(proof):
             and any(expected.get(name) != old for name, (old, _current) in OBSERVER_HASHES.items())
             and 'envoy_capture_adapter' not in proof):
         raise ValueError('changed archived observer requires explicit adapter metadata')
-    verify_revision_and_adapter(proof, expected, manifest)
+    verify_revision_and_adapter(proof, expected, manifest, allow_legacy_commands=allow_legacy_commands)
     expected.update(proof['capture_application']['exact_written_sha256'])
     prefix = '.i12-capture/envoy/source-copy-tests/'
     copies = {path.removeprefix(prefix): value for path, value in expected.items()
@@ -444,8 +445,8 @@ def expected_inventory(proof):
     return expected
 
 
-def verify(source, proof):
-    expected = expected_inventory(proof)
+def verify(source, proof, *, allow_legacy_commands=False):
+    expected = expected_inventory(proof, allow_legacy_commands=allow_legacy_commands)
     actual = tree_inventory(source)
     changed = sorted(name for name in set(expected) | set(actual) if expected.get(name) != actual.get(name))
     if changed:

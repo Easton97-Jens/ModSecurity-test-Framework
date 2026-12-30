@@ -17,7 +17,6 @@ SCENARIOS = (
 ADAPTERS = {
     "apache_h2": ("apache", "connector_suite/adapters/apache/harness/apache_h2_acceptance.py"),
     "haproxy_htx_h2": ("haproxy-htx", "connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py"),
-    "haproxy_spop_htx_h2": ("haproxy-spoe-spop", "connector_suite/adapters/haproxy/harness/haproxy_spop_h2_acceptance.py"),
     "envoy_h2": ("envoy-ext-proc", "connector_suite/adapters/envoy/harness/envoy_h2_acceptance.py"),
     "envoy_ext_authz_h2": ("envoy-ext-authz", "connector_suite/adapters/composite_harness/companion_h2_acceptance.py"),
     "traefik_forwardauth_h2": ("traefik-forwardauth", "connector_suite/adapters/composite_harness/companion_h2_acceptance.py"),

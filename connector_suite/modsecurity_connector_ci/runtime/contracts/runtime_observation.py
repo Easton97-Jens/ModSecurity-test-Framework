@@ -249,13 +249,6 @@ ADAPTER_INTERFACES = {
         True,
         producer="parent-runtime-observation-adapter-envoy",
     ),
-    ("haproxy", "haproxy-spoe-spop-agent", "spoe-spop-agent"): AdapterInterface(
-        "haproxy",
-        "haproxy-spoe-spop-agent",
-        "spoe-spop-agent",
-        False,
-        fixture_producer="canonical-runtime-fixture-haproxy-spoe-spop-agent",
-    ),
     ("haproxy", "haproxy-native-htx-filter", "native-htx-filter"): AdapterInterface(
         "haproxy",
         "haproxy-native-htx-filter",
@@ -294,12 +287,12 @@ ADAPTER_CATALOG = frozenset(ADAPTER_INTERFACES)
 CONNECTOR_INTEGRATION_MODES = {
     connector: integration_mode
     for connector, adapter_id, integration_mode in ADAPTER_CATALOG
-    if sum(1 for item in ADAPTER_CATALOG if item[0] == connector) == 1
+    if connector != "haproxy" and sum(1 for item in ADAPTER_CATALOG if item[0] == connector) == 1
 }
 DEFAULT_ADAPTER_IDS = {
     connector: adapter_id
     for connector, adapter_id, integration_mode in ADAPTER_CATALOG
-    if sum(1 for item in ADAPTER_CATALOG if item[0] == connector) == 1
+    if connector != "haproxy" and sum(1 for item in ADAPTER_CATALOG if item[0] == connector) == 1
 }
 
 
@@ -309,6 +302,8 @@ def adapter_for(
     integration_mode: str | None = None,
 ) -> AdapterInterface:
     """Return one closed adapter identity, never a connector-wide fallback."""
+    if connector == "haproxy" and (adapter_id is None or integration_mode is None):
+        raise RuntimeObservationError("adapter identity must include adapter_id and integration_mode")
     candidates = [
         adapter
         for (candidate_connector, candidate_id, candidate_mode), adapter in ADAPTER_INTERFACES.items()

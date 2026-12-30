@@ -124,7 +124,7 @@ class ApacheHostBucketTests(unittest.TestCase):
         main.write_text(MAIN)
         counter = cls.work / "counter.c"
         counter.write_text(COUNTER)
-        common = ["rtk", "proxy", "cc", "-std=c17", "-Wall", "-Wextra", "-Werror", "-fPIC",
+        common = ["cc", "-std=c17", "-Wall", "-Wextra", "-Werror", "-fPIC",
                   "-ffunction-sections", "-fdata-sections", "-I", str(include),
                   "-I", str(source_path('connectors/apache/src', root=ROOT)), "-I", str(source_path('common/include', root=ROOT)),
                   "-I", str(cls.work), "-I", BUILD.query("apxs", "-q", "INCLUDEDIR"),
@@ -159,14 +159,14 @@ class ApacheHostBucketTests(unittest.TestCase):
             counter_object = cls.work / (name + "-counter.o")
             run([*common, *(["-DWRAPPED_FIXTURE=1"] if wrapped else []), "-c", str(counter), "-o", str(counter_object)])
             library = cls.work / ("lib" + name + ".so")
-            command = ["rtk", "proxy", "cc", "-shared", "-Wl,-Bsymbolic-functions", "-Wl,--gc-sections",
+            command = ["cc", "-shared", "-Wl,-Bsymbolic-functions", "-Wl,--gc-sections",
                        "-Wl,--no-undefined", str(cls.work / "caller.o"), str(cls.work / "host.o"),
                        str(cls.work / "native.o"), str(counter_object)]
             if wrapped:
                 command += [str(cls.work / "build/apache-host-bucket.o"), "-Wl,--wrap=apache_lifecycle_observe"]
             run([*command, *links, "-o", str(library)])
             binary = cls.work / name
-            run(["rtk", "proxy", "cc", "-std=c17", "-Wall", "-Wextra", "-Werror", str(main), str(library),
+            run(["cc", "-std=c17", "-Wall", "-Wextra", "-Werror", str(main), str(library),
                  "-Wl,-rpath," + str(cls.work), "-o", str(binary)])
             cls.binaries[wrapped] = binary
         if cls.evidence:
@@ -198,7 +198,7 @@ class ApacheHostBucketTests(unittest.TestCase):
         environment.pop("MSCONNECTOR_LIFECYCLE_FD", None)
         if not admitted:
             environment.pop("I12_APACHE_BUCKET_ROOT")
-        command = ["rtk", "proxy", str(self.binaries[wrapped]), str(self.directory / "body.bin")]
+        command = [str(self.binaries[wrapped]), str(self.directory / "body.bin")]
         if flood:
             command.append("flood")
         result = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=20)

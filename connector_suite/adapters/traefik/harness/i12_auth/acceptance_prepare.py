@@ -144,9 +144,18 @@ def prepare(repository,output,manifest_path,route,sdk_controls,selected_ids=None
  shutil.copyfile(sdk_controls,fixtures/'method-uri-sdk-controls.json')
  file_ids=bind_file_supplements(cases,file_supplement_ids,repository.resolve(),fixtures)
  captured=source/'.i12-capture/traefik-forwardauth/drivers'
+ projection=None
  for name in (DRIVER_FILE,'cc-wrapper.sh','cxx-wrapper.sh','sdk-who.c'):
   target=fixtures/('base_driver.py' if name==DRIVER_FILE else name);shutil.copyfile(captured/name,target)
+  if name==DRIVER_FILE:
+   derived,projection=owner.project_captured_driver(repository,captured/name)
+   target.write_text(derived);projection['final_fixture_sha256']=sha(target)
+  elif name.endswith('.sh'):
+   derived,compiler_projection=owner.project_captured_compiler(repository,captured/name,name)
+   target.write_bytes(derived)
+   save(fixtures/(name+'.projection.json'),compiler_projection)
   if name.endswith('.sh'):target.chmod(0o755)
+ save(fixtures/'direct-command-projection.json',projection)
  deltas=[patch_host_observer(source,cases)]
  observer=source/'ci/runtime/lifecycle/native-lifecycle-observer.c';before=sha(observer)
  original=observer.read_text();observer.write_text(native_hooks(original))

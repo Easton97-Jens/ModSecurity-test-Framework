@@ -137,10 +137,7 @@ INTEGRATION_READONLY_INPUT_PATHS = frozenset(
         "ci/tooling/connector-actions.lock.json",
     }
 )
-PROPOSED_PACKAGE_INPUT_PATHS = (
-    "modsecurity_test_framework/__init__.py",
-    "modsecurity_test_framework/sonar_diagnostics_contract.py",
-)
+PROPOSED_PACKAGE_INPUT_PATHS = ("modsecurity_test_framework/__init__.py",)
 PROPOSED_VALIDATION_INPUT_PATHS = frozenset(
     {
         *ALLOWED_UPDATE_PATHS,

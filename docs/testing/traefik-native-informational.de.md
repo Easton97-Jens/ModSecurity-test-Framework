@@ -33,10 +33,10 @@ nur Zustands- und Fehlerpfaden ohne weitergegebene Informationsantwort.
 Setze `CONNECTOR_ROOT`, die exakte `CONNECTOR_REVISION`, `TEST_ROOT` auf diesen
 Framework-Checkout und `CONNECTOR_TEST_OUTPUT_ROOT` auf ein eigenes externes
 Verzeichnis. Auch Python-/Go-Caches und temporäre Pfade bleiben extern. Rufe den
-Framework-Einstieg über RTK auf, beispielsweise:
+Framework-Einstieg direkt auf, beispielsweise:
 
 ```sh
-rtk bypass env ON_DEMAND_TESTS=1 "$PYTHON" -P -m modsecurity_test_framework.connector \
+env ON_DEMAND_TESTS=1 "$PYTHON" -P -m modsecurity_test_framework.connector \
   --connector-root "$CONNECTOR_ROOT" --connector-revision "$CONNECTOR_REVISION" \
   --test-root "$TEST_ROOT" --output-root "$CONNECTOR_TEST_OUTPUT_ROOT" \
   --profile traefik-native --on-demand --strict-skips \

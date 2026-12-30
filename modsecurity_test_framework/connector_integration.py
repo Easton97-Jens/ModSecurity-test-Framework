@@ -702,11 +702,23 @@ def verify_combination(
     python: Path,
     profile: str,
     development_framework_revision: str | None = None,
+    rust_tools=None,
 ) -> Path:
     python = make_safe_python(python)
+    from modsecurity_test_framework import rust_common_integration as rust
+
+    if profile == rust.LANE:
+        if not isinstance(rust_tools, rust.RustToolchain):
+            raise IntegrationError("Rust Common integration requires explicit physical compiler tools")
+        rust_tools.validate()
+    elif rust_tools is not None:
+        raise IntegrationError("Rust tool configuration requires the explicit Rust Common profile")
     parent_source = physical_directory(connector_source)
     framework_source = physical_directory(framework_source)
     output_root = physical_directory(output_root, private=True)
+    if rust_tools is not None and any(rust_tools.cargo_home.is_relative_to(root)
+                                      for root in (parent_source, framework_source)):
+        raise IntegrationError("Cargo home must remain external to both source checkouts")
     if any(
         output_root.is_relative_to(root) for root in (parent_source, framework_source)
     ):
@@ -773,11 +785,19 @@ def verify_combination(
                 )
         artifacts = run / "results"
         artifacts.mkdir(mode=0o700)
-        expected = probe_contract(parent, framework, revision, selected, profile)
-        report["admitted_probe"] = expected
         environment = isolated_environment(
             parent, framework, revision, artifacts, python, profile
         )
+        if profile == rust.LANE:
+            environment.update(rust_tools.environment(development_framework_revision))
+            expected, capture = rust.prepare_probe(
+                parent, framework, revision, selected, pin, rust_tools,
+                development_framework_revision, artifacts, environment, python,
+            )
+            report["rust_probe_sources"] = capture
+        else:
+            expected = probe_contract(parent, framework, revision, selected, profile)
+        report["admitted_probe"] = expected
         run_logged(
             [str(python), "-P", "-c", COMPATIBILITY_PROGRAM, str(framework)],
             parent,
@@ -790,12 +810,22 @@ def verify_combination(
             "--no-print-directory",
             "-C",
             str(parent),
-            "test-framework-integration-probe",
+            rust.PROBE_TARGET if profile == rust.LANE else "test-framework-integration-probe",
             "PYTHON=" + str(python),
         ]
         report["command"] = command
-        run_logged(command, parent, environment, artifacts, "parent-make")
-        observed = validated_probe_results(artifacts, expected)
+        if profile == rust.LANE:
+            report["rust_probe_supervision"] = rust.run_parent_probe(command, parent, environment, artifacts)
+            report["command"] = report["rust_probe_supervision"]["stage"]["argv"]
+        else:
+            run_logged(command, parent, environment, artifacts, "parent-make")
+        if profile == rust.LANE:
+            observed = rust.consume_probe_results(
+                artifacts, expected, capture=capture,
+                rust_version=rust_tools.rust_version, rust_host=rust_tools.rust_host,
+            )
+        else:
+            observed = validated_probe_results(artifacts, expected)
         final_parent = git(
             parent,
             "status",
@@ -834,8 +864,17 @@ def main(argv: list[str] | None = None) -> int:
     ):
         parser.add_argument("--" + name, required=True)
     parser.add_argument("--development-framework-revision")
+    for name in ("cargo", "rustc", "cargo-home", "rust-version", "rust-host"):
+        parser.add_argument("--" + name)
     args = parser.parse_args(argv)
     try:
+        from modsecurity_test_framework import rust_common_integration as rust
+
+        options = (args.cargo, args.rustc, args.cargo_home, args.rust_version, args.rust_host)
+        if any(value is not None for value in options) and not all(value is not None for value in options):
+            raise IntegrationError("Rust integration requires every explicit compiler input")
+        tools = (rust.RustToolchain(*(Path(value) for value in options[:3]), *options[3:])
+                 if all(value is not None for value in options) else None)
         receipt = verify_combination(
             connector_source=Path(args.connector_source),
             framework_source=Path(args.framework_source),
@@ -844,8 +883,9 @@ def main(argv: list[str] | None = None) -> int:
             python=Path(args.python),
             profile=args.profile,
             development_framework_revision=args.development_framework_revision,
+            rust_tools=tools,
         )
-    except IntegrationError as error:
+    except (IntegrationError, OSError) as error:
         print("CONNECTOR_INTEGRATION_REJECTED: " + str(error), file=sys.stderr)
         return 2
     print(receipt)

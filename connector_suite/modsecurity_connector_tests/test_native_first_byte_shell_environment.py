@@ -96,7 +96,7 @@ class FirstByteShellEnvironmentTests(unittest.TestCase):
         return harness
 
     def run_script(self, connector):
-        return subprocess.run(["rtk", "proxy", "sh", str(SCRIPT), connector],
+        return subprocess.run(["sh", str(SCRIPT), connector],
                               env=self.env, capture_output=True, text=True, timeout=10)
 
     def test_recording_apache_boundary_preserves_environment_paths_and_exit(self):
@@ -228,7 +228,7 @@ class FirstByteShellEnvironmentTests(unittest.TestCase):
     def test_lifecycle_scripts_have_no_warning_level_diagnostics(self):
         paths = [SCRIPT, source_path('ci/runtime/lifecycle/run-no-crs-baseline.sh', root=ROOT),
                  source_path('ci/runtime/lifecycle/run-connector-stage.sh', root=ROOT)]
-        result = subprocess.run(["rtk", "proxy", "shellcheck", "-S", "warning", *map(str, paths)],
+        result = subprocess.run(["shellcheck", "-S", "warning", *map(str, paths)],
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

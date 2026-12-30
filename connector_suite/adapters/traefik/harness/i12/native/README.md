@@ -43,7 +43,7 @@ commands. The output must be a fresh physical descendant; existing ancestors
 inside that root must belong to the invoking UID and prohibit group/world writes.
 
 ```sh
-rtk proxy "$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/adapters/traefik/harness/i12/native/prepare.py" \
+"$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/adapters/traefik/harness/i12/native/prepare.py" \
   --repo "$CONNECTOR_ROOT" \
   --historical /absolute/approved/historical/source-run \
   --output "$CODEX_TEMP_ROOT/runs/task/native"

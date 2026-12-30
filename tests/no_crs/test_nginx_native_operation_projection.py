@@ -177,7 +177,7 @@ class NativeProjectionTests(unittest.TestCase):
         case, proof = self.fixture("phase4_deny_after_commit_log_only_minimal")
         value = projection.project_native_operation(case, proof)
         self.assertEqual(value["native_expected_overrides"]["nginx_phase4_mode"], "safe")
-        self.assertEqual(case["expected_result"], "late_intervention_log_only_minimal")
+        self.assertEqual(case["expected_result"], "late_intervention_log_only_safe")
         case, proof = self.fixture("clean_shutdown")
         value = projection.project_native_operation(case, proof)
         self.assertEqual(value["native_expected_overrides"]["expected_status"], 200)

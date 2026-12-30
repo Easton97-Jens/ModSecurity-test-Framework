@@ -6,7 +6,17 @@ from modsecurity_test_framework.runners import nginx_phase4_contracts as contrac
 
 class Phase4ContractsTest(unittest.TestCase):
     def test_all_assigned_records_remain_visible(self):
-        self.assertEqual(len(contracts.RECORD_IDS), 8)
+        self.assertEqual(contracts.RECORD_IDS, frozenset({
+            "deny_response_body_marker_403", "phase4_deny_before_commit",
+            "phase4_deny_before_commit_if_supported", "phase4_marker_split_across_chunks",
+            "phase4_end_of_stream_evaluation", "phase4_deny_after_commit_log_only_minimal",
+            "phase4_body_at_limit", "phase4_body_over_limit", "phase4_body_process_partial",
+            "phase4_body_reject", "full_lifecycle_event_metadata_bounded",
+        }))
+        self.assertEqual(contracts.LOCAL_PRECOMMIT_IDS, frozenset({
+            "deny_response_body_marker_403", "phase4_deny_before_commit",
+            "phase4_deny_before_commit_if_supported",
+        }))
         self.assertIn("phase4_deny_after_commit_log_only_minimal", contracts.RECORD_IDS)
 
     def test_split_spans_two_nonempty_chunks_not_individually_matching(self):

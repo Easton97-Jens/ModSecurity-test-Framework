@@ -314,9 +314,8 @@ def _native_request_body(case, role):
 
 
 def _native_request_body_decisions(decisions, transaction, integration_mode):
+    require(integration_mode == "native-htx", "unsupported native P2 integration")
     selected = [row for row in decisions if row.get("transaction_id") == transaction]
-    if integration_mode == "spoe-spop-agent":
-        return [row for row in selected if row.get("modsecurity_processed") is True]
     return [row for row in selected if row.get("phase") == "request_body"]
 
 
@@ -324,19 +323,12 @@ def _validate_denied_request_body(selected, integration_mode):
     require(len(selected) == 1 and selected[0].get("connector") == "haproxy"
             and selected[0].get("integration_mode") == integration_mode,
             "one native denied P2 decision required")
-    if integration_mode == "native-htx":
-        require(selected[0].get("eos_seen") is True, "native denied P2 EOS missing")
-    else:
-        # The SPOP legacy denial row contains the actual native rule/phase block,
-        # checked by its caller, but no healthy request_body_event. Never infer
-        # EOS or inspection counters from those client bytes. The benign POST
-        # still needs the completed healthy native P2 observation below.
-        require(integration_mode == "spoe-spop-agent", "unsupported native P2 integration")
+    require(integration_mode == "native-htx", "unsupported native P2 integration")
+    require(selected[0].get("eos_seen") is True, "native denied P2 EOS missing")
 
 
 def _validate_healthy_request_body(row, body, integration_mode):
-    require(integration_mode != "spoe-spop-agent" or row.get("phase") == 2,
-            "healthy native SPOP P2 observation crossed its phase")
+    require(integration_mode == "native-htx", "unsupported native P2 integration")
     require(row.get("connector") == "haproxy" and row.get("integration_mode") == integration_mode
             and row.get("status") == "ok" and row.get("eos_seen") is True
             and row.get("body_truncated") is False
@@ -439,28 +431,13 @@ def _validate_p4_snapshots(selected, expected, expected_seen, expected_inspected
 
 def _validate_p4_host_outcomes(selected, expected_seen, expected_inspected, integration_mode):
     outcomes = [row for row in selected if row.get("event") == "host_outcome"]
-    require(len(outcomes) <= 1 and (not outcomes or selected[-1] is outcomes[0]),
-            "duplicate or premature native P4 host outcome")
-    for row in outcomes:
-        require(row.get("connector") == "haproxy" and row.get("integration_mode") == integration_mode
-                and row.get("eos_seen") is True and row.get("response_committed") is True
-                and str(row.get("rule_id", "")) in ("", "0", "None")
-                and type(row.get("body_bytes_seen")) is int and row["body_bytes_seen"] == expected_seen
-                and type(row.get("body_bytes_inspected")) is int and row["body_bytes_inspected"] == expected_inspected
-                and row.get("body_truncated") is (expected_inspected < expected_seen),
-                "native P4 host outcome lost owner/completion identity")
-        require(integration_mode == "spop-htx-response-companion"
-                and row.get("message_id") == "MSCONN_EVENT_TRANSACTION_PHASE"
-                and row.get("reason") == "native_phase4_host_outcome"
-                and row.get("status") == "ok" and row.get("requested_action") == "allow"
-                and row.get("action") == "allow" and row.get("actual_action") == "allow" and row.get("transport_result") == "http_status"
-                and row.get("visible_http_status") == row.get("original_http_status") == 200
-                and row.get("connection_aborted", False) is False,
-                "contradictory later native P4 host outcome")
+    require(integration_mode == "native-htx" and not outcomes,
+            "native HTX snapshots cannot carry a companion host outcome")
 
 
 def validate_native_phase4_observations(case, decisions, transactions, *, integration_mode):
     """Require closed native Allow snapshots without projecting host effects."""
+    require(integration_mode == "native-htx", "unsupported native P4 integration")
     healthy = _healthy_p4_roles(case)
     observation_events = {"rule_match", "phase_complete", "observation_incomplete", "host_outcome"}
     _validate_p4_observation_owners(decisions, transactions, healthy, observation_events)
@@ -538,15 +515,7 @@ def validate_extra_upstream(case, wire, upstream):
 
 
 def validate_reject_decision(body_limits, transaction, native_text, *, companion, host_transaction):
-    if companion:
-        require(not body_limits, "companion typed Reject cannot invent a Common body-limit event")
-        witness = ("response-companion phase-4 native body-limit intervention; transaction_id="
-                   + host_transaction + " requested=deny host_action=abort_connection body_limit=1")
-        require(len(re.findall(re.escape(witness) + r"(?=\r?\n|$)", native_text)) == 1
-                and native_text.count("response-companion phase-4 native body-limit intervention;") == 1
-                and "fail-closed postcommit" not in native_text,
-                "Reject lacks a unique target native failure action")
-        return
+    require(companion is False, "native HTX H2 limit decision required")
     require(len(body_limits) == 1 and body_limits[0].get("transaction_id") == transaction,
             "one original target engine body-limit event required")
     event = body_limits[0]
@@ -554,17 +523,17 @@ def validate_reject_decision(body_limits, transaction, native_text, *, companion
             and str(event.get("rule_id", "")) in ("", "0")
             and event.get("status") == "blocked" and event.get("requested_action") == "deny",
             "Reject lacks native engine limit identity")
-    if not companion:
-        require(event.get("reason") == "response_body_limit_exceeded"
-                and event.get("http_status") == 403 and event.get("response_committed") is True,
-                "native HTX Reject lacks postcommit limit details")
-    stage = "response-companion body" if companion else "native response body failure"
+    require(event.get("reason") == "response_body_limit_exceeded"
+            and event.get("http_status") == 403 and event.get("response_committed") is True,
+            "native HTX Reject lacks postcommit limit details")
+    stage = "native response body failure"
     witness = "modsecurity-htx: fail-closed postcommit " + stage + "; transaction_id=" + (host_transaction or transaction)
     require(len(re.findall(re.escape(witness) + r"(?=\s|$)", native_text)) == 1,
             "Reject lacks a unique target native failure action")
 
 
 def validate_extra_decisions(case, decisions, transaction, native_text, *, companion=False, host_transaction=None):
+    require(companion is False, "native HTX H2 extra decision required")
     if case not in EXTRA_CASES:
         return
     selected = [row for row in decisions if row.get("transaction_id") == transaction]

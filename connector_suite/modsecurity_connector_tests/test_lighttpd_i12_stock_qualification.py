@@ -64,7 +64,7 @@ class StockOriginalQualificationTests(unittest.TestCase):
             client = directory / 'client.py'
             client.write_text(source.read_text())
             (directory / 'lighttpd_capture_response.py').write_text(FIXTURES.response_helper_text())
-            completed = subprocess.run(['rtk', 'proxy', sys.executable, '-B', str(client),
+            completed = subprocess.run([sys.executable, '-B', str(client),
                 '-D', '/etc/passwd'], capture_output=True, timeout=10)
             self.assertNotEqual(completed.returncode, 0)
             self.assertIn(b'private task directory', completed.stderr)
@@ -101,7 +101,7 @@ class StockOriginalQualificationTests(unittest.TestCase):
             self.skipTest('requires installed native SDK headers')
         with tempfile.TemporaryDirectory(prefix='stock-floor-test-', dir=FIXTURES.EXTERNAL) as name:
             output = Path(name) / 'capture'
-            completed = subprocess.run(['rtk', 'proxy', sys.executable, '-B',
+            completed = subprocess.run([sys.executable, '-B',
                 str(source_path('ci/runtime/lifecycle/i12/lighttpd/stock_floor.py', root=ROOT)), '--output', str(output)],
                 capture_output=True, text=True, timeout=75)
             self.assertEqual(completed.returncode, 0, completed.stderr)
@@ -155,7 +155,7 @@ class StockOriginalQualificationTests(unittest.TestCase):
             worker = threading.Thread(target=reset_after_response)
             worker.start()
             try:
-                completed = subprocess.run(['rtk', 'proxy', sys.executable, '-B', str(client),
+                completed = subprocess.run([sys.executable, '-B', str(client),
                     '-sS', '--http1.1', '-D', str(directory / 'headers'), '-X', 'GET',
                     '-o', str(directory / 'body'), '-w', '%{http_code}',
                     f'http://127.0.0.1:{listener.getsockname()[1]}/actual-reset'],
@@ -225,7 +225,7 @@ class StockOriginalQualificationTests(unittest.TestCase):
 
                     worker = threading.Thread(target=serve)
                     worker.start()
-                    arguments = ['rtk', 'proxy', sys.executable, '-B', str(client),
+                    arguments = [sys.executable, '-B', str(client),
                         '-D', str(directory / 'headers'), '-o', str(directory / 'body'),
                         '-w', '%{http_code}', f'http://127.0.0.1:{port}/split']
                     if abort:

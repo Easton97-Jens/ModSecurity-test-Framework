@@ -212,7 +212,7 @@ class ArtifactTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, diagnostic):
                     A.verify(path, result["archive"]["sha256"])
                 process = subprocess.run(
-                    ["rtk", "proxy", sys.executable, str(Path(A.__file__)), "verify",
+                    [sys.executable, str(Path(A.__file__)), "verify",
                      "--archive", str(path), "--expected-sha256", result["archive"]["sha256"]],
                     capture_output=True, text=True, timeout=15,
                     env={**os.environ, "I12_TEST_ROOT": str(A.Q.EXTERNAL_ROOT)})

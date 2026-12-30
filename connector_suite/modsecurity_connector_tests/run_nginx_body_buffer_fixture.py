@@ -29,15 +29,11 @@ from pathlib import Path
 from typing import Any, BinaryIO
 from collections.abc import Iterator
 
-from modsecurity_test_framework.connector_context import load_tool, source_path
+from modsecurity_test_framework.connector_context import source_path
+from modsecurity_test_framework.source_path_policy import verify_trusted_directory
 from modsecurity_connector_ci.lib.runtime_path_utils import (
     canonical_project_roots, ensure_safe_runtime_directory, is_safe_runtime_root,
 )
-
-
-verify_trusted_directory = load_tool(
-    "ci/checks/analysis/sonar-native-security/source_mapping.py"
-).verify_trusted_directory
 
 
 _NGINX_ERROR_LOG_NAME = 'error.log'

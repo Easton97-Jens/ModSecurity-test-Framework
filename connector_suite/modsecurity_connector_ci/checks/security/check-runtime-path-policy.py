@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import ConnectorContext, connector_root, source_path
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -261,38 +262,159 @@ def selected_policy_case(name: str) -> None:
         fail("unknown selected policy case")
 
 
-def admit_selected_policy_case(name: str) -> None:
-    from modsecurity_connector_ci.lib.active_test_inventory import InventoryError, load_inventory
+def admitted_policy_inventory(
+    product_contract: str = "legacy-c",
+    *,
+    expected_product_contract: str | None = None,
+    development_framework_revision: str | None = None,
+):
+    from modsecurity_connector_ci.lib import active_test_inventory as active
 
-    inventory = load_inventory(CONNECTOR_ROOT)
-    matches = [item for item in inventory.executions if item["selector"] == {
-        "kind": "native", "script": "ci/checks/security/run-active-runtime-path-policy.sh", "args": [name]
-    }]
+    if product_contract == "legacy-c":
+        return active.load_inventory(CONNECTOR_ROOT)
+    if (
+        product_contract != "rust-product-v1"
+        or expected_product_contract != "rust-product-v1"
+    ):
+        raise active.InventoryError(
+            "runtime policy requires its explicit Rust consumer contract"
+        )
+    context = ConnectorContext.from_environment()
+    if context.connector != CONNECTOR_ROOT or context.tests != FRAMEWORK_ROOT:
+        raise active.InventoryError(
+            "runtime policy context differs from its captured source roots"
+        )
+    inventory = active.load_product_inventory(
+        context,
+        expected_product_contract_id="rust-product-v1",
+        development_framework_revision=development_framework_revision,
+    )
+    active._recheck_bindings(inventory)
+    return inventory
+
+
+def admit_selected_policy_case(name: str, **product_options) -> None:
+    from modsecurity_connector_ci.lib.active_test_inventory import InventoryError
+
+    inventory = admitted_policy_inventory(**product_options)
+    matches = [
+        item
+        for item in inventory.executions
+        if item["selector"]
+        == {
+            "kind": "native",
+            "script": "ci/checks/security/run-active-runtime-path-policy.sh",
+            "args": [name],
+        }
+    ]
     if len(matches) != 1 or len(matches[0]["cases"]) != 1:
-        raise InventoryError("runtime-path case is absent or not singly expanded in the active inventory")
+        raise InventoryError(
+            "runtime-path case is absent or not singly expanded in the active inventory"
+        )
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate the selected runtime-path policy boundary.")
+def policy_arguments():
+    parser = argparse.ArgumentParser(
+        description="Validate the selected runtime-path policy boundary.",
+        allow_abbrev=False,
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--case", choices=ACTIVE_POLICY_CASES)
     mode.add_argument("--on-demand-full", action="store_true")
+    parser.add_argument(
+        "--product-contract",
+        choices=("legacy-c", "rust-product-v1"),
+        default="legacy-c",
+    )
+    parser.add_argument(
+        "--expected-product-contract", choices=("legacy-c", "rust-product-v1")
+    )
+    parser.add_argument("--development-framework-revision")
+    seen = set()
+    for value in sys.argv[1:]:
+        if value.startswith("--"):
+            option = value.split("=", 1)[0]
+            if option in seen:
+                parser.error("runtime policy options may not be repeated: " + option)
+            seen.add(option)
     args = parser.parse_args()
+    if (
+        args.expected_product_contract is not None
+        and args.expected_product_contract != args.product_contract
+    ):
+        parser.error(
+            "selected product differs from the runtime consumer's expected contract"
+        )
+    if (
+        args.product_contract == "rust-product-v1"
+        and args.expected_product_contract != "rust-product-v1"
+    ):
+        parser.error(
+            "Rust runtime policy requires --expected-product-contract rust-product-v1"
+        )
+    if args.development_framework_revision is not None and (
+        args.product_contract != "rust-product-v1"
+        or re.fullmatch(r"[a-f0-9]{40}", args.development_framework_revision) is None
+    ):
+        parser.error(
+            "development runtime policy requires Rust and its exact full Framework revision"
+        )
+    if args.on_demand_full and args.product_contract != "legacy-c":
+        parser.error(
+            "the archived full policy catalog requires the Legacy product contract"
+        )
+    if args.on_demand_full and os.environ.get("ON_DEMAND_TESTS") != "1":
+        parser.error(
+            "the archived full policy catalog requires explicit ON_DEMAND_TESTS=1"
+        )
+    return args
+
+
+def main() -> int:
+    args = policy_arguments()
     if args.on_demand_full:
-        if os.environ.get("ON_DEMAND_TESTS") != "1":
-            parser.error("the archived full policy catalog requires explicit ON_DEMAND_TESTS=1")
         check_python_policy()
         check_shell_policy()
         print("check-runtime-path-policy: full on-demand catalog PASS")
-    elif args.case is None:
-        os.execv(sys.executable, [sys.executable, "-P", str(source_path("ci/tools/run-active-tests.py")), "--group", "runtime-path-policy"])
-    else:
-        try:
-            admit_selected_policy_case(args.case)
+        return 0
+    product_options = {
+        "product_contract": args.product_contract,
+        "expected_product_contract": args.expected_product_contract,
+        "development_framework_revision": args.development_framework_revision,
+    }
+    try:
+        if args.case is None:
+            command = [
+                sys.executable,
+                "-P",
+                str(source_path("ci/tools/run-active-tests.py")),
+                "--group",
+                "runtime-path-policy",
+            ]
+            if args.product_contract == "rust-product-v1":
+                admitted_policy_inventory(**product_options)
+                command.extend(
+                    (
+                        "--product-contract",
+                        "rust-product-v1",
+                        "--expected-product-contract",
+                        "rust-product-v1",
+                    )
+                )
+                if args.development_framework_revision is not None:
+                    command.extend(
+                        (
+                            "--development-framework-revision",
+                            args.development_framework_revision,
+                        )
+                    )
+            os.execv(sys.executable, command)
+        else:
+            admit_selected_policy_case(args.case, **product_options)
             selected_policy_case(args.case)
-        except (OSError, ValueError) as error:
-            fail(str(error))
-        print(f"check-runtime-path-policy: {args.case} PASS")
+            print(f"check-runtime-path-policy: {args.case} PASS")
+    except (OSError, ValueError) as error:
+        fail(str(error))
     return 0
 
 

@@ -37,7 +37,7 @@ class ComponentSbomTests(unittest.TestCase):
                 ("lighttpd", "1.4.85"),
             },
         )
-        self.assertEqual(len(actual), 9)
+        self.assertEqual(len(actual), 8)
         self.assertNotIn("hashes", actual[0])
         self.assertEqual(
             actual[0]["externalReferences"][0]["hashes"][0]["content"],

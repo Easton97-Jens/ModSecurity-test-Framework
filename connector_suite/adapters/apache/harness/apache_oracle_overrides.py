@@ -43,7 +43,7 @@ def selected_override(selection, case, framework):
     if digest(case) != override["original_case_sha256"]:
         raise ValueError("immutable original case SHA does not match")
     revision = subprocess.run(
-        ["rtk", "proxy", "git", "-C", str(framework), "rev-parse", "--verify", "HEAD"],
+        ["git", "-C", str(framework), "rev-parse", "--verify", "HEAD"],
         check=True, capture_output=True, text=True, timeout=10,
     ).stdout.strip()
     if revision != override["framework_revision"]:

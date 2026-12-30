@@ -139,6 +139,39 @@ generated artifact merely to satisfy a path move.
 
 ## Quality and maintenance
 
+### Parent submodule-updater contracts
+
+The Framework owns the reusable Parent updater tests in
+`connector_suite/modsecurity_connector_tests/test_update_submodules_local_git.py`
+and `test_ci_security_workflows.py`. Select the intended Parent checkout with
+`CONNECTOR_ROOT` and its actual `CONNECTOR_REVISION`, and this Framework checkout
+with `TEST_ROOT`; the adapter never discovers a Parent implicitly. With the
+Framework Python environment and adapter import path selected, run the archived
+local Git tests explicitly:
+
+```sh
+ON_DEMAND_TESTS=1 python3 -m unittest \
+  modsecurity_connector_tests.test_update_submodules_local_git -v
+```
+
+The route tests execute the selected Parent workflow's actual inline shell. They
+use separate local `master` and `rust` refs, actual Parent commits, and a private
+bare remote for the final normal Rust push. The GitHub authentication setup is a
+bounded fixture stub. They check protected validation-only routes, immutable
+Parent baselines, drift rejection and refusal of Rust branch-reuse states.
+Existing Master publisher-identity and ancestry regressions remain selected.
+This command adds no default execution quota and makes no GitHub publication or
+connector-host claim. The matching static workflow contract must also pass
+against the selected Parent workflow before complete contract acceptance; a
+local Git PASS cannot replace it.
+
+The existing `test-common` workflow compiles sources and materializes YAML; it
+has no Parent checkout and does not execute this on-demand module. There is no
+existing Parent-fixture SHA to update. A SHA-bound ordinary CI bootstrap is a
+separate change. The Parent route is prepared in
+[Parent PR #628](https://github.com/Easton97-Jens/ModSecurity-conector/pull/628);
+an independent Framework draft does not complete that dependency integration.
+
 Formatting, shell syntax, Python compilation, documentation checks, security
 data-flow checks, catalog validation, and evidence checks are aggregated by
 `make lint`. Quality findings should be resolved in the owning code or

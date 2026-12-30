@@ -371,7 +371,7 @@ class LighttpdEventSinkPathTest(unittest.TestCase):
         )
         cls.probe = directory / "event-open"
         subprocess.run(
-            ["rtk", "proxy", "cc", "-std=c17", "-Wall", "-Wextra", "-Werror",
+            ["cc", "-std=c17", "-Wall", "-Wextra", "-Werror",
              "-ffunction-sections", "-fdata-sections", "-I" + str(source_path('common/include', root=ROOT)),
              str(entry), str(source_path('common/src/event_jsonl.c', root=ROOT)),
              "-Wl,--gc-sections", "-o", str(cls.probe)],
@@ -384,7 +384,7 @@ class LighttpdEventSinkPathTest(unittest.TestCase):
 
     def open_event(self, path: str) -> tuple[int, int]:
         result = subprocess.run(
-            ["rtk", "proxy", str(self.probe), path],
+            [str(self.probe), path],
             check=True, capture_output=True, text=True, timeout=10,
         )
         accepted, error = map(int, result.stdout.split())

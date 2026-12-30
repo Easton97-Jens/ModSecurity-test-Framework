@@ -15,10 +15,12 @@ from connector_suite.adapters.haproxy.harness import haproxy_h2_acceptance as re
 
 def complete_wire_fixture(wire, case="allow", *, companion=False):
     """Independent fixed synthetic entities and original terminal frame rows."""
+    if companion is not False:
+        raise ValueError("native HTX H2 fixture required")
     normal = b"acceptance-prefix-complete"
     denied = b"<html><body><h1>403 Forbidden</h1>\nRequest forbidden by administrative rules.\n</body></html>\n"
-    target = {"allow": normal, "phase1": b"" if companion else denied,
-              "phase2": b"" if companion else denied, "phase3": denied,
+    target = {"allow": normal, "phase1": denied,
+              "phase2": denied, "phase3": denied,
               "phase4_safe": b"acceptance-prefix-no-crs-response-body-marker",
               "phase4_off": b"acceptance-prefix-no-crs-response-body-marker",
               "limit_reject": b"acceptance-prefix-",
@@ -86,12 +88,11 @@ def native_observation_fixture(case, transactions, *, request_mode="native-htx",
 
 
 def cleanup_fixture(*, companion=False):
+    if companion is not False:
+        raise ValueError("native HTX H2 fixture required")
     value = {"verified": True, "tls_removed": True, "upstream_stopped": True,
              "listeners_closed": True, "forced_kill": False, "process_returncodes": {"haproxy": -15}}
-    if companion:
-        value.update(socket_removed=True);value["process_returncodes"]["agent"] = 0
-    else:
-        value.update(master_stopped=True, bound_workers_running=False)
+    value.update(master_stopped=True, bound_workers_running=False)
     return value
 
 
@@ -271,36 +272,6 @@ class ReaderContractTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 reader.validate_case(*values)
 
-    def test_legacy_spop_denied_p2_does_not_invent_healthy_native_eos(self):
-        values = self.phase2_fixture()
-        transactions = {role: row["transaction_id"] for role, row in zip(("peer", "target", "followup"), values[2])}
-        requests = values[1]["requests"]
-        rows = []
-        for role, request in zip(("peer", "target", "followup"), requests):
-            row = {"transaction_id": transactions[role], "connector": "haproxy",
-                   "integration_mode": "spoe-spop-agent", "modsecurity_processed": True}
-            if role == "target":
-                row.update(phase=2, rule_id=1100101)
-            else:
-                row.update(phase=2, status="ok", eos_seen=True, body_truncated=False,
-                           body_bytes_seen=request["body_bytes"], body_bytes_inspected=request["body_bytes"])
-            rows.append(row)
-        reader.validate_native_request_body("phase2", rows, transactions, requests,
-                                             integration_mode="spoe-spop-agent")
-        mutations = (
-            lambda changed: changed[1].update(modsecurity_processed=False),
-            lambda changed: changed[1].update(integration_mode="native-htx"),
-            lambda changed: changed[2].update(phase=1),
-            lambda changed: changed[2].pop("eos_seen"),
-            lambda changed: changed[2].pop("body_bytes_inspected"),
-            lambda changed: changed[2].update(body_bytes_inspected=0),
-        )
-        for mutate in mutations:
-            changed = copy.deepcopy(rows)
-            mutate(changed)
-            with self.assertRaises(ValueError):
-                reader.validate_native_request_body("phase2", changed, transactions, requests,
-                                                     integration_mode="spoe-spop-agent")
 
     def test_native_p4_missing_incomplete_crossed_or_contradictory_observations_reject(self):
         mutations = {
@@ -325,31 +296,6 @@ class ReaderContractTests(unittest.TestCase):
             with self.subTest(mutation=name), self.assertRaises(ValueError):
                 reader.validate_case(*values)
 
-    def test_later_companion_outcome_cannot_contradict_healthy_native_snapshot(self):
-        transactions = {"peer": "owner-peer", "target": "owner-target", "followup": "owner-followup"}
-        rows = native_observation_fixture("allow", transactions, request_mode="spoe-spop-agent",
-                                           response_mode="spop-htx-response-companion")
-        outcome = {**rows[-1], "event": "host_outcome", "reason": "native_phase4_host_outcome",
-                   "actual_action": "allow", "transport_result": "http_status", "original_http_status": 200,
-                   "visible_http_status": 200}
-        rows.append(outcome)
-        reader.validate_native_phase4_observations("allow", rows, transactions,
-                                                   integration_mode="spop-htx-response-companion")
-        mutations = (
-            lambda values: values[-1].update(actual_action="abort_connection", connection_aborted=True),
-            lambda values: values[-1].update(status="unsupported"),
-            lambda values: values[-1].update(visible_http_status=403),
-            lambda values: values[-1].update(body_bytes_inspected=1),
-            lambda values: values[-1].update(integration_mode="native-htx"),
-            lambda values: values.insert(0, values.pop()),
-            lambda values: values.append(dict(values[-1])),
-        )
-        for mutate in mutations:
-            changed = copy.deepcopy(rows)
-            mutate(changed)
-            with self.assertRaises(ValueError):
-                reader.validate_native_phase4_observations("allow", changed, transactions,
-                                                           integration_mode="spop-htx-response-companion")
 
     def test_healthy_p2_requires_native_counters_for_exact_wire_body(self):
         for key, value in (("eos_seen", False), ("status", "error"), ("body_bytes_seen", True),

@@ -23,6 +23,12 @@ AUTHORITY = {"repository": "Easton97-Jens/ModSecurity-conector",
 ACTION_RECORDS_SHA256 = "3830ab9e7242edf449b834f83b08b0e862e601d7ac7ec6586bf4ea1490b9b240"
 SOURCES_SHA256 = "8b547af9b90cf5a93ed4c58ca7584308f84251ae02ccbfbed50411e036b0586b"
 REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
+    ".github/actions/connector-ci/test-haproxy/haproxy-structure/action.yml": {
+        "baseline_sha256": "f02d66fca9774d7e5f05f015b1d16234c564724fe78fe365786bfe62917dd660",
+        "current_sha256": "53b7f5b96067957721a54463cd67b5768191318cb5f0345bcf635bb7514add7e",
+        "reason": "User-directed SPOP retirement removes its active checks and examples; retained HTX source, byte, owner and cleanup tests select the checked-in direct HTX configuration. Action references and the immutable migration anchor are unchanged.",
+        "change_record": "CR-20261222-rust-workspace-support",
+    },
     ".github/workflows/connector-trusted-lighttpd-namespace.yml": {
         "baseline_sha256": "e3ce730eac85162fcf68dfda70ecf6f84407cee5469dc72f332761c1df0b824f",
         "current_sha256": "1da61526058b9e236f7f0c4b110888cfa397eef09c936ed6973caf01f1a490dc",

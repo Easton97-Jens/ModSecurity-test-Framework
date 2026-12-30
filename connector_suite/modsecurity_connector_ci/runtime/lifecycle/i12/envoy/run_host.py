@@ -9,9 +9,44 @@ import subprocess
 import os
 import signal
 import time
+import stat
 
 
 import modsecurity_connector_ci.lib.i12_path_safety as paths
+from modsecurity_connector_ci.runtime.lifecycle.i12.envoy import host_scenarios
+
+
+def verify_direct_isolation(controller, matrix):
+    """Require the independently derived closed controller/admission contract."""
+    if controller.name != 'private-runtime-v5.py' or controller.parent.name != 'isolation':
+        raise ValueError('fixed direct isolation controller layout required')
+    run = controller.parent.parent
+    storage = host_scenarios.evidence_io.configured_storage(required=True)
+    if run == storage or storage not in run.parents:
+        raise ValueError('registered external direct controller run required')
+    registration = json.loads(paths.read_text(run / '.codex-storage-budget.json'))
+    if registration.get('status') != 'registered' or registration.get('run_root') != str(run):
+        raise ValueError('direct controller run registration differs')
+    admission = paths.input_path(controller.with_name('candidate-admission-v5.py'))
+    for path in (controller, admission):
+        details = path.stat()
+        if (not stat.S_ISREG(details.st_mode) or details.st_nlink != 1
+                or details.st_uid not in {0, os.geteuid()} or details.st_mode & 0o222):
+            raise ValueError('direct isolation source must be owned and read-only')
+    expected_controller, expected_admission, proof = host_scenarios.expected_direct_isolation(run)
+    if (paths.read_bytes(controller) != expected_controller
+            or paths.read_bytes(admission) != expected_admission):
+        raise ValueError('direct isolation sources differ from trusted derivation')
+    declared = matrix.get('isolation_projection', {})
+    final_controller = hashlib.sha256(expected_controller).hexdigest()
+    final_admission = hashlib.sha256(expected_admission).hexdigest()
+    if (not isinstance(declared, dict) or any(declared.get(key) != value for key, value in proof.items())
+            or declared.get('controller_final_sha256') != final_controller
+            or declared.get('admission_final_sha256') != final_admission
+            or declared.get('relocated_run_root') != str(run)
+            or matrix.get('admission_sha256') != final_admission
+            or matrix.get('controller_original_sha256') != host_scenarios.OLD_CONTROLLER_SHA):
+        raise ValueError('direct isolation projection traceability differs from actual sources')
 
 
 def output_files(output, cases):
@@ -119,11 +154,12 @@ def main():
     controller = paths.input_path(matrix['controller'])
     if hashlib.sha256(paths.read_bytes(controller)).hexdigest() != matrix['controller_sha256']:
         raise ValueError('controller changed after preparation')
+    verify_direct_isolation(controller, matrix)
     result = {'parent_sha': matrix['parent_sha'], 'qualification': 'unreviewed_host_measurements', 'runs': []}
     paths.create_text(args.output, json.dumps(result, indent=2) + '\n')
     failures = 0
     def execute(case):
-        argv = ['rtk', 'proxy', '/usr/local/bin/python3', '-I', str(controller), case['spec']]
+        argv = ['/usr/local/bin/python3', '-I', str(controller), case['spec']]
         started = time.time_ns()
         # Controller has its own setup/run deadline, resource monitor and reap.
         # Outer timeout leaves that normal controller cleanup time to finish.

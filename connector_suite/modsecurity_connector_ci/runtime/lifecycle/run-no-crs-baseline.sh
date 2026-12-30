@@ -37,7 +37,7 @@ export CONNECTOR_REVISION FRAMEWORK_REVISION
 EXPECTED_RULE_ID=1100001
 
 case "${NO_CRS_SELECTION_PROFILE:-full_catalog}" in
-    full_catalog|apache_h1_v1|haproxy_spop_h1_observer_v1|traefik_native_h1_v1|traefik_mrc1_h1_v1|traefik_mrc1_h1_off_v1) ;;
+    full_catalog|apache_h1_v1|traefik_native_h1_v1|traefik_mrc1_h1_v1|traefik_mrc1_h1_off_v1) ;;
     *) echo "FAIL: unknown NoCRS selection profile" >&2; exit 2 ;;
 esac
 
@@ -47,11 +47,9 @@ if [ "${NO_CRS_SELECTION_PROFILE:-}" = traefik_mrc1_h1_off_v1 ] &&
     exit 2
 fi
 
-if [ "${NO_CRS_SELECTION_PROFILE:-}" = haproxy_spop_h1_observer_v1 ]; then
-    [ "$connector:$evidence_stage" = haproxy:no_crs_baseline ] || {
-        echo "FAIL: named SPOP H1 observer requires haproxy:no_crs_baseline" >&2; exit 2;
-    }
-    exec "$PYTHON" "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-haproxy-spop-h1-observer.py" run
+if [ "$connector" = haproxy ] && [ "$NO_CRS_ARTIFACT_PROFILE" != full_lifecycle ]; then
+    echo "BLOCKED: the retired HAProxy compatibility cell has no transferred HTX qualification" >&2
+    exit 77
 fi
 
 # Native operation authority is a separate explicit source/build boundary.

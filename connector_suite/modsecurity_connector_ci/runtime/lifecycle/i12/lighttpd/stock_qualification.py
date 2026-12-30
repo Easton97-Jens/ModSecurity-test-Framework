@@ -6,7 +6,8 @@ It writes no verdict. Original selected contracts and null expectations remain
 intact beside independently specified fixture expectations before execution.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.command_projection import project_python_commands
 
 import argparse
 import ast
@@ -14,6 +15,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import signal
 import stat
 import subprocess
 
@@ -253,7 +255,7 @@ def _abort_fixture(case):
         mode = {'NEED-client-exit-signal': 'signal', 'NEED-cancel': 'close'}.get(case, 'reset')
         value.update(case_id=case, path=STOCK_PATH_PREFIX + case, split_backend_response=True,
             response_hex=(RESPONSE + b'x' * 16384).hex(), backend_split_bytes=8192,
-            client_abort_mode=mode, expected_client_exit=143 if mode=='signal' else 1,
+            client_abort_mode=mode, expected_client_exit=-signal.SIGTERM if mode=='signal' else 1,
             expected_response_sha256=None, expected_response_finalizations=0,
             predicate_basis='Independent client actually receives first5responsebytes then closes, requests SO_LINGER reset, or exits by actualSIGTERM. Peer reset/EOF are not inferred from local action; actual native EOS/cleanup and physical failure cause remain measured.')
         return value
@@ -605,7 +607,7 @@ def add_spool_probe(launch, default_capacity=False):
     end = launch.index("\n    client('neighbor'", start)
     existing = launch[start:end]
     probe = '''    holder_root=ROOT/'holder'
-    holder_argv=['rtk','proxy','/usr/local/bin/python3','/mnt/fixtures/stock-spool-client.py','--port',str(port),'--directory',str(holder_root),'--length','4097']
+    holder_argv=['/usr/local/bin/python3','/mnt/fixtures/stock-spool-client.py','--port',str(port),'--directory',str(holder_root),'--length','4097']
     with (ROOT/'logs/holder.stdout').open('xb') as holder_stdout,(ROOT/'logs/holder.stderr').open('xb') as holder_stderr:
         holder=subprocess.Popen(holder_argv,stdout=holder_stdout,stderr=holder_stderr,env=env)
         try:
@@ -656,7 +658,7 @@ def _launch_profile_and_configuration(launch, spec):
         mutation += "(ROOT/'configuration-input-observation.json').write_text(json.dumps({'config':str(runtime),'config_sha256':sha(runtime),'rules':str(rules),'rules_sha256':sha(rules),'missing_rules_lstat_absent':not (ROOT/'missing-rules.conf').exists(),'event_alias_is_symlink':(ROOT/'event-alias').is_symlink(),'fixture':" + repr(config_case) + "},indent=2)+'\\n')\n"
         launch = replace_once(launch, PRIVATE_RUNTIME_MODE, mutation + PRIVATE_RUNTIME_MODE)
         launch = replace_once(launch, '    return process\ndef starttime',
-            "    (ROOT/(name+'.actual-start-command.json')).write_text(json.dumps({'argv':actual,'cwd':os.getcwd(),'actual_launcher_pid':process.pid,'executable_sha256':sha(Path(actual[2])),'runtime_config_sha256':sha(runtime),'rules_sha256':sha(rules)},indent=2)+'\\n')\n    return process\ndef starttime")
+            "    (ROOT/(name+'.actual-start-command.json')).write_text(json.dumps({'argv':actual,'cwd':os.getcwd(),'actual_launcher_pid':process.pid,'executable_sha256':sha(Path(actual[0])),'runtime_config_sha256':sha(runtime),'rules_sha256':sha(rules)},indent=2)+'\\n')\n    return process\ndef starttime")
     return launch
 
 
@@ -751,6 +753,37 @@ def _launch_header_mapping(launch, spec):
             launch = replace_once(launch, POST_ARGUMENTS,
                 MAIN_ARGUMENTS + repr(['--i12-framing-case', probe]) + POST_ARGUMENTS_LINE)
     return launch
+
+
+def stage_original_stock_fixtures(old_fixtures, fixtures):
+    capture_root = source_path('ci/runtime/lifecycle/i12', root=REPO)
+    central = load_source(capture_root / 'capture_sources.py')
+    registry = central.Registry(capture_root, REPO)
+    entries = registry.manifest['profiles']['lighttpd']['capture_files']
+    pending, proofs = [], {}
+    for name in (LAUNCHER_FILE, CLIENT_FILE, BACKEND_OBSERVER_FILE, BACKEND_LAUNCHER_FILE):
+        relative = 'stock-empty-drivers/' + name
+        expected = entries[relative]['sha256']
+        original = registry.content(expected)
+        if regular(old_fixtures / name).read_bytes() != original:
+            raise ValueError('historical Stock fixture differs from authenticated registry source')
+        derived, proof = project_python_commands(original, expected)
+        if name == LAUNCHER_FILE:
+            old_index = b"expected=Path(row['argv'][2]).resolve()"
+            if derived.count(old_index) != 1:
+                raise ValueError('authenticated Stock native executable boundary differs')
+            updated = derived.replace(old_index, b"expected=Path(row['argv'][0]).resolve()", 1)
+            proof['native_executable_identity_projection'] = {
+                'original_sha256': hashlib.sha256(derived).hexdigest(),
+                'derived_sha256': hashlib.sha256(updated).hexdigest(),
+                'executable_argv_index_before': 2, 'executable_argv_index_after': 0}
+            derived = updated
+        pending.append((fixtures / name, derived))
+        proofs[name] = {**proof, 'registry_capture_path': relative}
+    for destination, content in pending:
+        destination.write_bytes(content)
+    manifest_sha = central.digest(central.plain(capture_root / 'manifest.json'))
+    return {'registry_manifest_sha256': manifest_sha, 'files': proofs}
 
 
 def _prepare_launcher(fixtures, case, spec, output):
@@ -926,11 +959,12 @@ def prepare(output, case, inherited, controller_run, observed_sidecar=None, obse
     dependency = REPO / 'ci/runtime/common/response_fixture_omission.py'
     shutil.copyfile(regular(dependency), source / 'ci/runtime/common/response_fixture_omission.py')
     old_fixtures = OLD / 'lighttpd-next-empty/stock-sidecar/fixtures'
-    for name in (LAUNCHER_FILE, CLIENT_FILE, BACKEND_OBSERVER_FILE, BACKEND_LAUNCHER_FILE):
-        shutil.copyfile(regular(old_fixtures / name), fixtures / name)
+    command_projection = stage_original_stock_fixtures(old_fixtures, fixtures)
     _prepare_launcher(fixtures, case, spec, output)
     _prepare_client(fixtures, spec)
     _prepare_backend(fixtures, case, spec)
+    for name, proof in command_projection['files'].items():
+        proof['prepared_fixture_sha256'] = sha(fixtures / name)
     independent = json.loads((old_fixtures / FIXTURE_CONTRACT_FILE).read_text())['independent_sources']
     preserved_sources = {}
     for label, original_source in (
@@ -947,11 +981,12 @@ def prepare(output, case, inherited, controller_run, observed_sidecar=None, obse
                 'nonroot_original_helper_binding': json.loads((PREVIOUS / 'stock/nonroot-input/provenance.json').read_text()),
                 'original_launcher_sha256': sha(old_fixtures / LAUNCHER_FILE),
                 'original_client_sha256': sha(old_fixtures / CLIENT_FILE),
+                'direct_command_projection': command_projection,
                 **preserved_sources,
                 'launcher_changes': ['exact selected case/body/headers/profile/marker',
                     'replace historical source metadata check with complete current compiled source/binary hashes'],
                 'full_lifecycle_qualified': False}
-    head_command = ['rtk', 'proxy', 'git', '-C', str(REPO), 'rev-parse', 'HEAD']
+    head_command = ['git', '-C', str(REPO), 'rev-parse', 'HEAD']
     head = subprocess.run(head_command, check=True, capture_output=True, text=True).stdout.strip()
     contract['actual_checkout_head_at_preparation'] = head
     contract['checkout_head_scope'] = 'Git preparation metadata; compiled product identity is exclusively the separately hashed build input/object/image binding, including dirty source bytes.'
@@ -1035,7 +1070,9 @@ def prepare_batch(output, cases, inherited, controller_run, observed_sidecar=Non
         contract = json.loads(contract_path.read_text())
         contract['batch_case_namespace'] = {'case_relative_data': case,
             'actors_separate_per_case': True, 'same_namespace_sequential_execution': True,
-            'relocated_launcher_sha256': sha(launcher)}
+            'relocated_launcher_sha256': sha(launcher),
+            'relocated_command_fixture_sha256': {name: sha(fixtures / name)
+                for name in contract.get('direct_command_projection', {}).get('files', {})}}
         save(contract_path, contract)
     source = output / 'source'
     copy_input_tree(output / 'individual-inputs' / cases[0] / 'source', source)
@@ -1048,7 +1085,7 @@ CASES=CASES_PLACEHOLDER
 results=[]
 for case in CASES:
  root=Path('/task')/case;root.mkdir(mode=0o700)
- argv=['rtk','proxy','/usr/local/bin/python3','/mnt/fixtures/'+case+'/launch.py','stock-sidecar']
+ argv=['/usr/local/bin/python3','/mnt/fixtures/'+case+'/launch.py','stock-sidecar']
  with (root/'driver.stdout').open('xb') as stdout,(root/'driver.stderr').open('xb') as stderr:
   result=subprocess.run(argv,stdout=stdout,stderr=stderr,timeout=180)
  receipt={'case':case,'argv':argv,'waited_exit':result.returncode}

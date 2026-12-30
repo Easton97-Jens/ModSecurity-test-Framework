@@ -40,7 +40,6 @@ ROOT_ALL_PATHS = (
     "apache/all/httpd.conf",
     "nginx/all/nginx.conf",
     "haproxy/all/haproxy-htx.cfg",
-    "haproxy/spoe-spop/all/",
     "envoy/ext-authz/all/",
     "envoy/ext-proc/all/",
     "traefik/forwardauth/all/",
@@ -49,13 +48,11 @@ ROOT_ALL_PATHS = (
     "lighttpd/patched/all/",
 )
 ROOT_COMPATIBILITY_LINKS = (
-    "haproxy/README.md#spoespop-compatibility-material",
     "envoy/README.md#ext_authz-compatibility",
     "traefik/README.md#forwardauth-compatibility",
     "lighttpd/README.md#sidecar-compatibility",
 )
 ROOT_COMPATIBILITY_LINKS_DE = (
-    "haproxy/README.de.md#spoespop-kompatibilitätsmaterial",
     "envoy/README.de.md#ext_authz-kompatibilität",
     "traefik/README.de.md#forwardauth-kompatibilität",
     "lighttpd/README.de.md#sidecar-kompatibilität",
@@ -63,12 +60,12 @@ ROOT_COMPATIBILITY_LINKS_DE = (
 CONNECTOR_NAVIGATION_DOCS = (
     (
         source_path('docs/connectors/README.md', root=ROOT),
-        "six host integrations and ten logical connector",
+        "six host integrations and nine logical connector",
         "Logical profile inventory",
     ),
     (
         source_path('docs/connectors/README.de.md', root=ROOT),
-        "sechs Hostintegrationen und zehn logische",
+        "sechs Hostintegrationen und neun logische",
         "Inventar der logischen Profile",
     ),
 )
@@ -76,7 +73,6 @@ LOGICAL_PROFILE_IDS = (
     "apache",
     "nginx",
     "haproxy-htx",
-    "haproxy-spoe-spop",
     "envoy-ext-authz",
     "envoy-ext-proc",
     "traefik-forwardauth",
@@ -125,26 +121,6 @@ PROFILE_MATRIX = {
             "rules-file",
             "phase4-mode strict",
             "bind 127.0.0.1",
-        ),
-    },
-    "haproxy-spoe-spop": {
-        "directory": "examples/haproxy/spoe-spop",
-        "files": ("haproxy.cfg", "spoa-agent.conf", "spoe.cfg"),
-        "required": (
-            "filter spoe engine modsecurity",
-            "filter modsecurity-htx",
-            "response-companion=native-htx",
-            "response-companion-socket",
-            "response-companion-uid=1000",
-            "response-companion-gid=1000",
-            "phase4-mode strict",
-            "response-phases=true",
-            "http-request redirect location",
-            "http-request silent-drop",
-            "http-request deny status 401",
-            "http-request deny status 406",
-            "http-request deny status 429",
-            "http-request deny status 503",
         ),
     },
     "envoy-ext-authz": {
@@ -280,7 +256,7 @@ class LogicalConnectorAllExamplesTests(unittest.TestCase):
                     self.assertNotIn("configurable 1 MiB byte cap", text)
                     self.assertNotIn("explicit response bound", text)
 
-    def test_connector_navigation_docs_preserve_all_ten_logical_profiles(self) -> None:
+    def test_connector_navigation_docs_preserve_all_nine_logical_profiles(self) -> None:
         for path, host_navigation_text, inventory_heading in CONNECTOR_NAVIGATION_DOCS:
             with self.subTest(path=path.name):
                 text = path.read_text(encoding="utf-8")
@@ -398,42 +374,7 @@ class LogicalConnectorAllExamplesTests(unittest.TestCase):
             errors = all_example_errors(root)
             self.assertTrue(any("apache/all: missing artifact" in error for error in errors))
 
-    def test_missing_response_companion_marker_is_reported(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            copytree(source_path('examples', root=ROOT), root / "examples")
-            agent = root / "examples/haproxy/spoe-spop/all/spoa-agent.conf"
-            agent.write_text(
-                agent.read_text(encoding="utf-8").replace(
-                    "response-companion=native-htx", "response-companion=missing"
-                ),
-                encoding="utf-8",
-            )
-            errors = all_example_errors(root)
-            self.assertTrue(
-                any("haproxy-spoe-spop/all" in error and "response-companion" in error for error in errors)
-            )
 
-    def test_missing_spop_host_action_mapping_is_reported(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            copytree(source_path('examples', root=ROOT), root / "examples")
-            configuration = root / "examples/haproxy/spoe-spop/all/haproxy.cfg"
-            configuration.write_text(
-                configuration.read_text(encoding="utf-8").replace(
-                    "    http-request redirect location %[var(txn.modsec.redirect_url)] code 302 if { var(txn.modsec.action) -m str redirect } { var(txn.modsec.redirect_url) -m found }\n",
-                    "",
-                ),
-                encoding="utf-8",
-            )
-            errors = all_example_errors(root)
-            self.assertTrue(
-                any(
-                    "haproxy-spoe-spop/all" in error
-                    and "http-request redirect location" in error
-                    for error in errors
-                )
-            )
 
     def test_nonexistent_all_phase4_value_is_reported(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

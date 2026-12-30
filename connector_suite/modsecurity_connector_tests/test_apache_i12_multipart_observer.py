@@ -155,7 +155,7 @@ class ApacheMultipartObserverTests(unittest.TestCase):
         library = os.environ.get("MODSECURITY_LIB_FILE", "/usr/lib/x86_64-linux-gnu/libmodsecurity.so.3.0.14")
         headers = [] if include.resolve() == Path("/usr/include") else ["-isystem", str(include)]
         cls.binary = cls.work / "fixture"
-        command = ["rtk", "proxy", "c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", *headers,
+        command = ["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", *headers,
                    str(source), str(cls.work / "build/apache-multipart-observer.o"), library,
                    "-pthread", "-o", str(cls.binary)]
         compiled = subprocess.run(command, capture_output=True, text=True, timeout=90)
@@ -197,7 +197,7 @@ class ApacheMultipartObserverTests(unittest.TestCase):
         if admitted:
             environment["I12_APACHE_MULTIPART_ROOT"] = str(root or self.directory)
         started_ns = time.monotonic_ns()
-        result = subprocess.run(["rtk", "proxy", str(self.binary), str(self.directory), mode],
+        result = subprocess.run([str(self.binary), str(self.directory), mode],
             env=environment, capture_output=True, text=True, timeout=15)
         completed_ns = time.monotonic_ns()
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -249,7 +249,7 @@ class ApacheMultipartObserverTests(unittest.TestCase):
     def test_allocation_exceptions_close_descriptors_and_preserve_errno(self):
         environment = os.environ.copy()
         environment["I12_APACHE_MULTIPART_ROOT"] = str(self.directory)
-        result = subprocess.run(["rtk", "proxy", str(self.binary), str(self.directory), "allocation-failure"],
+        result = subprocess.run([str(self.binary), str(self.directory), "allocation-failure"],
             env=environment, capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {"allocation_fault_budgets": 48, "descriptor_leaks": 0})
@@ -313,7 +313,7 @@ class ApacheMultipartObserverTests(unittest.TestCase):
         output.chmod(0o600)
         environment = os.environ.copy()
         environment["I12_APACHE_MULTIPART_ROOT"] = str(self.directory)
-        result = subprocess.run(["rtk", "proxy", str(self.binary), str(self.directory), "normal"],
+        result = subprocess.run([str(self.binary), str(self.directory), "normal"],
             env=environment, capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {"observe_errno": 7, "cleanup_errno": 25})
@@ -354,7 +354,7 @@ class ApacheMultipartPassiveHostIOIntegrationTests(unittest.TestCase):
             "/usr/lib/x86_64-linux-gnu/libmodsecurity.so.3.0.14"))
         headers = [] if cls.include.resolve() == Path("/usr/include") else ["-isystem", str(cls.include)]
         cls.binary = cls.work / "passive-fixture"
-        command = ["rtk", "proxy", "c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", *headers,
+        command = ["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", *headers,
             str(source), str(library), "-Wl,-rpath," + str(library.parent), "-pthread", "-o", str(cls.binary)]
         compiled = subprocess.run(command, capture_output=True, text=True, timeout=90)
         if compiled.returncode:
@@ -392,7 +392,7 @@ class ApacheMultipartPassiveHostIOIntegrationTests(unittest.TestCase):
             environment["LD_PRELOAD"] = str(self.observer)
         if opt_in:
             environment["I12_APACHE_MULTIPART_ROOT"] = str(self.directory)
-        completed = subprocess.run(["rtk", "proxy", str(self.binary), str(self.directory)], env=environment,
+        completed = subprocess.run([str(self.binary), str(self.directory)], env=environment,
             capture_output=True, text=True, timeout=20)
         self.assertEqual(completed.returncode, 0, completed.stderr)
         rows_path = self.directory / "multipart.jsonl"
@@ -400,7 +400,7 @@ class ApacheMultipartPassiveHostIOIntegrationTests(unittest.TestCase):
         return json.loads(completed.stdout), rows
 
     def test_real_sdk_calls_trigger_passive_observation_and_preserve_results(self):
-        symbols = subprocess.run(["rtk", "proxy", "nm", "-D", str(self.observer)],
+        symbols = subprocess.run(["nm", "-D", str(self.observer)],
             capture_output=True, text=True, timeout=10)
         self.assertEqual(symbols.returncode, 0, symbols.stderr)
         self.assertRegex(symbols.stdout, r"(?m)^\S+ T i12_apache_observe_multipart$")

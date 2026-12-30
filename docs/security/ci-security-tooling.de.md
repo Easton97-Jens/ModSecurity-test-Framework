@@ -74,6 +74,7 @@ bleiben artefaktfrei.
 | `ci-security-quality.yml` | PR- und Default-Branch-Änderungen am CI-Security-Python-Scope oder an einer beliebigen Python-Datei | Prüfsummenverifiziertes Ruff-Lint/-Format und Pyright mit exakt festgelegter Node.js-Runtime. Der Scope umfasst CI-Security- und Change-Record-Checker, Downloader und deren Tests. Ein repositoryweiter Ruff-Schritt lehnt undefinierte Namen (`F821`, `F823`) in jeder Python-Datei ab, und `ci/checks/analysis/check-unused-imports.py` lehnt jeden ungenutzten Import (`F401`) ab, den `unused-imports.baseline.json` nicht verzeichnet. Die Basisliste darf nur schrumpfen, weil Module auch über ihr Modulobjekt gelesen werden. |
 | `ci-security-secrets.yml` | PR, Zeitplan, manuell | Gitleaks checkt den exakten PR-Head aus und beweist ihn; danach scannt es exakt den Bereich Merge-Base bis Head mit `--redact=100`. Die gesamte Historie ist geplant/manuell advisory, bis Findings triagiert sind. |
 | `ci-security-osv.yml` | Begrenztes nicht privilegiertes `pull_request`; Zeitplan und manuell auf dem Default-Branch | Der PR-Job führt die vertrauenswürdige PR-Basis-SHA aus, holt die nummerierte PR-Referenz ohne Checkout, verifiziert ihre exakte Head-SHA und vergleicht begrenzte `requirements-dev.txt`- und `requirements-ci.lock`-Blobs ohne Remediation. `setup-python` erhält ausschließlich eine private reguläre, nicht symlinkte Versionsdatei aus einem größenbegrenzten Trusted-Base-Blob. Striktes CPython 3.15 ist erforderlich, ausgenommen allein die exakte Basis vor dem Selektor `f73f8842f45318e2df8aff1d31855eeb7c20a22f`; diese wählt allein `3.13.14`, sowie die exakten Übergangsbasen `91145b7ba721bdec4e89af754cf40bf496fd2a08` und `68ca7b411db12ed96ee6208aa792b43e8043470c` und `ff7cae78e085e179950c4b871bbf1d5327c69069`, die `3.14.10` erfordern. Jeder andere CP313-/CP314-Selektor oder eine andere fehlende Basisdatei scheitert geschlossen, und kein PR-Head-Python-Selektor, Source oder Workflow-Content wird gelesen oder ausgeführt. Er scheitert nur bei neu eingeführten OSV-Schwachstellengruppen. Jede Revision muss `requirements-dev.txt` enthalten; der PR-Head muss `requirements-ci.lock` enthalten, während eine Basisrevision vor dessen Einführung eine begrenzte leere optionale Eingabe erhält. Basis-, Head- und Vergleichs-JSON werden erst nach Regular-File-, Größen- und JSON-Validierung einen Tag aufbewahrt. Die benannten Eingaben traversieren niemals `tools/MRTS`; geplante/manuelle Default-Branch-Scans sind advisory. |
+| `sonarqube.yml` | Default-Branch-Push, manuell und PR desselben Repositorys | Inline-Vorbereitung für SDK/NGINX/native Kompilierung, unveränderlich gepinnter offizieller Scanner, festes Framework-Projekt und abschließendes Quality Gate. Der Token steht nur im Scan-Schritt bereit; weder lokale Scanpflicht noch eigenständiger privater Wrapper bleibt. |
 | `check-python-version.yml` | Geplant/manuell auf der vertrauenswürdigen `master`-Revision | Ein dreistufiger CPython-Wartungsworkflow löst einen Kandidaten auf, validiert ihn und darf erst danach einen Draft-Review-PR veröffentlichen. Die zwei read-only Stufen verwenden die ausgecheckte vertrauenswürdige Revision und kein Token; die Kandidatvalidierung materialisiert nur den festen Pfad `${{ runner.temp }}/framework-python-3.15-candidate`. Der Publisher ist durch `github.ref == 'refs/heads/master'` und einen validierten Kandidaten begrenzt, löst ihn unabhängig erneut auf, beschränkt Änderungen auf die kanonische Zuweisung in `ci/lib/common.sh`, die generierte `.python-version`, das Quelldigestinventar und das abgeleitete Spezialistenarchiv und verwendet den festen Review-Branch `automation/update-framework-python-315`. |
 | `ci-security-codeql-pr.yml` | PR | CodeQL analysiert den exakten PR-Head mit ausschließlich `contents: read`, dem `linked`-Tool-Bundle der gepinnten Action, `upload: never` und `upload-database: false`. Es analysiert GitHub Actions, Python und C/C++ und ignoriert `tools/MRTS/**`; es erhält nie eine Code-Scanning-Write-Berechtigung. |
 | `ci-security-codeql.yml` | Default-Branch-Push, Zeitplan, manuell | Vertrauenswürdiges CodeQL analysiert die exakte `github.sha` mit demselben begrenzten Sprach-Scope und `linked`-Tool-Bundle. Seine eine Job-spezifische `security-events: write`-Berechtigung wird ausschließlich nach Nicht-PR-Ausführung zum Upload von Code-Scanning-SARIF verwendet. Go oder JavaScript/TypeScript werden nicht behauptet; C/C++ verwendet `build-mode: none`, damit der Scan keine Connector- oder MRTS-Abhängigkeiten provisioniert. |
@@ -405,9 +406,25 @@ oder Repository-Token-Berechtigungen. Ergebnisse lösen Review und technisch
 begründete Remediation aus; sie autorisieren niemals automatische Policy- oder
 Dependency-Änderungen.
 
-`sonarqube.yml` führt die gepinnte SonarScanner CLI für
-`Easton97-Jens_ModSecurity-test-Framework` in der Organisation `easton97-jens`
-aus. Default-Branch-Pushes, manuelle Läufe und Pull Requests desselben
+[Der Sonar-Workflow](../../.github/workflows/sonarqube.yml) ist die gepflegte
+ausführbare Sonar-Integration. SDK-Vorbereitung, NGINX-Headerkonfiguration und
+native Compiler-Erfassung stehen inline im YAML; zur Laufzeit erzeugte Skripte
+bleiben in privaten externen Runner-Verzeichnissen. Die eigenständige private
+Node-Action, der Diagnosevertrag und Sonar-spezifische CLI-/Konfigurationsdateien
+sind entfernt. Dies ändert das frühere Vertrauensmodell des eigenen Wrappers
+bewusst. Gewöhnlicher Umgang mit Zugangsdaten, unveränderlich gepinnte offizielle
+Actions und das Quality Gate bleiben; ein lokaler Sonar-Scan ist keine
+Voraussetzung für Repository-Lesezugriffe oder Entwicklung. Nützliche generische
+Pfad-, Herkunfts-, Null-Guard- und Runner-Regressionen laufen unter neutralen Namen weiter;
+gemeinsame Runtime-Aufrufer verwenden die generische Quellpfad-Policy.
+
+Die offizielle `SonarSource/sonarqube-scan-action` `v8.5.1` ist auf
+`70bad232163b09d998ea0707ee80c0ec80798c16` gepinnt und verwendet Scanner
+`8.5.0.16571` mit aktiver Signaturprüfung. Ihr Ziel ist
+`Easton97-Jens_ModSecurity-test-Framework` in Organisation `easton97-jens` unter
+`https://sonarcloud.io`. Der Job hat eine Grenze von 60 Minuten und wartet bis zu
+600 Sekunden auf das abschließende Quality Gate.
+Default-Branch-Pushes, manuelle Läufe und Pull Requests desselben
 Repositorys analysieren die exakt ausgecheckte SHA. Fork-PRs können den Job
 mit Token nicht betreten. `SONAR_TOKEN` steht ausschließlich dem unveränderlich
 gepinnten offiziellen Scanner-Schritt zur Verfügung; Checkout-Credentials
@@ -424,9 +441,15 @@ Repository-Signaturen zu umgehen oder das Quality Gate zu verändern. Lokale
 Profil-/Mutationstests und Syntaxprüfungen belegen keine erfolgreiche gehostete
 Paketinstallation, native Analyse oder ein bestandenes Quality Gate.
 
-Der Offline-Contract prüft die vollständige geprüfte Schrittfolge und Skripttexte; Action-Revisionen folgen der kanonischen Quelle mit passendem generiertem Lock. Zusätzliche Checkouts, Quellenänderungen, Umgebungen und Compiler-Wrapper werden abgelehnt. Der Workflow wartet auf die serverseitige Verarbeitung und das abschließende
-Quality Gate; fehlende Credentials, Scanner-Fehler und fehlgeschlagene Gates
-bleiben Fehler. Vor dem Ersatz der bestehenden GitHub-App-Analyse durch die
+Generische CI-Verträge binden die offizielle Scan-Action an ihre kanonische
+Quelle und den passenden generierten Lock, erhalten die Token-Grenze für
+dasselbe Repository und halten Tokens aus jobweiten Umgebungen und Shell-
+Schritten heraus. Fokussierte Offline-Regressionen extrahieren und prüfen die
+Python-Texte aus dem Workflow, Quell-Snapshots und Ablehnung unsicherer Pfade.
+Sie führen weder gehosteten SDK-/nativen Build noch Scanner aus. Der Workflow
+wartet auf die serverseitige Verarbeitung und das abschließende Quality Gate;
+fehlende Credentials, Scanner-Fehler und fehlgeschlagene Gates bleiben Fehler.
+Vor dem Ersatz der bestehenden GitHub-App-Analyse durch die
 CLI muss die automatische Analyse dieses Projekts deaktiviert werden.
 Ein vorhandener Token-Name beweist weder Projektberechtigung noch einen
 erfolgreichen Scan.
@@ -437,39 +460,44 @@ Actions, native Quellen sowie generische YAML-/JSON-Konfiguration und Fixtures.
 Nur das unabhängige `tools/MRTS/**`, generierte `reports/**` und Git-Metadaten
 `.git/**` sind ausgeschlossen. Der Git-Metadaten-Ausschluss gilt sowohl für
 MAIN als auch TEST; gepflegte Dotfiles und Workflow-Konfiguration bleiben im Scope.
+Die Python-Analysebaseline lautet `sonar.python.version=3.15`.
 Python-Dateien `test_*.py`/`*_test.py` und Go-Dateien
 `*_test.go` sind TEST; Implementierungshelfer und CFamily-Dateien bleiben MAIN.
 Coverage liegt ausdrücklich außerhalb des Benutzerauftrags
 (`sonar.coverage.exclusions=**`); Security-, Reliability- und Duplikationsanalyse
 bleiben ohne Regelunterdrückung oder Quality-Gate-Änderung erhalten.
 
-`ci/checks/analysis/prepare-sonar-cfamily.py` führt einen tatsächlichen
-Compile-only-Build über das native Make mit dessen ursprünglichen C99- und
-strengen Warnungsflags aus. Der Compiler-Launcher protokolliert die reale
-GCC-Argumentliste erst nach erfolgreicher Ausführung. Anschließend muss die
-Menge aller versionierten nativen Übersetzungseinheiten exakt der
-Kompilierungsdatenbank entsprechen. Eine neue native Einheit führt deshalb
-zum Fehler, bis ihre reale Build-Erfassung implementiert ist. Aktuell ist dies
-`src/v3-api-smoke/v3_api_smoke.c`; kein Smoke-Programm wird ausgeführt.
-Datenbank, Objektdatei, SDK-Layout-Links, Quelldigest und Scanner-Caches und
-Arbeitsdateien liegen außerhalb des Checkouts in einem privaten task-eigenen Verzeichnis; vorbereitete Output-Symlinks werden abgelehnt.
-Ubuntu-CI installiert Build-Voraussetzungen; anschließend ruft
-`prepare-sonar-sdk.sh` den bestehenden Framework-Provisioner und nativen
-SDK-Builder auf. Diese prüfen den kanonischen ModSecurity-Origin, den exakt
-freigegebenen Commit und die Submodul-Identitäten vor dem Build des freigegebenen
-Releases. Das SDK der Distribution ist für die gepflegte C-API zu alt.
-SDK-Quellen, Build und Logs bleiben im externen Runner-Verzeichnis. Der Helper
-erstellt zuerst frische private Run-/Quell-Elternverzeichnisse mit den bestehenden
-physischen Pfadprüfungen; vorhandene oder verlinkte Run-Roots scheitern vor dem
-Provisionieren. Die
-Erfassung akzeptiert installierte `include/lib`- und echte native
-`headers/src/.libs`-Layouts, ohne diese zu vermischen. Lokale Läufe benötigen ein
-vorhandenes kompatibles SDK und eine Framework-eigene Python-Umgebung.
-Compilation Database Mode ermöglicht
-den CFamily-Sicherheitspfad, den AutoConfig für Taint-Analyse nicht unterstützt.
-Tatsächliche Sprach-/Regelverfügbarkeit, Server-Verarbeitung, Findings,
-Hotspots und das Gate der exakten Head-SHA benötigen weiterhin Live-Evidenz;
-erfolgreiche Kompilierung ist kein bestandener Security-Check.
+Der native Inline-Compiler-Recorder führt echte C-/C++-Kompilierung mit den
+vorhandenen nativen Rezepten aus und verlangt danach exakte Gleichheit zwischen
+den versionierten nativen Framework-Übersetzungseinheiten und der
+Kompilierungsdatenbank. Eine neue Einheit scheitert, bis ihre tatsächliche
+Erfassung umgesetzt ist. Kein Framework-Smoke-Programm und keine native WAF-
+Transaktion wird ausgeführt. Der Workflow materialisiert die explizite externe
+Produkteingabe `CONNECTOR_REVISION=1985ee990150e25d638ac3bb05c1249c47d3f0d8` für
+referenzierte Header und native Rezepteingaben; diese Eingabe ist unabhängig
+gebunden und qualifiziert keine aktuelle Parent-Rust-Runtime.
+
+Datenbank, Objekte, SDK-Layout-Links, Quelldigests, Compiler-Logs und Scanner-
+Cache/-Arbeitsdateien bleiben außerhalb beider Quellcheckouts in privaten
+Laufpfaden. Vorbereitete oder verlinkte Ausgaben werden abgelehnt. Der Recorder
+erhält ein physisches `__file__` und den Selbstaufruf `--record-compile`, erfasst
+erfolgreiche Compilerbefehle und prüft vor Veröffentlichung der Datenbank erneut
+Workflow-/Recorder-, Quell- und Host-Header-Snapshots. Bestehende generische
+native Rezept- und Provisionierungsmodule bleiben gemeinsame Quellen; es wird
+kein gepflegter eigenständiger Sonar-Vorbereitungseinstieg benötigt.
+
+Die Inline-SDK-Vorbereitung ruft den bestehenden Framework-Provisioner und
+nativen Builder auf. Diese prüfen kanonischen ModSecurity-Origin, freigegebenen
+exakten Commit und Submodul-Identitäten. Frische private Run-/Quell-Wurzeln
+werden vor der Provisionierung zugelassen. NGINX-Header stammen aus der
+freigegebenen konfigurierten Quelle und deren tatsächlicher Include-Liste;
+installierte `include/lib`- und native `headers/src/.libs`-SDK-Layouts bleiben
+getrennt. Compilation Database Mode erhält die Eingabe für die CFamily-
+Sicherheitsanalyse. Sprach-/Regelverfügbarkeit, Server-Verarbeitung, Findings,
+Hotspots und das Quality Gate des aktuellen Heads benötigen Live-Nachweise.
+Das Workflow-Refactoring führte lokal weder native Vorbereitung noch Cloud-
+Analyse aus; reine Kompilierung und Quellprüfungen qualifizieren weder
+Connector-Sicherheit noch Runtimeverhalten.
 
 Die Hosted-Analyse von PR #138 bei `5ef4dc3c` baute das freigegebene SDK auf
 Ubuntu 26.04, kompilierte die eine gepflegte C-Einheit und schloss CLI-Upload

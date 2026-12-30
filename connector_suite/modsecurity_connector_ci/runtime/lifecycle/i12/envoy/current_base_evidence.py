@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+from modsecurity_test_framework.command_projection import receipt_command_argv
 
 import modsecurity_connector_ci.runtime.lifecycle.i12.envoy.evidence_io as evidence_io
 import modsecurity_connector_ci.runtime.lifecycle.i12.envoy.review_runs as review_runs
@@ -65,7 +66,7 @@ def go_provenance(proof, references, allow_legacy=False, require_isolation=True)
             'native Go configured/executable path differs')
     for check in proof['checks']:
         if check['label'] in ('go-version', 'go-native', 'go-race', 'go-vet'):
-            require(check['argv'][:3] == ['rtk', 'proxy', str(configured)],
+            require(receipt_command_argv(proof, check, allow_legacy=allow_legacy)[:1] == [str(configured)],
                     'native Go check executable differs')
     bind(executable, provenance['executable_sha256'], references)
     if not require_isolation:
@@ -79,7 +80,7 @@ def go_provenance(proof, references, allow_legacy=False, require_isolation=True)
             and all(proof['environment'].get(key) == required[key] for key in ('GOROOT', 'GOOS', 'GOARCH')),
             'isolated native Go environment differs')
     checks = {check['label']: check for check in proof['checks']}
-    require(checks['go-environment']['argv'] == ['rtk', 'proxy', str(configured), 'env', *required],
+    require(receipt_command_argv(proof, checks['go-environment'], allow_legacy=allow_legacy) == [str(configured), 'env', *required],
             'isolated Go environment command differs')
     tools = provenance.get('tools', {})
     require(set(tools) == {'compile', 'link'}, 'both isolated Go tool identities required')
@@ -89,7 +90,7 @@ def go_provenance(proof, references, allow_legacy=False, require_isolation=True)
         require(tool.get('path') == str(tool_path)
                 and tool.get('required_identity') == expected_identity
                 and tool.get('actual_identity') == expected_identity
-                and checks['go-' + name + '-version']['argv'] == ['rtk', 'proxy', str(tool_path), '-V'],
+                and receipt_command_argv(proof, checks['go-' + name + '-version'], allow_legacy=allow_legacy) == [str(tool_path), '-V'],
                 'isolated Go compiler/linker identity differs')
         bind(tool_path, tool['sha256'], references)
 
@@ -98,6 +99,8 @@ def native_evidence(path, references, go_version='1.27.2', allow_legacy=False, p
     proof = evidence_io.read_json(path)
     bind(path, evidence_io.reference(path)['sha256'], references)
     require(proof.get('actual_source_commit') == parent_sha, 'current-base native revision differs')
+    require(allow_legacy or proof.get('command_execution') == 'direct',
+            'new native receipt must declare direct command execution')
     require(proof.get('status') == 'pass' and proof.get('build_ready') is True
             and proof.get('host_launched') is False,
             'current-base native checks must pass')
@@ -119,7 +122,7 @@ def native_evidence(path, references, go_version='1.27.2', allow_legacy=False, p
             require(evidence_io.read_bytes(path.parent / ('go-' + name + '-version.stdout'))
                     == (tool['actual_identity'] + '\n').encode(), 'physical Go tool identity output differs')
     source = Path(proof['source_copy'])
-    require(source_inventory.verify(source, proof) == proof['complete_source_inventory'],
+    require(source_inventory.verify(source, proof, allow_legacy_commands=allow_legacy) == proof['complete_source_inventory'],
             'native source inventory differs')
     for name, sha in proof['module_inputs'].items():
         bind(source / 'connectors/envoy/ext_proc' / name, sha, references)
@@ -154,7 +157,7 @@ def rejected_native_evidence(path, references, parent_sha=PARENT):
             and checks[-1]['label'] == 'composite-build' and checks[-1]['exit_code'] != 0
             and all(check['exit_code'] == 0 for check in checks[:-1]),
             'rejected native must retain sole terminal composite-build failure')
-    go_provenance(proof, references, require_isolation=False)
+    go_provenance(proof, references, allow_legacy=True, require_isolation=False)
     for check in checks:
         for channel in ('stdout', 'stderr'):
             bind(path.parent / (check['label'] + '.' + channel), check[channel + '_sha256'], references)
@@ -163,7 +166,7 @@ def rejected_native_evidence(path, references, parent_sha=PARENT):
     diagnostic = b'compile: version "go1.27.3" does not match go tool version "go1.27.2"'
     require(diagnostic in evidence_io.read_bytes(path.parent / 'composite-build.stderr'),
             'rejected native lacks physical compiler/tool mismatch')
-    require(source_inventory.verify(Path(proof['source_copy']), proof) == proof['complete_source_inventory'],
+    require(source_inventory.verify(Path(proof['source_copy']), proof, allow_legacy_commands=True) == proof['complete_source_inventory'],
             'rejected native source inventory differs')
     return {'classification': 'rejected_toolchain_isolation', 'receipt': receipt,
             'host_launched': False, 'status': 'failed', 'failure_check': 'composite-build',

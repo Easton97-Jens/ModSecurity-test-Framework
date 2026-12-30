@@ -294,7 +294,7 @@ def concurrent_neighbor(plan, output, port, backend_root):
                    body={"encoding": "base64", "data": "", "bytes": 0, "sha256": hashlib.sha256(b"").hexdigest()})
     request["headers"] = [["X-I12-ID", token + "-concurrent-neighbor"]]
     save(target / REQUEST_JSON, request)
-    command = ["rtk", "proxy", sys.executable, str(Path(__file__).with_name("batch.py")),
+    command = [sys.executable, str(Path(__file__).with_name("batch.py")),
         "--client-spec", str(target / REQUEST_JSON), "--output", str(target),
         "--port", str(port), "--backend-root", str(release)]
     result = {"argv": command, "pid": None, "waited_exit": None,

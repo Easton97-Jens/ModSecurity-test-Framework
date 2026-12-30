@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import runpy
 import subprocess
+from modsecurity_test_framework.command_projection import native_argv_from_receipt
 
 from modsecurity_connector_ci.runtime.lifecycle.i12.lighttpd.stock_qualification import EXTERNAL, PREVIOUS, REPO, read_text, regular, sha, storage_root
 
@@ -50,8 +51,11 @@ def validated_recipe(argv, old):
     """Recognize the retained compiler recipe before applying known substitutions."""
     if not isinstance(argv, list) or not all(isinstance(value, str) for value in argv):
         raise ValueError('invalid retained compiler recipe argv')
+    if argv[:2] != ['rtk', 'proxy']:
+        raise ValueError('retained compiler recipe differs from historical stock_capture grammar')
+    argv = native_argv_from_receipt(argv)
     source, build = old / CAPTURE_SOURCE, old / 'capture-04/build'
-    prefix = ['rtk', 'proxy', 'cc', *STRICT_FLAGS]
+    prefix = ['cc', *STRICT_FLAGS]
     for relative in INCLUDE_DIRS:
         prefix += ['-I', str(source / relative)]
     prefix += ['-DMSCONNECTOR_STOCK_SIDECAR_MAIN',
@@ -103,7 +107,9 @@ def build(output, mime_build, sink_faults=None, source_copy=None, helper_build=N
     output.mkdir(mode=0o700, parents=True)
     old = PREVIOUS / 'stock'
     recipe = regular(old / 'capture-04/compile-sidecar.command.json')
-    argv = validated_recipe(json.loads(read_text(recipe))['argv'], old)
+    original_argv = json.loads(read_text(recipe))['argv']
+    argv = validated_recipe(original_argv, old)
+    projected_recipe = list(argv)
     substitutions = {
         str(old / 'capture-04/build/observer.o'): str(regular(mime_build / 'native-observer.o')),
         str(old / 'capture-04/build/host.o'): str(regular(old / 'nonroot-input/host.o')),
@@ -125,7 +131,8 @@ def build(output, mime_build, sink_faults=None, source_copy=None, helper_build=N
     inputs = {value: sha(regular(value)) for value in argv if value.endswith(('.c', '.o'))}
     source_root = source_copy if source_copy is not None else old / CAPTURE_SOURCE
     headers = {str(path): sha(regular(path)) for path in source_root.rglob('*.h')}
-    receipt = {'argv': argv, 'compile_recipe': {'path': str(recipe), 'sha256': sha(recipe)},
+    receipt = {'argv': argv, 'compile_recipe': {'path': str(recipe), 'sha256': sha(recipe),
+        'original_argv': original_argv}, 'projected_compiler_recipe_argv': projected_recipe,
         'actual_mime_collector_build': {'path': str(mime_build / RECEIPT_FILE),
             'sha256': sha(regular(mime_build / RECEIPT_FILE))},
         'actual_compilation_inputs': inputs, 'actual_snapshot_header_inputs': headers, 'product_changes': False,

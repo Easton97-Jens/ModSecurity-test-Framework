@@ -217,6 +217,7 @@ def bind_launch_identity(launch, base_contract, name):
 
 def prepare(base, plans_path, output):
     from connector_suite.adapters.haproxy.harness.i12_native_cases import replace_once
+    from modsecurity_test_framework.command_projection import project_python_commands
 
     plans = json.loads(plans_path.read_text())["plans"]
     ledger = json.loads(base.with_name(base.name + LEDGER_SUFFIX).read_text())
@@ -249,8 +250,21 @@ def prepare(base, plans_path, output):
         denied = (f"HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nContent-Length: {len(DENY_BODY)}\r\n\r\n").encode() + DENY_BODY
         files = {"launch.py": launch.encode(), "backend.py": backend.encode(),
                  "client.py": Path(__file__).read_bytes(),
-                 "openssl.cnf": sources["openssl.cnf"], "deny.http": denied,
-                 "case-contract.json": (json.dumps(contract, indent=2) + "\n").encode()}
+                 "openssl.cnf": sources["openssl.cnf"], "deny.http": denied}
+        projections = {}
+        for filename, data in list(files.items()):
+            if not filename.endswith('.py'):
+                continue
+            derived, proof = project_python_commands(data, sha(data))
+            origin = ({'selected_source_sha256': sha(data), 'origin_kind': 'selected-sequence-client-source'}
+                      if filename == 'client.py' else
+                      {'authenticated_original_sha256': ledger['files'][filename],
+                       'origin_kind': 'sealed-base-ledger'})
+            projections[filename] = {**proof, **origin, 'projection_input_sha256': sha(data)}
+            files[filename] = derived
+        contract['direct_command_projection'] = {'files': projections,
+            'source_copy_only': True, 'runtime_qualified': False}
+        files['case-contract.json'] = (json.dumps(contract, indent=2) + '\n').encode()
         for filename, data in files.items():
             if filename.endswith(".py"):
                 compile(data, filename, "exec")

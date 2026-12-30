@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
 
 def query(*args):
-    return subprocess.run(["rtk", "proxy", *args], capture_output=True, text=True,
+    return subprocess.run([*args], capture_output=True, text=True,
                           check=True, timeout=10).stdout.strip()
 
 def build(output: Path, include: Path) -> dict:
@@ -24,7 +24,7 @@ def build(output: Path, include: Path) -> dict:
     output.mkdir(parents=True, exist_ok=True)
     source = HERE / "host_bucket.c"
     target = output / "apache-host-bucket.o"
-    command = ["rtk", "proxy", *shlex.split(os.environ.get("CC", "cc")), "-std=c17",
+    command = [*shlex.split(os.environ.get("CC", "cc")), "-std=c17",
                "-Wall", "-Wextra", "-Werror", "-fPIC", "-fno-lto", "-I", str(include.resolve()),
                "-I", str(source_path('connectors/apache/src', root=ROOT)), "-I", str(source_path('common/include', root=ROOT)),
                "-I", query("apxs", "-q", "INCLUDEDIR"),

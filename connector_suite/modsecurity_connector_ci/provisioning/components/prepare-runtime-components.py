@@ -106,10 +106,10 @@ DEFAULT_NGINX_QUIC_TLS_SOURCE_SHA256 = "2db3f3a0d6ea4b59e1f094ace2c8cd536dffb87c
 PATH_POLICY_ENV = dict(os.environ)
 FULL_GIT_COMMIT_ID = re.compile(r"(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})")
 SAFE_RUNTIME_BUILD_KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-HAPROXY_BINDING_BUILD_TARGETS = ("build-modsecurity-binding", "build-spoa-runtime")
+HAPROXY_BINDING_BUILD_TARGETS = ("build-modsecurity-binding",)
+HAPROXY_LEGACY_RUNTIME_UNAVAILABLE = "legacy_haproxy_runtime_unavailable_use_rust_native_htx"
 HAPROXY_BINDING_FAILURE_OUTPUT_NAMES = {
     "build-modsecurity-binding": "haproxy-modsecurity-binding-self-test",
-    "build-spoa-runtime": "haproxy-modsecurity-spoa",
 }
 HAPROXY_FAILURE_DIAGNOSTIC_MAX_LINES = 8
 HAPROXY_FAILURE_DIAGNOSTIC_SCAN_MAX_LINES = 512
@@ -167,6 +167,7 @@ HAPROXY_RESOLVER_SENTINEL_DIAGNOSTICS = {
 HAPROXY_RESOLVER_CAUSE_VALUES = frozenset(
     diagnostics[-1] for diagnostics in HAPROXY_RESOLVER_SENTINEL_DIAGNOSTICS.values()
 )
+# Historical compiler messages remain readable; these rules admit no runtime route.
 HAPROXY_FAILURE_DIAGNOSTIC_RULES = (
     (
         re.compile(r"^BLOCKED: HAProxy libModSecurity resolver:", re.ASCII),
@@ -9652,8 +9653,6 @@ def haproxy_runtime_context(plan: dict[str, Any], build_root: Path) -> dict[str,
     haproxy_runtime_dir = root / "haproxy-runtime/haproxy"
     haproxy_bin = haproxy_runtime_dir / "sbin/haproxy"
     binding_dir = root / "haproxy-modsecurity-binding"
-    spoa_dir = root / "haproxy-spoa-runtime"
-    spoa_bin = spoa_dir / "haproxy-modsecurity-spoa"
     paths_env = binding_dir / "paths.env"
     framework_log_dir = root / "logs" / "haproxy-prepare"
     return {
@@ -9665,8 +9664,6 @@ def haproxy_runtime_context(plan: dict[str, Any], build_root: Path) -> dict[str,
         "haproxy_runtime_dir": haproxy_runtime_dir,
         "haproxy_bin": haproxy_bin,
         "binding_dir": binding_dir,
-        "spoa_dir": spoa_dir,
-        "spoa_bin": spoa_bin,
         "paths_env": paths_env,
         "log_path": root / "logs/haproxy-build.log",
         "framework_log_dir": framework_log_dir,
@@ -9693,14 +9690,12 @@ def haproxy_runtime_record(
         "haproxy_runtime_build_dir": str(context["haproxy_runtime_build_dir"]),
         "haproxy_runtime_dir": str(context["haproxy_runtime_dir"]),
         "haproxy_bin": str(context["haproxy_bin"]),
-        "spoa_runtime_bin": str(context["spoa_bin"]),
         "modsecurity_binding_dir": str(context["binding_dir"]),
         "paths_env": str(context["paths_env"]),
         "framework_prepare_log_dir": str(context["framework_log_dir"]),
         "framework_prepare_build_log": str(context["framework_build_log"]),
         "output_paths": {
             "binary": str(context["haproxy_bin"]),
-            "module": str(context["spoa_bin"]),
             "config": str(context["paths_env"]),
         },
         "status": "unknown",
@@ -9732,8 +9727,6 @@ def haproxy_preflight_blocked(
         context["haproxy_runtime_dir"],
         context["haproxy_bin"],
         context["binding_dir"],
-        context["spoa_dir"],
-        context["spoa_bin"],
         context["paths_env"],
         context["log_path"],
         context["framework_log_dir"],
@@ -9777,15 +9770,9 @@ def reconcile_haproxy_cached_entry(
 
 
 def haproxy_cached_entry_reusable(plan: dict[str, Any], context: dict[str, Any]) -> bool:
-    return (
-        cache_root_marker_valid(Path(context["build_root"]))
-        and cache_entry_marker_valid(Path(context["root"]), Path(context["build_root"]))
-        and executable(context["haproxy_bin"])
-        and executable(context["spoa_bin"])
-        and context["paths_env"].is_file()
-        and connector_manifest_ready(plan)
-    )
-
+    # This legacy namespace cannot authenticate a Rust native-HTX build review.
+    # It must never turn a historical runtime cache into current HTX evidence.
+    return False
 
 def claim_haproxy_cache_entry(plan: dict[str, Any], cache_root: Path) -> str:
     try:
@@ -9906,7 +9893,6 @@ def haproxy_binding_environment(
     return build_env(
         prep_env,
         REPO_ROOT=str(connector_root),
-        HAPROXY_SPOA_RUNTIME_DIR=str(context["spoa_dir"]),
         HAPROXY_MODSECURITY_BINDING_DIR=str(context["binding_dir"]),
         MODSECURITY_INCLUDE_DIR=str(modsecurity.get("include_dir", "")),
         MODSECURITY_LIB_DIR=str(modsecurity.get("lib_dir", "")),
@@ -10150,96 +10136,20 @@ def prepare_haproxy_runtime(
             "status": "blocked",
             "blocker_reason": str(exc),
         }
-    if plan.get("root") and not _transactional:
-        return prepare_connector_transactionally(
-            "haproxy",
-            cache_root,
-            plan,
-            lambda staged_plan, _inner: prepare_haproxy_runtime(
-                env,
-                connector_root,
-                framework_root,
-                cache_root,
-                build_root,
-                sources_root,
-                archives_root,
-                modsecurity,
-                staged_plan,
-                _transactional=True,
-            ),
-        )
-    context = haproxy_runtime_context(plan, build_root)
-    record = haproxy_runtime_record(plan, modsecurity, context)
-    if haproxy_preflight_blocked(record, modsecurity, cache_root, context):
-        return write_haproxy_record(plan, record)
-    cache_blocker = reconcile_haproxy_cached_entry(plan, context, record)
-    if cache_blocker:
-        record.update(status="blocked", blocker_reason=cache_blocker)
-        return write_haproxy_record(plan, record)
-    if haproxy_cached_entry_reusable(plan, context):
-        record.update(status="reused", tree=tree_manifest(context["root"]))
-        return write_haproxy_record(plan, record)
-    claim_error = claim_haproxy_cache_entry(plan, cache_root)
-    if claim_error:
-        record.update(status="blocked", blocker_reason=claim_error)
-        return write_haproxy_record(plan, record)
-    runtime_claim_error = claim_haproxy_runtime_entry(plan, context)
-    if runtime_claim_error:
-        record.update(status="blocked", blocker_reason=runtime_claim_error)
-        return write_haproxy_record(plan, record)
-    prep_env = haproxy_prepare_environment(
-        env,
-        connector_root,
-        framework_root,
-        cache_root,
-        build_root,
-        sources_root,
-        archives_root,
-        context,
-    )
-    prep = run_build(
-        framework_root / "ci/provisioning/prepare-haproxy-runtime.sh",
-        prep_env,
-        connector_root,
-        context["log_path"],
-    )
-    record["build_log"] = str(context["log_path"])
-    record["haproxy_prepare_exit_code"] = prep.returncode
-    if prep.returncode != 0 or not executable(context["haproxy_bin"]):
-        record_haproxy_prepare_failure(record, prep)
-        return write_haproxy_record(plan, record)
-    make_env = haproxy_binding_environment(prep_env, connector_root, modsecurity, context)
-    proc = run_haproxy_binding_build(connector_root, make_env, context["log_path"])
-    expected_target_paths = {
-        "build-modsecurity-binding": str(
-            context["binding_dir"]
-            / HAPROXY_BINDING_FAILURE_OUTPUT_NAMES["build-modsecurity-binding"]
-        ),
-        "build-spoa-runtime": str(context["spoa_bin"]),
+    # The generic provisioner cannot produce the reviewed Rust direct-HTX
+    # artifact contract. Keep its absence explicit before claiming a cache,
+    # starting a builder, or publishing any legacy runtime artifact.
+    return {
+        "connector": "haproxy",
+        "connector_build_id": plan.get("connector_build_id", ""),
+        "cache_key": plan.get("cache_key", ""),
+        "modsecurity_build_id": modsecurity.get("build_id", ""),
+        "status": "blocked",
+        "blocker_reason": HAPROXY_LEGACY_RUNTIME_UNAVAILABLE,
+        "required_runtime_profile": "haproxy-rust-htx-direct-native",
+        "native_caller": "connector_native_tests.haproxy_direct_native",
+        "output_paths": {},
     }
-    missing_artifacts = tuple(
-        label
-        for label, available in (
-            ("spoa_runtime_binary", executable(context["spoa_bin"])),
-            ("modsecurity_binding_paths", context["paths_env"].is_file()),
-        )
-        if not available
-    )
-    if proc.returncode != 0 or missing_artifacts:
-        emit_haproxy_binding_failure_diagnostic(proc, missing_artifacts, expected_target_paths)
-        record.update(
-            status="failed",
-            blocker_reason="haproxy_connector_build_failed",
-            build_exit_code=proc.returncode,
-        )
-        return write_haproxy_record(plan, record)
-    record.update(
-        status="built",
-        invalidation_reason=record.get("invalidation_reason") or "missing_or_stale_connector_build",
-        tree=tree_manifest(context["root"]),
-    )
-    return write_haproxy_record(plan, record)
-
 
 KNOWN_TOOL_SOURCE_SUFFIXES = frozenset({"", ".md", ".sh", ".py", ".txt", ".yaml", ".yml", ".mk", ".json"})
 LOCAL_BUILD_READ_ONLY_EXECUTABLE = "local-build/read-only-executable"
@@ -10391,13 +10301,6 @@ def dependency_inventory(
             "haproxy",
             "HAPROXY_BIN",
             haproxy.get("haproxy_bin"),
-            haproxy,
-            LOCAL_BUILD_READ_ONLY_EXECUTABLE,
-        ),
-        dependency_inventory_entry(
-            "haproxy-modsecurity-spoa",
-            "SPOA_RUNTIME_BIN",
-            haproxy.get("spoa_runtime_bin"),
             haproxy,
             LOCAL_BUILD_READ_ONLY_EXECUTABLE,
         ),
@@ -10605,7 +10508,6 @@ def haproxy_markdown_lines(haproxy: dict[str, Any]) -> list[str]:
             (CONNECTOR_BUILD_ID_LABEL, "connector_build_id", True),
             (USES_MODSECURITY_BUILD_ID_LABEL, "modsecurity_build_id", True),
             ("HAPROXY_BIN", "haproxy_bin", True),
-            ("SPOA_RUNTIME_BIN", "spoa_runtime_bin", True),
             ("MODSECURITY_BINDING_DIR", "modsecurity_binding_dir", True),
         ),
     )
@@ -11348,19 +11250,6 @@ def add_apache_runtime_environment(
     )
 
 
-def add_haproxy_runtime_environment(runtime_env: dict[str, str], haproxy: dict[str, Any]) -> None:
-    if haproxy.get("status") not in READY_COMPONENT_STATUSES:
-        return
-    runtime_env.update(
-        {
-            "HAPROXY_BIN": str(haproxy.get("haproxy_bin", "")),
-            "HAPROXY_RUNTIME_BUILD_DIR": str(haproxy.get("haproxy_runtime_build_dir", "")),
-            "HAPROXY_RUNTIME_DIR": str(haproxy.get("haproxy_runtime_dir", "")),
-            "SPOA_RUNTIME_BIN": str(haproxy.get("spoa_runtime_bin", "")),
-            "MODSECURITY_BINDING_DIR": str(haproxy.get("modsecurity_binding_dir", "")),
-            "HAPROXY_CONNECTOR_BUILD_ID": str(haproxy.get("connector_build_id", "")),
-        }
-    )
 
 
 def runtime_component_environment(
@@ -11389,7 +11278,6 @@ def runtime_component_environment(
     add_expat_runtime_environment(runtime_env, components["expat"], env)
     add_apache_runtime_environment(runtime_env, components["apache_httpd"], cache_root)
     runtime_env.update(nginx_runtime_environment(context["connector_root"], cache_root, components["nginx"]))
-    add_haproxy_runtime_environment(runtime_env, components["haproxy"])
     runtime_env["RUNTIME_BUILD_CACHE_MANIFEST"] = str(
         report_path_from_root(context["report_dir"], "runtime_build_cache", "json")
     )
@@ -11498,7 +11386,7 @@ def configured_component_file_approvals(configured: dict[str, Any]) -> list[str]
     overrides = [configured.get(key) for key in (
         "APACHE_HTTPD", "APACHE", "APXS", "APXS_BIN", "APACHE_MODULE",
         "NGINX_BINARY", "NGINX_MODULE", "MRTS_NATIVE_NGINX_BIN",
-        "MRTS_NATIVE_NGINX_MODULE_FILE", "HAPROXY_BIN", "HAPROXY_SPOA_BIN",
+        "MRTS_NATIVE_NGINX_MODULE_FILE", "HAPROXY_BIN",
         "MODSECURITY_LIB_FILE", "GO_FTW_BIN", "ALBEDO_BIN",
     )]
     for key, leaf in (

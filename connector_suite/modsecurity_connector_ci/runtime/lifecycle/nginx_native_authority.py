@@ -97,7 +97,7 @@ def hash_artifact(path, *, maximum_bytes=ARTIFACT_LIMIT):
 def git(root, *args):
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
     env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL="/dev/null", LC_ALL="C")
-    result = subprocess.run(["rtk", "proxy", "git", "-c", "core.fsmonitor=false",
+    result = subprocess.run(["git", "-c", "core.fsmonitor=false",
                              "-c", "core.untrackedCache=false", "-C", str(root), *args],
                             env=env, capture_output=True, timeout=30, check=False)
     require(result.returncode == 0 and len(result.stdout) <= 1024 * 1024, "explicit source Git read failed")

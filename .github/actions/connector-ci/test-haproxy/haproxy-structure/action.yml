@@ -33,26 +33,17 @@ runs:
       uses: $/.github/actions/connector-context
       with:
         framework-revision: ${{ inputs.framework-revision }}
-    - name: Verify HAProxy native evaluation and cleanup contracts
-      shell: bash -e {0}
-      run:  python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/run-active-tests.py --group haproxy
-    - name: Verify HAProxy SPOP physical event sink and response failures
-      shell: bash -e {0}
-      run: make check-haproxy-spop-event-sink
-    - name: Verify HAProxy libModSecurity compile-and-link compatibility
+    - name: Verify retained HTX source, byte, owner and cleanup contracts
+      working-directory: modules/ModSecurity-test-Framework
+      env:
+        PYTHONPATH: ${{ github.workspace }}/modules/ModSecurity-test-Framework:${{ github.workspace }}/modules/ModSecurity-test-Framework/connector_suite
+        ON_DEMAND_TESTS: "1"
       shell: bash -e {0}
       run: |
-        set -eu
-        python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/run-active-tests.py --group haproxy
-    - name: Verify HAProxy SPOE/SPOP peer isolation and closed defaults
-      shell: bash -e {0}
-      run:  python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/run-active-tests.py --group haproxy
-    - name: Execute HAProxy technical-error callers and negative controls
-      env:
-        TMPDIR: ${{ runner.temp }}
-        RUNNER_TEMP: ${{ runner.temp }}
-      shell: bash -e {0}
-      run: make check-i10-haproxy-callers
+        python3 -P -m unittest \
+          tests.connector_adapter.test_haproxy_native_lane \
+          tests.connector_adapter.test_haproxy_catalog \
+          tests.connector_adapter.test_haproxy_htx_retirement -v
     - name: Check HAProxy scaffold
       shell: bash -e {0}
       run: |
@@ -76,10 +67,7 @@ runs:
           --runner-temp "$RUNNER_TEMP" \
           --binary-name haproxy \
           --profile haproxy-htx \
-          --config connectors/haproxy/poc/spoe/haproxy.cfg.example \
-          --fixture modules/ModSecurity-test-Framework/connector_suite/adapters/haproxy/harness/fixtures/modsecurity-binding-lifecycle.conf \
-          --profile haproxy-spoe-spop \
-          --config connectors/haproxy/poc/spoe/haproxy.cfg.example \
+          --config modsecurity-connectors/haproxy/examples/direct-htx.cfg \
           --fixture modules/ModSecurity-test-Framework/connector_suite/adapters/haproxy/harness/fixtures/modsecurity-binding-lifecycle.conf
     - name: Upload sanitized host runtime evidence
       if: always()

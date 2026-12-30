@@ -109,7 +109,7 @@ class WaitedClientTests(unittest.TestCase):
             request.write_bytes(b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
             try:
                 process = subprocess.run(
-                    ["rtk", "proxy", sys.executable, str(SCRIPT), "--port", str(port),
+                    [sys.executable, str(SCRIPT), "--port", str(port),
                      "--request", str(request), "--output", str(root / "observation")],
                     capture_output=True, timeout=15, check=False,
                     env=RUNNER.client_environment({"PATH": os.environ["PATH"],

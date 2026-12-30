@@ -318,7 +318,7 @@ def frozen_registry(checkout, output, capture, source_identity, git):
     replica_registry = capture.Registry(root=root, repository=replica)
     replica_registry.verify()
     helper = root / "capture_sources.py"
-    verified = subprocess.run(["rtk", "proxy", "python3", str(helper), "verify"], capture_output=True)
+    verified = subprocess.run(["python3", str(helper), "verify"], capture_output=True)
     (output / "historical-registry-verify.stdout").write_bytes(verified.stdout)
     (output / "historical-registry-verify.stderr").write_bytes(verified.stderr)
     if verified.returncode:
@@ -357,7 +357,7 @@ def apply_historical_adapter(checkout, output, snapshot, capture, source_identit
     (stage / capture.MARKER).write_text(json.dumps(marker) + "\n")
     helper_argument = command_path(helper, output, regular=True)
     stage_argument = command_path(stage, output, directory=True)
-    command = ["rtk", "proxy", "python3", helper_argument,
+    command = ["python3", helper_argument,
                "apply", "--profile", "nginx", "--source-copy", stage_argument]
     applied = subprocess.run(command, capture_output=True, shell=False)
     (output / "source-application.stdout").write_bytes(applied.stdout)
@@ -564,7 +564,7 @@ def build(a):
     out.mkdir(mode=0o700); steps=[]; receipt_lock=threading.Lock()
     receipt={"scope":"fresh current Parent33TU module, no host/runtime qualification", "source_snapshot": str(w), "build_recipe_sha256": sha(Path(__file__).resolve()), "parent_sha":a.parent_sha,"instrumented":a.instrumented,"steps":steps}
     def run(label,argv,cwd=out):
-        cmd=["rtk","proxy",*map(str,argv)]; r=subprocess.run(cmd,cwd=cwd,capture_output=True)
+        cmd=[*map(str,argv)]; r=subprocess.run(cmd,cwd=cwd,capture_output=True)
         (out/(label+".stdout")).write_bytes(r.stdout);(out/(label+".stderr")).write_bytes(r.stderr)
         with receipt_lock:
             steps.append({"argv":cmd,"cwd":str(cwd),"exit":r.returncode})
@@ -664,7 +664,7 @@ def compile_fixtures(output):
                  "nginx_engine_budget_fault", "nginx_transaction_fault"):
         source = output / "source-ordinary" / "tests/fixtures" / (name + ".c")
         target = fixtures / (name + ".so")
-        command = ["rtk", "proxy", "cc", "-std=c17", "-D_DEFAULT_SOURCE", "-Wall", "-Wextra", "-Werror",
+        command = ["cc", "-std=c17", "-D_DEFAULT_SOURCE", "-Wall", "-Wextra", "-Werror",
                    "-shared", "-fPIC", "-I./source-ordinary/common/include",
                    "./source-ordinary/tests/fixtures/" + name + ".c", "-ldl", "-o", "./fixtures/" + name + ".so"]
         result = subprocess.run(command, cwd=working_directory,
@@ -692,7 +692,7 @@ def main():
         parser.error("fresh external output and 1..8 jobs required")
     output = create_private_output(args.output)
     def git(*argv):
-        result = subprocess.run(["rtk", "proxy", "git", *argv], cwd=checkout,
+        result = subprocess.run(["git", *argv], cwd=checkout,
                                 check=True, capture_output=True)
         return result.stdout
     identity(args.parent_sha)

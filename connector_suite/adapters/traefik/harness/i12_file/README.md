@@ -102,7 +102,7 @@ both exact headers before opening a file. Process identity, source receipts,
 raw HTTP and entity hashes remain separate; the parent retains actual wait
 status. Complete HTTP framing is decoded independently of TCP EOF and native EOS.
 
-Invoke these via the controller's reviewed Python/RTK boundary. Stage once,
+Invoke these directly with the controller's reviewed Python interpreter. Stage once,
 then run the actual reader in a separate waited client/backend process. A request
 file uses the existing independent target backend; a response file uses the
 existing benign target client with `/no-crs/allow`. Extend only the exact
@@ -131,7 +131,7 @@ file API hook or invent a response-file API.
 Focused on-demand command with the explicit environment above:
 
 ```text
-ON_DEMAND_TESTS=1 rtk proxy "$FRAMEWORK_PYTHON" -P -B -m unittest -v modsecurity_connector_tests.test_traefik_i12_file_source
+ON_DEMAND_TESTS=1 "$FRAMEWORK_PYTHON" -P -B -m unittest -v modsecurity_connector_tests.test_traefik_i12_file_source
 ```
 
 The tests cover real child file-reader processes, physical negatives, per-read

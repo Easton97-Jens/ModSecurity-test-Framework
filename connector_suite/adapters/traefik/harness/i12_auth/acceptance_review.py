@@ -109,7 +109,7 @@ def physical_client_window(direction, response_path, client, evidence, key, comm
         require(isinstance(peer, list) and len(peer) == 2 and peer[0] == '127.0.0.1' and
                 type(peer[1]) is int and 1 <= peer[1] <= 65535, 'physical file host endpoint differs')
         virtual_root = '/task/cases/' + key
-        expected_argv = ['rtk', 'proxy', '/usr/local/bin/python3', '-P', '/mnt/fixtures/i12_file/run.py', 'client',
+        expected_argv = ['/usr/local/bin/python3', '-P', '/mnt/fixtures/i12_file/run.py', 'client',
             '--manifest', '/mnt/fixtures/i12_file/manifest.json', '--private-root', virtual_root + '/file-source',
             '--evidence-root', virtual_root + '/file-evidence', '--fixture', binding['fixture'],
             '--port', str(client['peer'][1]), '--key', key, '--transaction-id', key, '--uri', spec['fixture']['request']['uri']]

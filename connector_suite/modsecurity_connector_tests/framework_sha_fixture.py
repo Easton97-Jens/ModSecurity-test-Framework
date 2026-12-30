@@ -5,7 +5,6 @@ from modsecurity_test_framework.connector_context import connector_root
 import json
 from pathlib import Path
 import re
-from modsecurity_test_framework.sonar_diagnostics_contract import PARENT_REFERENCES as SONAR_PARENT_REFERENCES
 
 SOURCE_ROOT = connector_root()
 LOCK_PATH = "ci/tooling/project-versions.lock.json"
@@ -52,15 +51,8 @@ def _render_fixture_workflows(root, framework_sha):
             raise ValueError("copied workflow must not be a symlink")
         original_workflow = workflow.read_text()
         rendered = original_workflow
-        # Each admitted private Sonar revision is a reviewed role, not a Framework pin.
-        markers = {f"__reviewed_private_sonar_reference_{index}__": reference
-                   for index, reference in enumerate(SONAR_PARENT_REFERENCES)}
-        for marker, reference in markers.items():
-            rendered = rendered.replace(reference, marker)
         for pattern in patterns:
             rendered = re.sub(pattern, lambda match: match[1] + framework_sha, rendered)
-        for marker, reference in markers.items():
-            rendered = rendered.replace(marker, reference)
         if rendered != original_workflow:
             workflow.write_text(rendered)
 

@@ -18,8 +18,8 @@ from modsecurity_connector_tests.framework_sha_fixture import set_framework_sha_
 from modsecurity_connector_tests.test_update_framework_versions import CURRENT_CANDIDATE_COMMON
 
 SYNC = load_source(source_path("ci/tools/sync-framework-component-versions.py"))
-FROZEN_SONAR = "9ae8ecc4f686e9cc70413e5494bc098a24eb18d7"
-LEGACY_SONAR_REPORT = r"""            if test -f "$RUNNER_TEMP/sonar-work/report-task.txt"; then
+FROZEN_INDEPENDENT_ACTION = "9ae8ecc4f686e9cc70413e5494bc098a24eb18d7"
+LEGACY_ANALYSIS_REPORT = r"""            if test -f "$RUNNER_TEMP/sonar-work/report-task.txt"; then
               sed -n '/^\(ceTaskId\|dashboardUrl\|projectKey\)=/p' "$RUNNER_TEMP/sonar-work/report-task.txt"
             else
               echo 'No server report published / Kein Serverreport veröffentlicht'
@@ -78,7 +78,7 @@ class FrameworkWorkflowPinProjectionTests(unittest.TestCase):
     def test_all_registered_refs_and_inputs_follow_identity_without_other_byte_changes(self):
         before = self.snapshot()
         rendered = SYNC._render_framework_sha_projection_targets(self.root, self.new, framework_object_root=self.objects)
-        self.assertEqual(len(rendered), 23)
+        self.assertEqual(len(rendered), 2)
         for item in rendered:
             name = str(item.path.relative_to(self.root))
             if name == "ci/tooling/project-versions.lock.json":
@@ -97,9 +97,6 @@ class FrameworkWorkflowPinProjectionTests(unittest.TestCase):
     def test_early_gate_inventory_is_closed_and_projects_round_trip(self):
         expected = {
             ".github/workflows/lint.yml": 1,
-            ".github/workflows/protocol-contract.yml": 2,
-            ".github/workflows/sonar-native-security.yml": 2,
-            ".github/workflows/sonarqube.yml": 1,
         }
         specs = SYNC.FRAMEWORK_SHA_PROJECTION_TARGETS
         self.assertEqual({spec.relative_path: spec.gate_count for spec in specs if spec.gate_count}, expected)
@@ -114,29 +111,10 @@ class FrameworkWorkflowPinProjectionTests(unittest.TestCase):
                 self.assertEqual(pins, [self.new] * expected.get(spec.relative_path, 0))
                 self.assertEqual(SYNC._render_framework_workflow(spec, proposed, self.new, self.old), original)
 
-    def test_private_sonar_role_remains_frozen_and_rejects_contract_mutations(self):
-        spec = next(item for item in SYNC.FRAMEWORK_SHA_PROJECTION_TARGETS
-                    if item.relative_path == ".github/workflows/sonarqube.yml")
-        original = (connector_root() / spec.relative_path).read_text()
-        if "/.github/actions/sonar-private@" not in original:
-            self.fail("diagnostic caller integration fixture is required")
-        from modsecurity_test_framework.product_sources.ci.lib.framework_revision_pins import load_project_version_pins
-        selected = load_project_version_pins(connector_root())["framework_sha"]
-        for old in (self.old, FROZEN_SONAR):
-            text = original.replace("connector-context@" + selected, "connector-context@" + old)
-            text = text.replace("framework-revision: " + selected, "framework-revision: " + old)
-            text = text.replace("expected_framework=" + selected, "expected_framework=" + old)
-            projected = SYNC._render_framework_workflow(spec, text, old, self.new)
-            self.assertIn("sonar-private@" + FROZEN_SONAR, projected)
-            self.assertIn("connector-context@" + self.new, projected)
-            for mutant in (text.replace("sonar-private@" + FROZEN_SONAR, "sonar-private@" + self.new),
-                           text.replace("owner-mode: parent-cpp", "owner-mode: framework-"),
-                           text.replace("-Dsonar.qualitygate.wait=true", "-Dsonar.qualitygate.wait=false"),
-                           text + "        uses: " + SYNC.PRIVATE_SONAR_REFERENCE + "\n"):
-                with self.assertRaises(SYNC.SyncError):
-                    SYNC._render_framework_workflow(spec, mutant, old, self.new)
-            with self.assertRaises(SYNC.SyncError):
-                SYNC._private_sonar_projection_source(".github/workflows/test-common.yml", text)
+    def test_independent_analysis_roles_have_no_projection_write_authority(self):
+        for role in ("sonarqube.yml", "sonar-native-security.yml", "test-apache.yml"):
+            with self.subTest(role=role):
+                self.assert_retired_target_has_no_write_authority(role, "proof: " + FROZEN_INDEPENDENT_ACTION + "\n")
 
     def test_early_gate_missing_stale_extra_or_malformed_pin_fails_without_writes(self):
         for spec in SYNC.FRAMEWORK_SHA_PROJECTION_TARGETS:
@@ -160,11 +138,11 @@ class FrameworkWorkflowPinProjectionTests(unittest.TestCase):
                         SYNC._render_framework_sha_projection_targets(self.root, self.new, framework_object_root=self.objects)
                     self.assertEqual(before, self.snapshot())
             path.write_text(original)
-        ungated = next(spec for spec in SYNC.FRAMEWORK_SHA_PROJECTION_TARGETS
-                       if spec.relative_path == ".github/workflows/test-common.yml")
-        source = (self.root / ungated.relative_path).read_text()
+        spec = next(spec for spec in SYNC.FRAMEWORK_SHA_PROJECTION_TARGETS
+                    if spec.syntax == "framework-workflow")
+        source = (self.root / spec.relative_path).read_text()
         with self.assertRaises(SYNC.SyncError):
-            SYNC._render_framework_workflow(ungated, source + "          expected_framework=" + self.old + "\n", self.old, self.new)
+            SYNC._render_framework_workflow(spec, source + "          expected_framework=" + self.old + "\n", self.old, self.new)
 
     def test_early_gate_proves_selected_action_identity_before_checked_out_verifier(self):
         git = Path(self.temporary.name) / "git"
@@ -201,10 +179,10 @@ class FrameworkWorkflowPinProjectionTests(unittest.TestCase):
                             self.assertEqual(result.returncode == 0, admitted, result.stderr)
                             self.assertEqual("verifier-admitted" in result.stdout, admitted)
                     checked += 1
-        self.assertEqual(checked, 6)
+        self.assertEqual(checked, 1)
 
     def test_stale_symbolic_duplicate_or_missing_reference_rejected_without_writes(self):
-        path = self.root / ".github/workflows/test-apache.yml"
+        path = self.root / ".github/workflows/lint.yml"
         original = path.read_text()
         reference = next(line for line in original.splitlines() if "uses: Easton97-Jens/ModSecurity-test-Framework/" in line)
         for name, mutant in (
@@ -226,7 +204,7 @@ class FrameworkWorkflowPinProjectionTests(unittest.TestCase):
     def test_unregistered_workflow_and_historical_proof_are_untouched(self):
         historical = self.root / ".github/workflows/unregistered.yml"
         historical.write_text("proof: " + self.old + "\n")
-        target = self.root / ".github/workflows/test-common.yml"
+        target = self.root / ".github/workflows/lint.yml"
         target.write_text(target.read_text() + "# historical proof: " + self.old + "\n")
         rendered = SYNC._render_framework_sha_projection_targets(self.root, self.new, framework_object_root=self.objects)
         self.assertNotIn(historical, [item.path for item in rendered])
@@ -240,7 +218,7 @@ class FrameworkWorkflowPinProjectionTests(unittest.TestCase):
         for item in SYNC._render_targets(self.root, values, self.new, framework_object_root=self.objects):
             item.path.write_bytes(item.replacement)
         SYNC.verify_primary_changes(self.root, self.common, self.new, base, framework_object_root=self.objects)
-        target = self.root / ".github/workflows/test-apache.yml"
+        target = self.root / ".github/workflows/lint.yml"
         valid = target.read_bytes()
         target.write_bytes(valid + b"# unrelated mutation\n")
         with self.assertRaises(SYNC.SyncError):
@@ -248,146 +226,80 @@ class FrameworkWorkflowPinProjectionTests(unittest.TestCase):
         target.write_bytes(valid)
         self.git("add", ".")
         SYNC.verify_primary_changes(self.root, self.common, self.new, base, staged=True, framework_object_root=self.objects)
-        self.git("update-index", "--chmod=+x", ".github/workflows/test-apache.yml")
+        self.git("update-index", "--chmod=+x", ".github/workflows/lint.yml")
         with self.assertRaises(SYNC.SyncError):
             SYNC.verify_primary_changes(self.root, self.common, self.new, base, staged=True, framework_object_root=self.objects)
 
-    def legacy_sonar_workflow(self, private):
-        """Reproduce the old direct caller independently of the projector."""
-        legacy = private.replace(
-            "        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@" + FROZEN_SONAR + "\n",
-            "        uses: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8.4.1\n",
-        ).replace(
-            "          owner-mode: parent-cpp${{ matrix.cpp }}\n"
-            "          upstream-action: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8.4.1\n",
-            "",
-        )
-        suffix = '          } >> "$GITHUB_STEP_SUMMARY"\n'
-        self.assertEqual(private.count(suffix), 1)
-        self.assertNotEqual(legacy, private)
-        return legacy.replace(suffix, LEGACY_SONAR_REPORT + suffix)
-
-    def test_trusted_base_sonar_migration_and_frozen_role_reconstruct_exact_bytes(self):
-        original = self.snapshot()
-        name = ".github/workflows/sonarqube.yml"
-        private = original[name].decode()
-        expected = private.replace(self.old, self.new)
-        values = SYNC.parse_common(self.common)
-        for role, trusted in (("private", private), ("direct", self.legacy_sonar_workflow(private))):
-            with self.subTest(trusted_role=role):
-                for relative, data in original.items():
-                    (self.root / relative).write_bytes(data)
-                target = self.root / name
-                target.write_text(trusted)
-                base = self.baseline()
-                for item in SYNC._render_targets(self.root, values, self.new, framework_object_root=self.objects):
-                    item.path.write_bytes(item.replacement)
-                self.assertEqual(target.read_text(), expected)
-                self.assertIn("sonar-private@" + FROZEN_SONAR, expected)
-                self.assertIn('echo "Scanner and gate / Scanner und Gate: $SCAN_OUTCOME"', expected)
-                self.assertNotIn("report-task.txt", expected)
-                SYNC.verify_primary_changes(self.root, self.common, self.new, base, framework_object_root=self.objects)
-                self.git("add", ".")
-                SYNC.verify_primary_changes(self.root, self.common, self.new, base, staged=True, framework_object_root=self.objects)
-                for mutation, candidate in (
-                    ("upstream", expected.replace("upstream-action: SonarSource/", "upstream-action: unknown/")),
-                    ("input", expected.replace("-Dsonar.qualitygate.wait=true", "-Dsonar.qualitygate.wait=false")),
-                    ("wrapper", expected.replace("sonar-private@" + FROZEN_SONAR, "sonar-private@" + self.new)),
-                    ("public-summary", expected.replace("Scanner and gate / Scanner und Gate", "Unreviewed summary")),
-                    ("unrelated", expected + "# unrelated mutation\n"),
-                    ("partial-report", expected.replace('          } >> "$GITHUB_STEP_SUMMARY"\n',
-                                                            '            if test -f "$RUNNER_TEMP/sonar-work/report-task.txt"; then\n'
-                                                            '          } >> "$GITHUB_STEP_SUMMARY"\n')),
-                ):
-                    with self.subTest(trusted_role=role, mutation=mutation):
-                        target.write_text(candidate)
-                        with self.assertRaisesRegex(SYNC.SyncError, "differs from trusted-base reconstruction"):
-                            SYNC.verify_primary_changes(self.root, self.common, self.new, base, framework_object_root=self.objects)
-                        self.git("add", "--", name)
-                        with self.assertRaisesRegex(SYNC.SyncError, "differs from trusted-base reconstruction"):
-                            SYNC.verify_primary_changes(self.root, self.common, self.new, base, staged=True, framework_object_root=self.objects)
-                target.write_text(expected)
-
-    def test_unreviewed_legacy_sonar_trusted_bases_fail_closed(self):
-        original = self.snapshot()
-        name = ".github/workflows/sonarqube.yml"
-        legacy = self.legacy_sonar_workflow(original[name].decode())
-        values = SYNC.parse_common(self.common)
-        proposed = {str(item.path.relative_to(self.root)): item.replacement
-                    for item in SYNC._render_targets(self.root, values, self.new, framework_object_root=self.objects)}
-        for mutation, trusted in (
-            ("upstream", legacy.replace("sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65",
-                                        "sonarqube-scan-action@" + self.new)),
-            ("input", legacy.replace("-Dsonar.qualitygate.wait=true", "-Dsonar.qualitygate.wait=false")),
-            ("wrapper", legacy.replace("uses: SonarSource/sonarqube-scan-action@", "uses: unknown/wrapper@")),
-            ("missing-report", legacy.replace(LEGACY_SONAR_REPORT, "")),
-            ("partial-report", legacy.replace(LEGACY_SONAR_REPORT, LEGACY_SONAR_REPORT.replace("            fi\n", ""))),
-            ("altered-summary", legacy.replace("Scanner and gate / Scanner und Gate", "Unreviewed summary")),
-            ("displaced-report", legacy.replace(LEGACY_SONAR_REPORT, "") + LEGACY_SONAR_REPORT),
-            ("duplicate-report", legacy + LEGACY_SONAR_REPORT),
-        ):
-            with self.subTest(mutation=mutation):
-                for relative, data in original.items():
-                    (self.root / relative).write_bytes(data)
-                (self.root / name).write_text(trusted)
-                base = self.baseline()
-                for relative, data in proposed.items():
-                    (self.root / relative).write_bytes(data)
-                self.git("add", ".")
-                for staged in (False, True):
-                    with self.subTest(mutation=mutation, staged=staged), self.assertRaisesRegex(
-                            SYNC.SyncError, "(?:private Sonar call|legacy Sonar report) differs"):
-                        SYNC.verify_primary_changes(self.root, self.common, self.new, base, staged=staged,
-                                                    framework_object_root=self.objects)
-
-    def test_previous_private_sonar_base_upgrades_atomically_and_rejects_mutations(self):
-        name = ".github/workflows/sonarqube.yml"
-        current = (self.root / name).read_text()
-        previous = current.replace(
-            "SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8.4.1",
-            "SonarSource/sonarqube-scan-action@4d1dc0c91ee400dcf8a6dddf2f705ac36542e304 # v8.4.0",
-        )
-        self.assertNotEqual(previous, current)
-        values = SYNC.parse_common(self.common)
-        proposed = {str(item.path.relative_to(self.root)): item.replacement
-                    for item in SYNC._render_targets(self.root, values, self.new,
-                                                     framework_object_root=self.objects)}
+    def assert_retired_target_has_no_write_authority(self, role, content):
+        """Retired caller payloads cannot re-enter the Rust publisher allowlist."""
+        name = ".github/workflows/" + role
+        self.assertNotIn(name, SYNC._primary_paths(self.new))
         target = self.root / name
-        target.write_text(previous)
+        target.write_text(content)
         base = self.baseline()
-        with self.assertRaisesRegex(SYNC.SyncError, "private Sonar call differs"):
-            SYNC._render_targets(self.root, values, self.new, framework_object_root=self.objects)
-        for relative, data in proposed.items():
-            (self.root / relative).write_bytes(data)
-        expected = current.replace(self.old, self.new)
-        self.assertEqual(target.read_text(), expected)
+        values = SYNC.parse_common(self.common)
+        rendered = SYNC._render_targets(self.root, values, self.new, framework_object_root=self.objects)
+        self.assertNotIn(target, [item.path for item in rendered])
+        self.assertEqual(target.read_text(), content)
+        for item in rendered:
+            item.path.write_bytes(item.replacement)
+        SYNC.verify_primary_changes(self.root, self.common, self.new, base, framework_object_root=self.objects)
+        target.write_text(content + "# unauthorized retired caller rewrite\n")
+        for staged in (False, True):
+            if staged:
+                self.git("add", ".")
+            with self.assertRaisesRegex(SYNC.SyncError, "escapes its fixed registry"):
+                SYNC._publication_bytes(self.root, name, SYNC._primary_paths(self.new), staged)
+            # Primary verification owns registered outputs; the surrounding
+            # publisher owns the full changed-path set. Tampering with an
+            # approved output must independently fail reconstruction as well.
+            approved = self.root / ".github/workflows/lint.yml"
+            exact = approved.read_bytes()
+            approved.write_bytes(exact + content.encode())
+            if staged:
+                self.git("add", ".")
+            with self.assertRaises(SYNC.SyncError):
+                SYNC.verify_primary_changes(self.root, self.common, self.new, base, staged=staged,
+                                            framework_object_root=self.objects)
+            approved.write_bytes(exact)
+        target.write_text(content)
         self.git("add", ".")
-        for staged in (False, True):
-            SYNC.verify_primary_changes(self.root, self.common, self.new, base,
-                                        staged=staged, framework_object_root=self.objects)
-        target.write_text(previous.replace(self.old, self.new))
-        self.git("add", "--", name)
-        for staged in (False, True):
-            with self.assertRaisesRegex(SYNC.SyncError, "differs from trusted-base reconstruction"):
-                SYNC.verify_primary_changes(self.root, self.common, self.new, base,
-                                            staged=staged, framework_object_root=self.objects)
-        # A genuine Git base with the previous tuple but altered input is denied.
-        target.write_text(previous.replace("-Dsonar.qualitygate.wait=true", "-Dsonar.qualitygate.wait=false"))
-        bad_base = self.baseline()
-        target.write_text(expected)
-        self.git("add", "--", name)
-        for staged in (False, True):
-            with self.assertRaisesRegex(SYNC.SyncError, "private Sonar call differs"):
-                SYNC.verify_primary_changes(self.root, self.common, self.new, bad_base,
-                                            staged=staged, framework_object_root=self.objects)
+
+    def test_independent_action_payloads_have_no_projection_write_authority(self):
+        # The migration retires both prior caller roles instead of granting the
+        # Rust synchronizer authority over either historical representation.
+        for role, payload in (("private", "sonar-private@" + FROZEN_INDEPENDENT_ACTION),
+                              ("direct", "SonarSource/sonarqube-scan-action@" + FROZEN_INDEPENDENT_ACTION)):
+            with self.subTest(role=role):
+                self.assert_retired_target_has_no_write_authority("sonarqube.yml", "uses: " + payload + "\n")
+
+    def test_unreviewed_independent_action_bases_fail_closed(self):
+        for mutation in ("upstream", "input", "wrapper", "missing-report", "partial-report",
+                         "altered-summary", "displaced-report", "duplicate-report"):
+            with self.subTest(mutation=mutation):
+                self.assert_retired_target_has_no_write_authority(
+                    "sonarqube.yml", "# rejected retired caller payload: " + mutation + "\n")
+
+    def test_prior_independent_action_references_have_no_projection_write_authority(self):
+        for revision in (FROZEN_INDEPENDENT_ACTION, "4d1dc0c91ee400dcf8a6dddf2f705ac36542e304"):
+            with self.subTest(revision=revision):
+                self.assert_retired_target_has_no_write_authority(
+                    "sonarqube.yml", "uses: SonarSource/sonarqube-scan-action@" + revision + "\n")
 
     def test_publisher_allowlists_match_every_fixed_projection(self):
         publisher = (connector_root() / ".github/workflows/update-submodules.yml").read_text()
-        for spec in SYNC.FRAMEWORK_SHA_PROJECTION_TARGETS:
-            if spec.syntax == "framework-workflow":
-                self.assertIn("-e " + spec.relative_path + " \\", publisher)
-                self.assertIn('$6 == "' + spec.relative_path + '" ||', publisher)
-                self.assertIn("            " + spec.relative_path + " \\", publisher)
+        expected = [spec.relative_path for spec in (*SYNC.TARGET_REGISTRY, *SYNC.FRAMEWORK_SHA_PROJECTION_TARGETS)]
+        # The final member has no shell continuation or awk OR suffix. Check
+        # the complete closed sets, including duplicates, rather than layout.
+        grep_paths = re.findall(r"(?m)^\s+-e ([A-Za-z0-9_./-]+)(?:[ \t]+\\)?[ \t]*$", publisher)
+        awk_paths = re.findall(r'\$6 == "([^"]+)"', publisher)
+        stage_blocks = re.findall(
+            r"(?m)^ +git[^\n]* add -- \\\n((?: +[A-Za-z0-9_./-]+(?: +\\)?\n)+)", publisher)
+        self.assertEqual(len(stage_blocks), 1)
+        stage_paths = [line.strip().rstrip("\\").strip() for line in stage_blocks[0].splitlines()]
+        for actual in (grep_paths, awk_paths, stage_paths):
+            self.assertCountEqual(actual, expected)
+
 
     def test_ci_validation_bridge_uses_pinned_framework_without_global_product_path(self):
         updater = load_source(source_path("ci/tools/update-workflow-tools.py"), fresh=False)
