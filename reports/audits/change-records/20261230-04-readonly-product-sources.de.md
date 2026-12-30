@@ -28,82 +28,37 @@ Checkpointabschnitte behalten ihre ursprünglichen Quellpaare, Zählstände, Feh
 
 ## Motivation und Problemstellung
 
-Der Updater erreichte die isolierte Produktquellzulassung, konnte den geliehenen
-Git-Checkout unter der Validator-UID jedoch nicht lesen. Bereinigte
-Git-Umgebungen entfernten die geerbte Repository-Ausnahme; der Dateileser
-setzte außerdem Root oder die aktuelle UID als Owner voraus. Der ausgewählte
-Kernel-Readonly-Checkout benötigt explizite Kompatibilität bei unveränderter
-Quellidentität und unverändertem Verhalten beschreibbarer Checkouts.
+Der Updater erreichte die isolierte Produktquellzulassung, konnte den geliehenen Git-Checkout unter der Validator-UID jedoch nicht lesen. Bereinigte Git-Umgebungen entfernten die geerbte Repository-Ausnahme; der Dateileser setzte außerdem Root oder die aktuelle UID als Owner voraus. Der ausgewählte Kernel-Readonly-Checkout benötigt explizite Kompatibilität bei unveränderter Quellidentität und unverändertem Verhalten beschreibbarer Checkouts.
 
-Der Apache-Spezialist ergänzt einen GET mit leerer Antwort und Response-Body-
-EOS vor finalem Commit; HEAD hat andere Semantik. Für separate Parent-
-Responseänderung und Framework-Caller liegen jetzt gebundene echte
-Prefork/H1-Ergebnisse vor.
+Der Apache-Spezialist ergänzt einen GET mit leerer Antwort und Response-Body- EOS vor finalem Commit; HEAD hat andere Semantik. Für separate Parent- Responseänderung und Framework-Caller liegen jetzt gebundene echte Prefork/H1-Ergebnisse vor.
 
-Die MTP1-Component-/Service-Lane benötigte zuvor Go-Testpeer und Parent-Go-
-Observerquellen. Das Inkrement ersetzt diesen Testausführungspfad durch Rust
-mit vorhandenen MTP1/MRC1-Codecs. Es ist kein produktiver Middleware-Ersatz
-und keine tatsächliche Traefik-Hostbeobachtung.
+Die MTP1-Component-/Service-Lane benötigte zuvor Go-Testpeer und Parent-Go- Observerquellen. Das Inkrement ersetzt diesen Testausführungspfad durch Rust mit vorhandenen MTP1/MRC1-Codecs. Es ist kein produktiver Middleware-Ersatz und keine tatsächliche Traefik-Hostbeobachtung.
 
 ## Betroffene Komponenten und Sicherheitsgrenzen
 
-Das Framework verantwortet `modsecurity_test_framework/connector_integration.py`,
-`modsecurity_test_framework/product_contracts.py` und
-`tests/connector_adapter/test_readonly_product_sources.py`.
-Parent-Quellen, Gitlinks, Pins und MRTS liegen außerhalb dieser Framework-Änderung.
+Das Framework verantwortet `modsecurity_test_framework/connector_integration.py`, `modsecurity_test_framework/product_contracts.py` und `tests/connector_adapter/test_readonly_product_sources.py`. Parent-Quellen, Gitlinks, Pins und MRTS liegen außerhalb dieser Framework-Änderung.
 
-Framework besitzt Apache-Caller/-Tests und die fünf MTP1-Dateien unten.
-Parent besitzt separates Apache-Outputfilterverhalten und produktive Connectoren.
-Hier ändern sich kein Parent-Quelltext/Gitlink, Produktionspin oder MRTS-Quelltext.
-Root entfernte lokal nur die jetzt qualifizierte Go-Testfixture; die historische
-Referenz bleibt unten erhalten. Produktive Go-Middleware gehört nicht zu diesem Retirement.
-Das getrennte Resource-Limit-Smoke-Retirement unten betrifft nur Framework-
-Fixture-/Katalogquellen und ergänzt keine Hostqualifikation.
+Framework besitzt Apache-Caller/-Tests und die fünf MTP1-Dateien unten. Parent besitzt separates Apache-Outputfilterverhalten und produktive Connectoren. Hier ändern sich kein Parent-Quelltext/Gitlink, Produktionspin oder MRTS-Quelltext. Root entfernte lokal nur die jetzt qualifizierte Go-Testfixture; die historische Referenz bleibt unten erhalten. Produktive Go-Middleware gehört nicht zu diesem Retirement. Das getrennte Resource-Limit-Smoke-Retirement unten betrifft nur Framework- Fixture-/Katalogquellen und ergänzt keine Hostqualifikation.
 
 ## Akzeptanzkriterien
 
-Die zwei positiven Borrowed-Readonly-Fälle müssen bestehen; beschreibbare
-fremde Checkouts und ein abweichender Dateiowner bleiben abgewiesen.
-Bestehende Dateimodus-, Single-Link-, No-Follow-, Größen-, Vorher-/Nachher-
-Identitäts- und vollständige Snapshot-Prüfungen bleiben erhalten.
-Standardfälle und Selektoren bleiben unverändert; die vier neuen Tests sind
-explizite Spezialisten.
+Die zwei positiven Borrowed-Readonly-Fälle müssen bestehen; beschreibbare fremde Checkouts und ein abweichender Dateiowner bleiben abgewiesen. Bestehende Dateimodus-, Single-Link-, No-Follow-, Größen-, Vorher-/Nachher- Identitäts- und vollständige Snapshot-Prüfungen bleiben erhalten. Standardfälle und Selektoren bleiben unverändert; die vier neuen Tests sind explizite Spezialisten.
 
-Alle 47 Apache-Standardprüfungen erhalten. `--empty-p4-precommit` ergänzt genau
-einen GET mit HTTP 403, null gesehenen/geprüften Originalresponsebytes, echtem
-EOS, drei falschen Commitflags bei nativer Entscheidung, einer Original-
-transaktion und bestätigter ausgeführter Ablehnung. Client-/Access-/Worker-/
-Cleanup- und Eventintegritätsprüfungen erhalten. Originalentity und erzeugte
-Ablehnungsseitenbytes sind getrennte Beobachtungen.
+Alle 47 Apache-Standardprüfungen erhalten. `--empty-p4-precommit` ergänzt genau einen GET mit HTTP 403, null gesehenen/geprüften Originalresponsebytes, echtem EOS, drei falschen Commitflags bei nativer Entscheidung, einer Original- transaktion und bestätigter ausgeführter Ablehnung. Client-/Access-/Worker-/ Cleanup- und Eventintegritätsprüfungen erhalten. Originalentity und erzeugte Ablehnungsseitenbytes sind getrennte Beobachtungen.
 
-Für MTP1 typisiertes Framing, originale native Entscheidungen/Owner/Events/P5,
-geschlossene Quellprojektion, Prüfungen aufgelöster Lockpakete und Cleanup
-bewahren. RED3 im aktuellen Checkout und dieselben drei Tests unter GREEN13
-beobachten; zehn alte Methoden und Guards erhalten. Echte Rust-Units/Builds/
-Clippy und Component-/Serviceläufe müssen vor Go-Retirement den Ersatz qualifizieren.
+Für MTP1 typisiertes Framing, originale native Entscheidungen/Owner/Events/P5, geschlossene Quellprojektion, Prüfungen aufgelöster Lockpakete und Cleanup bewahren. RED3 im aktuellen Checkout und dieselben drei Tests unter GREEN13 beobachten; zehn alte Methoden und Guards erhalten. Echte Rust-Units/Builds/ Clippy und Component-/Serviceläufe müssen vor Go-Retirement den Ersatz qualifizieren.
 
 ## Untersuchte Alternativen
 
-Wiederhergestellte geerbte globale Git-Einstellungen würden den separat
-bereinigten nativen Tree-Pfad nicht abdecken. Beliebige fremde Owner würden
-den ausgewählten Checkout falsch beschreiben. Die Implementierung verwendet
-stattdessen den bestehenden exakten Root- und Kernel-Readonly-Kontext.
+Wiederhergestellte geerbte globale Git-Einstellungen würden den separat bereinigten nativen Tree-Pfad nicht abdecken. Beliebige fremde Owner würden den ausgewählten Checkout falsch beschreiben. Die Implementierung verwendet stattdessen den bestehenden exakten Root- und Kernel-Readonly-Kontext.
 
-HEAD ersetzt keinen GET vor Commit, ein Regelmatch keinen bestätigten
-Hosteffekt. Versteckter Go-Fallback würde die Testabhängigkeit nicht ersetzen.
-Rust-PASS-Zeile oder Vorbereitungscheckpoint sind keine Compiler-/Service-/
-Native-/Traefik-Evidenz. Die verlangte Peergleichwertigkeit ist jetzt beobachtet; Root entfernte nur
-diese Fixture lokal und bewahrt die exakte historische Gitreferenz.
+HEAD ersetzt keinen GET vor Commit, ein Regelmatch keinen bestätigten Hosteffekt. Versteckter Go-Fallback würde die Testabhängigkeit nicht ersetzen. Rust-PASS-Zeile oder Vorbereitungscheckpoint sind keine Compiler-/Service-/ Native-/Traefik-Evidenz. Die verlangte Peergleichwertigkeit ist jetzt beobachtet; Root entfernte nur diese Fixture lokal und bewahrt die exakte historische Gitreferenz.
 
 ## Implementierungsentscheidung
 
 ### Implementierung der Readonly-Quellzulassung
 
-Ein geliehener Checkout benötigt das tatsächliche Dateisystemflag `ST_RDONLY`.
-Sein exakter Root erhält eine kommandolokale `safe.directory`-Option sowohl
-für reguläre Git-Aufrufe als auch native Tree-Authentifizierung.
-Same-Owner-Verhalten sowie native Objekt-/Byteidentitätsprüfungen bleiben
-unverändert.
+Ein geliehener Checkout benötigt das tatsächliche Dateisystemflag `ST_RDONLY`. Sein exakter Root erhält eine kommandolokale `safe.directory`-Option sowohl für reguläre Git-Aufrufe als auch native Tree-Authentifizierung. Same-Owner-Verhalten sowie native Objekt-/Byteidentitätsprüfungen bleiben unverändert.
 
 Der Dateileser akzeptiert zusätzlich eine fremde UID nur dann, wenn die Datei
 auf einem Kernel-Readonly-Dateisystem liegt und ihre UID der des ausgewählten
@@ -496,6 +451,31 @@ Isolation und Cleanup bleiben wirksam. Keine vertiefte Connectorbewertung oder
 C-Befunde sind enthalten.
 
 ## Dokumentation und Runtime-Evidenz
+
+### Materialisierung originaler NGINX-Fälle, 30.12.2026
+
+Der Adapter erhält das originale P1-Paar und lässt ausdrücklich unveränderte
+P2-, P3- und Buffered-P4-Einzelfälle zu. Er sendet den Originalrequestbody mit
+einem tatsächlichen Content-Length, erfasst den Clientendpunkt und materialisiert
+originale Antwortheader/Body/Typ, Regeln und Auditassertions. Quell-/Artefakt-/
+Lebenszyklusprüfungen bleiben gleich. Das neue Testmodul ist ausdrücklich im
+Rust-Quellvertrag gebunden; fünf separat verantwortete Parent-Rustpfade erweitern
+ihn auf321+127/voll448.
+
+Das unabhängige Review fand vorangehende phase_complete-Events in echten späteren
+Phasenketten. Der korrigierte Validator verlangt deren exakten geordneten Phasen-/
+Status-/Aktions-/Requestpräfix, danach Originalentscheidung/Intervention und einen
+normalen P5. Fehlende/zusätzliche/umgeordnete Phasen bleiben abgewiesen; P4 prüft
+Bytes/EOS/Precommitfelder an tatsächlicher Entscheidung und Hostaktion.
+
+Dieselben15 Regressionen ergeben echtes RED7semantische Fehler/0Errors, danach
+GREEN15. Die kombinierten123Tests und Ruff bestehen. Frühere Wrong-Module-
+Setupfehler und Monitor-lstat-Fehler im privaten TMP bleiben erhalten; der
+korrigierte vollständige Lauf erhält alle Assertions/Deadlines. Das sind Quell-/
+Testergebnisse, keine native Hostausführung. Vollständige NGINX-FFI-/Paket-/Host-
+und Profilabnahme bleiben offen; Original-YAMLs, Standard70Selektoren/92Fälle,
+Pins/Gitlink und MRTS sind unverändert.
+
 
 ### Evidenz der Readonly-Quellzulassung
 

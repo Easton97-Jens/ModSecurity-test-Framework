@@ -200,12 +200,13 @@ class RustInfrastructureCatalogueTests(unittest.TestCase):
         self.assertEqual(
             self.rust["connector_source_paths"], self.registry["source_policy"]["paths"]
         )
-        self.assertEqual(len(self.rust["connector_source_paths"]), 316)
-        self.assertEqual(len(self.rust["source_bindings"]), 126)
+        self.assertEqual(len(self.rust["connector_source_paths"]), 321)
+        self.assertEqual(len(self.rust["source_bindings"]), 127)
         bindings = {row["path"]: row["sha256"] for row in self.rust["source_bindings"]}
         for source in (
             "connector_native_tests/apache_startup.py",
             "tests/connector_adapter/test_apache_startup_workers.py",
+            "tests/connector_adapter/test_nginx_original_phases.py",
         ):
             with self.subTest(startup_source=source):
                 self.assertEqual(
@@ -214,9 +215,14 @@ class RustInfrastructureCatalogueTests(unittest.TestCase):
                 )
         for row in self.rust["executions"] + self.rust["offline_unit_exceptions"]:
             with self.subTest(execution=row["id"]):
-                self.assertEqual(row["sources"], list(range(442)))
+                self.assertEqual(row["sources"], list(range(448)))
         self.assertTrue(
             {
+                "modsecurity-connectors/nginx/src/buffered.rs",
+                "modsecurity-connectors/nginx/src/response_output.rs",
+                "modsecurity-connectors/nginx/src/response_output/tests.rs",
+                "modsecurity-connectors/nginx/src/response_output/tests_v3.rs",
+                "modsecurity-connectors/nginx/src/response_output/tests_v3_header.rs",
                 "modsecurity-core/src/phase_release.rs",
                 "modsecurity-core/src/phase_release/tests.rs",
                 "modsecurity-connectors/apache/src/buffered.rs",

@@ -802,7 +802,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9909,
+  "on_demand_definition_count": 9924,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13713,7 +13713,7 @@
       "framework_path": "tests/connector_adapter/test_nginx_catalog_lane.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueAdmissionTests.test_public_entrypoint_passes_both_unchanged_original_cases",
-        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueAdmissionTests.test_buffered_p2_refuses_before_artifact_or_lane_preparation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueAdmissionTests.test_exact_buffered_p2_uses_original_public_lane_selection",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueAdmissionTests.test_h1_consumer_rejects_build_from_different_rust_sources",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxOriginalInputTests.test_exact_preamble_original_rules_private_audit_materialization",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxOriginalInputTests.test_original_method_target_headers_and_body_without_added_correlation",
@@ -13749,7 +13749,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxRequestedDenyContractTests.test_rehashed_429_rate_limit_request_is_rejected_at_each_original_event"
       ],
       "source": "framework/tests/connector_adapter/test_nginx_catalog_lane.py",
-      "source_sha256": "08784ba8694048723779a925101d60ec6539e1302b9f1df315f49963fc65fa22"
+      "source_sha256": "a9ed20a1b4ca75a111c5fcfbc3e03cad91a4074da797b962d02c30caadce0795"
     },
     {
       "contains_selected_definitions": [],
@@ -13830,6 +13830,29 @@
       ],
       "source": "framework/tests/connector_adapter/test_nginx_native_lane.py",
       "source_sha256": "66bf18563a05fbb73301598baa46af79abb9f558812176692d84b31ef380e5dd"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_nginx_original_phases.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseMaterializationTests.test_exact_singleton_p2_p3_p4_is_loaded_without_rewriting_originals",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseMaterializationTests.test_original_pair_and_refusal_of_mixed_or_duplicate_selection_remain",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseMaterializationTests.test_original_p2_wire_keeps_body_and_has_real_client_endpoint",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseMaterializationTests.test_original_p3_header_is_emitted_by_the_actual_origin_method",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseMaterializationTests.test_original_p4_literal_body_and_content_type_are_emitted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseMaterializationTests.test_original_rules_and_audit_preamble_are_not_reconstructed",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_real_phase_labels_rule_status_and_normal_p5_are_joined",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_missing_extra_or_wrong_completed_phase_prefix_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_reordered_completed_phase_prefix_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_completed_phase_status_action_or_request_drift_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_rehashed_p4_late_partial_or_no_eos_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_wrong_rule_phase_or_extra_transaction_remains_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_actual_finalizer_requires_original_assertions_and_exact_origin_count",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_finalizer_rejects_wrong_client_port_or_access_body_bytes",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_finalizer_rejects_unexpected_or_wrong_original_origin_request"
+      ],
+      "source": "framework/tests/connector_adapter/test_nginx_original_phases.py",
+      "source_sha256": "1e7e3d790f232fca70dd8fa23c517814428e12b0c48fa5fff5037625095c8cc4"
     },
     {
       "contains_selected_definitions": [],
@@ -13997,7 +14020,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_supply_receipt_requires_exactly_one_started_method_without_skips_or_expected_failure"
       ],
       "source": "framework/tests/connector_adapter/test_rust_infrastructure_catalogue.py",
-      "source_sha256": "08b2000c7b17571989c2aab65bb0beb108c7b0549de60426ff687ceeab1c181b"
+      "source_sha256": "2f3127d92c3736f3e47a834b0241420b9c8bb30dc1852b1b3dfda6879c5e850e"
     },
     {
       "contains_selected_definitions": [],

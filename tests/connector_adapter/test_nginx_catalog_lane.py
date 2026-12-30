@@ -44,17 +44,17 @@ class NginxCatalogueAdmissionTests(unittest.TestCase):
         self.assertEqual([case.document for case in runner.call_args.kwargs.get("selected", [])],
                          [core.load_case(FRAMEWORK / path) for path in CASES])
 
-    def test_buffered_p2_refuses_before_artifact_or_lane_preparation(self):
+    def test_exact_buffered_p2_uses_original_public_lane_selection(self):
         with mock.patch.dict(os.environ, ON_DEMAND_TESTS="1"), \
                 mock.patch.object(catalog.ConnectorContext, "from_environment", return_value=SimpleNamespace(tests=FRAMEWORK, profile=catalog.PROFILE)), \
                 mock.patch.object(catalog, "run_lane", return_value=0) as runner, \
-                mock.patch.object(catalog, "select_artifacts") as selector, redirect_stderr(io.StringIO()) as output:
-            with self.assertRaises(SystemExit) as caught:
-                catalog.main(arguments((P2,)))
-            self.assertEqual(caught.exception.code, 2)
-            self.assertIn("buffered", output.getvalue())
-            runner.assert_not_called()
-            selector.assert_not_called()
+                mock.patch.object(catalog, "select_artifacts") as selector:
+            self.assertEqual(catalog.main(arguments((P2,))), 0)
+        selected = runner.call_args.kwargs["selected"]
+        self.assertEqual(len(selected), 1)
+        self.assertEqual(selected[0].document, core.load_case(FRAMEWORK / P2))
+        self.assertEqual(selected[0].phase, "phase2")
+        selector.assert_not_called()
 
     def test_h1_consumer_rejects_build_from_different_rust_sources(self):
         args = SimpleNamespace(build_review=Path("/not-opened"), build_review_sha256="0" * 64,
@@ -73,6 +73,9 @@ class Wire:
 
     def sendall(self, value):
         self.sent.extend(value)
+
+    def getsockname(self):
+        return ("127.0.0.1", 43210)
 
     def makefile(self, _mode):
         return io.BytesIO(self.response)
@@ -114,7 +117,8 @@ def original_rows(selected, pid=123):
 
 def access_rows(selected, pid=123):
     return [dict(method="GET", uri=case.document["request"]["path"], status=case.expect["status"],
-                 pid=pid, protocol="HTTP/1.1", connection=index, requests=1) for index, case in enumerate(selected, 1)]
+                 pid=pid, protocol="HTTP/1.1", connection=index, requests=1,
+                 client_port=43210, body_bytes_sent=8) for index, case in enumerate(selected, 1)]
 
 
 class NginxOriginalInputTests(unittest.TestCase):
@@ -585,7 +589,10 @@ class NginxCatalogueFinalObservationTests(unittest.TestCase):
                 BuildFixture.write(body, b"complete")
                 lane.receipt["client_observations"].append(dict(case_id=case.case_id, body_artifact=BuildFixture.record(body),
                     observed=dict(status=case.expect["status"], truncated=False, transport="http_status", body_length=8,
-                                  body_sha256=hashlib.sha256(b"complete").hexdigest())))
+                                  body_sha256=hashlib.sha256(b"complete").hexdigest(),
+                                  request=dict(method=case.document["request"]["method"], path=case.document["request"]["path"],
+                                               client_port=43210, body_length=len(core.request_body_bytes(case.document)),
+                                               body_sha256=hashlib.sha256(core.request_body_bytes(case.document)).hexdigest()))))
             lane.inputs = {}
             lane.verify_final()
             self.assertEqual(lane.receipt["status"], "PASS")

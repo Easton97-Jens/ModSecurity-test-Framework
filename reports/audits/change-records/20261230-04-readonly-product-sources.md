@@ -470,6 +470,29 @@ is included.
 
 ## Documentation and runtime evidence
 
+### NGINX original-case materialization, 2026-12-30
+
+The adapter preserves the original P1 pair and explicitly admits unchanged P2,
+P3 and buffered P4 singletons. It sends the original request body with one actual
+Content-Length, records the client endpoint and materializes original response
+headers/body/type, rules and audit assertions. Source/artifact/lifecycle guards
+remain unchanged. The new test module is explicitly bound in the Rust source
+contract; five separately owned Parent Rust paths extend it to321+127/full448.
+
+Independent review found that real later-phase chains contain preceding
+phase_complete events. The corrected validator requires their exact ordered
+phase/status/action/request prefix, then the original decision/intervention and
+one normal P5. It still rejects missing/extra/reordered phases and checks P4
+bytes/EOS/precommit fields on the actual decision and host action.
+
+The same15 regressions produce genuine RED7semantic failures/0errors, then
+GREEN15. The combined123tests and Ruff pass. Earlier wrong-module setup and
+monitor private-TMP lstat failures remain retained; the corrected complete run
+keeps every assertion/deadline. These are source/test results, not native host
+execution. Full NGINX FFI/package/host and complete-profile acceptance remain
+open; original YAMLs, default70selectors/92cases, pins/gitlink and MRTS are unchanged.
+
+
 ### Readonly-source evidence
 
 This English/German record pair describes the same change and limitations.
