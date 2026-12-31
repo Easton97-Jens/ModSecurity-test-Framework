@@ -229,5 +229,77 @@ class BufferedH3AllowTests(unittest.TestCase):
         self.assertIn("location = /strict { modsecurity_phase4_mode strict; }", text)
 
 
+class H3ProjectionPreparationTests(unittest.TestCase):
+    def test_real_h3_projection_is_worker_readable_under_restrictive_umask(self):
+        import os
+        from types import SimpleNamespace
+        from unittest import mock
+        from connector_native_tests import nginx_h3 as h3
+
+        class PreflightBoundary(Exception):
+            pass
+
+        for mask in (0o077, 0o022):
+            with self.subTest(umask=oct(mask)), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                runtime, workers = root / "runtime", root / "workers"
+                runtime.mkdir(mode=0o700)
+                workers.mkdir(mode=0o700)
+                lock = root / "client.lock"
+                lock.write_text("fixture-package==1.0\n")
+                lane = object.__new__(h3.Lane)
+                lane.directory, lane.lock, lane.helper = runtime, lock, root / "unexecuted-client.py"
+                lane.args = SimpleNamespace(nginx_version="1.31.11", rust_version="1.100.1",
+                                            client_python=root / "unexecuted-python", worker_parent=workers)
+                lane.inputs, lane.receipt = {}, {"artifacts": {
+                    "nginx": {"path": str(root / "unexecuted-nginx")},
+                    "module": {"path": str(root / "unloaded-module")}}}
+                stages = []
+
+                def stage(name, command, timeout=60):
+                    stages.append(name)
+                    if name == "preflight":
+                        raise PreflightBoundary()
+                    if name == "fixture-tls":
+                        (runtime / "tls.key").write_bytes(b"not a private key; test-only placeholder")
+                        (runtime / "tls.crt").write_bytes(b"not a certificate; test-only placeholder")
+                        return
+                    outputs = {"host-version": "nginx/1.31.11 --with-http_v3_module\n",
+                               "module-producer": "rustc version 1.100.1 (synthetic metadata)\n",
+                               "client-identity": json.dumps({"packages": {"fixture-package": "1.0"}})}
+                    if name not in outputs:
+                        raise AssertionError("host execution reached beyond preflight boundary")
+                    h3.native_common._private_file(runtime / (name + ".stdout"), outputs[name])
+                    h3.native_common._private_file(runtime / (name + ".stderr"), "")
+
+                lane.stage = stage
+                reservation = mock.MagicMock()
+                reservation.__enter__.return_value = reservation
+                reservation.getsockname.return_value = ("127.0.0.1", 54321)
+                previous = os.umask(mask)
+                try:
+                    with mock.patch.object(h3.socket, "socket", return_value=reservation), \
+                            mock.patch.object(h3.subprocess, "Popen") as host:
+                        with self.assertRaises(PreflightBoundary):
+                            lane.execute()
+                        host.assert_not_called()
+                    self.assertEqual(os.umask(mask), mask)
+                    docroot, state = lane.worker_root / "www", lane.worker_root / "state"
+                    self.assertEqual(docroot.stat().st_mode & 0o777, 0o755)
+                    self.assertEqual(lane.worker_root.stat().st_mode & 0o777, 0o755)
+                    for name in ("allow", "buffered-allow"):
+                        self.assertEqual((docroot / name).read_bytes(), h3.BODY)
+                        self.assertEqual((docroot / name).stat().st_mode & 0o777, 0o444)
+                    for path in (state, state / "spool"):
+                        self.assertEqual(path.stat().st_mode & 0o777, 0o700)
+                        self.assertEqual((path.stat().st_uid, path.stat().st_gid), (65534, 65534))
+                    for name in ("nginx.conf", "rules.conf", "access.jsonl", "tls.key", "tls.crt"):
+                        self.assertEqual((runtime / name).stat().st_mode & 0o777, 0o600)
+                    self.assertEqual(stages, ["host-version", "module-producer", "client-identity",
+                                              "fixture-tls", "preflight"])
+                finally:
+                    os.umask(previous)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -420,6 +420,16 @@ C-Befunde sind enthalten.
 
 ## Dokumentation und Runtime-Evidenz
 
+### Korrektur der H3-Workerprojektion, 2026-12-31
+
+Der erste neue H3-Buffered-Allow-Aufruf mit Parent2b82f642/Framework978a9da0
+endet vor Hoststart mit BLOCKED77 bei Worker-Lese-Preflight; MSRV bleibt NOT_RUN.
+Dateien haben bereits0444; mkdir0755 ergibt unter Umask0077 jedoch0700. Ein
+explizites www chmod0755 korrigiert dies. Der echte Execute-bis-Preflight-Dateitest
+scheitert zuerst an0700 und besteht danach0077/0022; alle101 NGINX-Lanetests und Ruff bestehen.
+Private Dateien0600, State/Spool0700, Workeridentität und Preflight bleiben erhalten.
+Neue H3-Hostqualifikation bleibt offen; vollständige Abnahme bleibt0/9.
+
 ### Quellcheckpoint für gepuffertes H3-Allow, 31.12.2026
 
 Die bestehende H3-Lane ergänzt genau eine /buffered-allow-Location und einen21.Fall; alle20 bisherigen Case-Aufruf-ASTs und Streaming-/Strict-Prüfungen bleiben erhalten. Das0700-Spool gehört dem konfigurierten Worker; das Erfassungslimit ist65536. Der Validator verlangt vollständige exakte Clientbytes/Digest, denselben originalen nativen Owner, Precommit-P4/EOS/Seen-/Inspected-Bytes und genau einen späteren normalen P5.

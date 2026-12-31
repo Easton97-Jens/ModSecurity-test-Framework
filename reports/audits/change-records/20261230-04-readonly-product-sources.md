@@ -438,6 +438,16 @@ is included.
 
 ## Documentation and runtime evidence
 
+### H3 worker projection correction, 2026-12-31
+
+The first new H3 Buffered-Allow invocation on Parent2b82f642/Framework978a9da0
+is BLOCKED77 by worker-read preflight before host start; MSRV remains NOT_RUN.
+Files already use0444, but mkdir0755 becomes0700 under umask0077. One explicit
+www chmod0755 corrects this. A real execute-to-preflight filesystem test first
+fails on0700, then passes both0077/0022; all101 NGINX lane tests and Ruff pass.
+Private files0600, state/spool0700, worker identity and preflight stay unchanged.
+Fresh H3 host qualification remains pending; full acceptance stays0/9.
+
 ### Buffered H3 Allow source checkpoint, 2026-12-31
 
 The existing H3 lane adds one /buffered-allow location and one21st case, preserving all20 previous case-call ASTs and Streaming/Strict checks. The0700spool is owned by the configured worker; capture limit is65536. The validator requires exact complete client bytes/digest, same original native owner, precommit P4/EOS/seen/inspected bytes and one later normal P5.

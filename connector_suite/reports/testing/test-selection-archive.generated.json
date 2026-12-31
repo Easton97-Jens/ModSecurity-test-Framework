@@ -802,7 +802,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9933,
+  "on_demand_definition_count": 9934,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13835,10 +13835,11 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.BufferedH3AllowTests.test_complete_buffered_allow_native_owner_is_accepted",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.BufferedH3AllowTests.test_p4_eos_and_uncommitted_state_are_required",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.BufferedH3AllowTests.test_client_bytes_must_match_exactly_once",
-        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.BufferedH3AllowTests.test_rendered_config_owns_only_one_buffered_location"
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.BufferedH3AllowTests.test_rendered_config_owns_only_one_buffered_location",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.H3ProjectionPreparationTests.test_real_h3_projection_is_worker_readable_under_restrictive_umask"
       ],
       "source": "framework/tests/connector_adapter/test_nginx_native_lane.py",
-      "source_sha256": "6fc745613dd392eed5caec388b26ca8672beaa6938f30ee6441d1dbff9416b94"
+      "source_sha256": "40c3bc3184b822404337c933cde99fe30c1016d7ba2a1288be24a1449e158206"
     },
     {
       "contains_selected_definitions": [],
