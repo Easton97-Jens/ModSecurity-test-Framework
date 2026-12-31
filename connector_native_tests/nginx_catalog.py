@@ -348,6 +348,26 @@ class OriginHandler(BaseHTTPRequestHandler):
     do_POST = do_GET
 
 
+def _initial_worker_mismatch(master, rows):
+    require(isinstance(rows, list) and len(rows) <= 2, "unexpected initial NGINX worker count")
+    pids = [row.get("pid") for row in rows if isinstance(row, dict)]
+    require(len(pids) == len(rows) and all(type(pid) is int and pid > 0 and pid != master for pid in pids)
+            and len(set(pids)) == len(pids), "invalid or duplicate initial NGINX worker identity")
+    for row in rows:
+        for field in ("Uid", "Gid"):
+            values = row.get(field)
+            require(isinstance(values, list) and len(values) == 4
+                    and all(type(value) is int and value in {0, 65534} for value in values),
+                    "unknown initial NGINX worker credentials")
+    if len(rows) == 2 and all(row.get("Uid") == row.get("Gid") == [65534] * 4 for row in rows):
+        return None
+    error = NativeLaneError("NGINX initial worker count/credentials did not become ready before deadline")
+    error._nginx_worker_failure = {"master_pid": master, "worker_count": len(rows),
+        "code": "worker_process_count_mismatch" if len(rows) != 2 else "worker_process_credentials_mismatch",
+        "workers": [{"pid": row["pid"], "Uid": list(row["Uid"]), "Gid": list(row["Gid"])} for row in rows]}
+    return error
+
+
 class Lane(NativeLane):
     def __init__(self, args, *, selected):
         context = ConnectorContext.from_environment()
@@ -388,15 +408,29 @@ class Lane(NativeLane):
 
     def workers(self):
         until = min(self.deadline, time.monotonic() + 8)
+        last_mismatch = None
         while True:
             require(self.process.poll() is None, "NGINX exited while waiting for workers")
+            if time.monotonic() >= until:
+                if last_mismatch is not None:
+                    raise last_mismatch
+                raise NativeLaneError("NGINX worker deadline exceeded")
             rows = native_common._workers(self.process.pid)
-            if len(rows) == 2:
+            mismatch = _initial_worker_mismatch(self.process.pid, rows)
+            receipt = getattr(self, "receipt", None)
+            if mismatch is None:
                 require(all(row.get("Uid") == row.get("Gid") == [65534] * 4 for row in rows),
                         "actual nonroot worker identities differ")
+                if isinstance(receipt, dict):
+                    receipt.pop("worker_observation_failure", None)
                 return rows
-            require(time.monotonic() < until, "NGINX worker deadline exceeded")
-            time.sleep(.05)
+            last_mismatch = mismatch
+            if isinstance(receipt, dict):
+                receipt["worker_observation_failure"] = mismatch._nginx_worker_failure
+            remaining = until - time.monotonic()
+            if remaining <= 0:
+                raise mismatch
+            time.sleep(min(.05, remaining))
 
     def ready(self):
         until = min(self.deadline, time.monotonic() + 8)

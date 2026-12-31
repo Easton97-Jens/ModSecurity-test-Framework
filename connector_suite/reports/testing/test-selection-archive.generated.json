@@ -802,7 +802,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9924,
+  "on_demand_definition_count": 9929,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13746,10 +13746,15 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueFinalObservationTests.test_complete_private_original_evidence_passes_only_after_actual_audit_and_body_assertions",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueProjectionPreparationTests.test_real_execute_projection_retains_worker_read_mode_and_private_paths_under_umask",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxRequestedDenyContractTests.test_original_429_deny_request_is_preserved_in_engine_and_host_events",
-        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxRequestedDenyContractTests.test_rehashed_429_rate_limit_request_is_rejected_at_each_original_event"
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxRequestedDenyContractTests.test_rehashed_429_rate_limit_request_is_rejected_at_each_original_event",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxInitialWorkerTests.test_initial_known_root_and_count_transitions_finish_with_strict_workers",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxInitialWorkerTests.test_initial_timeout_retains_latest_real_mismatch_and_shared_deadline",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxInitialWorkerTests.test_initial_unknown_credentials_duplicate_master_or_extra_workers_fail_immediately",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxInitialWorkerTests.test_initial_observer_pgid_or_process_errors_never_retry",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxInitialWorkerTests.test_initial_master_exit_before_or_during_startup_is_immediate"
       ],
       "source": "framework/tests/connector_adapter/test_nginx_catalog_lane.py",
-      "source_sha256": "a9ed20a1b4ca75a111c5fcfbc3e03cad91a4074da797b962d02c30caadce0795"
+      "source_sha256": "1368f11b5770ec438b58e56194e3c574e67c6953a92863f65a10a849f1eaaadb"
     },
     {
       "contains_selected_definitions": [],

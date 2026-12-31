@@ -452,6 +452,13 @@ C-Befunde sind enthalten.
 
 ## Dokumentation und Runtime-Evidenz
 
+### NGINX-Korrektur der initialen Worker, 2026-12-31
+
+Die initiale Workerschleife wartet auf vollständig beobachtete, bekannte Root-/Nonroot-Rechteübergänge innerhalb ihrer unveränderten Acht-Sekunden- und äußeren Frist. Am Ende sind weiterhin genau zwei Worker mit allen UID-/GID-Werten65534 erforderlich. Fehlerhafte oder unbekannte Rechte, doppelte/Master-/zusätzliche Worker sowie Observer-/PGID-/Masterfehler scheitern sofort. Bei Fristablauf bleibt der letzte tatsächliche Fehlerzustand erhalten; Readiness-, Protokoll- und Cleanupbedingungen bleiben unverändert.
+Die gleichen fünf neuen Regressionen ergaben RED mit acht Assertionfehlern ohne Errors, danach GREEN über55 Tests. Alle35 älteren Katalogmethoden und15 Originalphasentests bleiben bytegleich. Die integrierten55 Tests und Ruff bestehen. Offizielle Binding-/Archivprüfungen bestehen mit9929 verfügbaren Definitionen; die Mitgliedschaft bleibt321Parent+127Framework/full448, ohne neue Quelldatei, Selektoren oder Defaultfälle.
+Externe Buildbelege behalten Original Parent1064c09d/Framework9e7ff479: physischer Rust1.100.1, stock NGINX1.31.11/H3, SDK3.0.19, vollständiger normaler FFI-Build, alle36 Bibliothekstests und striktes Alltarget-Clippy bestehen. Der unabhängige53-Punkte-Review und der unveränderte echte Artefaktconsumer mit26 Eingaben bestehen. Historische DRAFT, STOP und Receipt bleiben erhalten. Die spätere Framework-Aufruferidentität ist separat; MSRV, neue Hosttests und vollständige Abnahme0/9 bleiben offen.
+
+
 ### Materialisierung originaler NGINX-Fälle, 30.12.2026
 
 Der Adapter erhält das originale P1-Paar und lässt ausdrücklich unveränderte

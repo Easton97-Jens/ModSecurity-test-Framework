@@ -470,6 +470,13 @@ is included.
 
 ## Documentation and runtime evidence
 
+### NGINX initial-worker correction, 2026-12-31
+
+The initial worker loop now waits for fully observed, known root/nonroot credential transitions within its unchanged eight-second and outer deadlines. It still requires exactly two workers with all UID/GID values65534. Malformed or unknown credentials, duplicate/master/extra workers and observer/PGID/master failures fail immediately. A timeout retains the latest actual mismatch; readiness, protocol and cleanup conditions stay unchanged.
+The same five new regressions produced RED with eight assertion failures and no errors, then GREEN across55 tests. All35 older catalogue methods and15 original-phase tests remain byte-identical. The integrated55 tests and Ruff pass. Official bindings/archive checks pass with9929 available definitions; membership stays321Parent+127Framework/full448, with no new source file, selector or default case.
+External build evidence retains original Parent1064c09d/Framework9e7ff479: physical Rust1.100.1, stock NGINX1.31.11/H3, SDK3.0.19, full normal FFI build, all36 library tests and strict all-target Clippy pass. The independent53-check review and unchanged real artifact consumer with26 inputs pass. Historical DRAFT, STOP and receipt stay intact. The later Framework caller has a separate identity; MSRV, new host tests and full acceptance0/9 remain open.
+
+
 ### NGINX original-case materialization, 2026-12-30
 
 The adapter preserves the original P1 pair and explicitly admits unchanged P2,
