@@ -20,10 +20,8 @@
 | Original event/JSON qualification | Parent `9ef44f6b`, tested merge `6898583b`: actual CI Rust 1.90.0/1.101.0 each passes all 569 Core tests and four new methods retaining 36 original conditions; all four tested source files byte-identical to frozen port. Matching C fixture/one recipe retired; original at Framework `dad7b7c9`. Real staged Git-index equality PASS81; all other inventory assertions retained. |
 | Shared original-test dispatch | Exact eight-name whitelist replaces the previous four-name selection. Same frozen nine tests: RED10 assertions/0errors/skips, then GREEN9/0failures/errors/skips; shell syntax, AST and Ruff PASS. Actual new Cargo dispatch, full legacy Common lane and manual Python JSON decoding remain NOT_RUN. Authors retain 316+124 inputs/13 Core+1 offline; archive9895 definitions/744 sources/85 native sources, no runtime claim. |
 
-This single record covers the Framework development series: readonly product-
-source admission, Apache empty-response and original P2/P4 callers, the Rust
-MTP1 peer, source-membership authoring and qualified Common-test retirement.
-Parent implementations and qualifications are external dependencies; Parent
+This single record covers the Framework development series: readonly product- source admission, Apache empty-response and original P2/P4 callers, the Rust
+MTP1 peer, source-membership authoring and qualified Common-test retirement. Parent implementations and qualifications are external dependencies; Parent
 gitlinks, pins and MRTS remain outside this Framework change.
 
 Status: `IN_PROGRESS`; full profile acceptance `0/9`. This existing record also tracks the MTP1 increment and qualified resource-smoke retirement.
@@ -35,20 +33,15 @@ turn an earlier failure into PASS or prove a runtime result for the consolidated
 
 ## Motivation and problem statement
 
-The updater reached isolated product-source admission but could not read the
-borrowed Git checkout under the validator UID. Sanitized Git environments
-removed the inherited repository exception; source-file ownership also assumed
-root or the current UID. The selected kernel-readonly checkout needs explicit
+The updater reached isolated product-source admission but could not read the borrowed Git checkout under the validator UID. Sanitized Git environments
+removed the inherited repository exception; source-file ownership also assumed root or the current UID. The selected kernel-readonly checkout needs explicit
 compatibility without changing source identity or writable-checkout behavior.
 
-The Apache specialist adds an empty-response GET reaching response-body EOS
-before final commit; HEAD has different semantics. Bound actual Prefork/H1
+The Apache specialist adds an empty-response GET reaching response-body EOS before final commit; HEAD has different semantics. Bound actual Prefork/H1
 results now exist for its separate Parent response change and Framework caller.
 
-The MTP1 component/service lane previously required a Go test peer and Parent
-Go observer sources. The increment replaces that test execution path with Rust
-using existing MTP1/MRC1 codecs. It is not productive middleware replacement or
-an actual Traefik host observation.
+The MTP1 component/service lane previously required a Go test peer and Parent Go observer sources. The increment replaces that test execution path with Rust
+using existing MTP1/MRC1 codecs. It is not productive middleware replacement or an actual Traefik host observation.
 
 ## Affected components and security boundaries
 
@@ -57,44 +50,32 @@ Framework owns `modsecurity_test_framework/connector_integration.py`,
 `tests/connector_adapter/test_readonly_product_sources.py`.
 Parent sources, gitlinks, pins and MRTS are outside this Framework change.
 
-Framework owns the Apache caller/tests and five MTP1 files below. Parent owns
-separate Apache output-filter behavior and productive connector implementations.
+Framework owns the Apache caller/tests and five MTP1 files below. Parent owns separate Apache output-filter behavior and productive connector implementations.
 No Parent source/gitlink, production pin or MRTS source is changed here. Root locally removed only the now-qualified Go test fixture; its historical
 reference is preserved below. Productive Go middleware remains outside that retirement.
-The separate resource-limit smoke retirement below changes only Framework
-fixture/catalogue sources; it adds no host qualification.
+The separate resource-limit smoke retirement below changes only Framework fixture/catalogue sources; it adds no host qualification.
 
 ## Acceptance criteria
 
-The two positive borrowed-readonly cases must pass, while writable foreign
-checkouts and a mismatched file owner remain rejected. Preserve existing file
-mode, single-link, no-follow, size, before/after identity and complete snapshot
-checks. Keep default cases and selectors unchanged; the four new tests are
+The two positive borrowed-readonly cases must pass, while writable foreign checkouts and a mismatched file owner remain rejected. Preserve existing file
+mode, single-link, no-follow, size, before/after identity and complete snapshot checks. Keep default cases and selectors unchanged; the four new tests are
 explicit specialists.
 
 Preserve all 47 default Apache checks. `--empty-p4-precommit` adds exactly one
-GET requiring HTTP 403, zero original response bytes seen/inspected, real EOS,
-three false commit flags at the native decision, one original transaction and
-a confirmed handled denial. Preserve client/access/worker/cleanup and event
-integrity checks. Original entity and generated denial-page bytes are distinct.
+GET requiring HTTP 403, zero original response bytes seen/inspected, real EOS, three false commit flags at the native decision, one original transaction and
+a confirmed handled denial. Preserve client/access/worker/cleanup and event integrity checks. Original entity and generated denial-page bytes are distinct.
 
-For MTP1 retain typed framing, original native decisions/owner/events/P5,
-closed source projection, resolved-package lock checks and cleanup. Observe
-current-checkout RED3 then the same three tests among GREEN13, preserving ten
-old methods and existing guards. Actual Rust units/builds/Clippy and component/
+For MTP1 retain typed framing, original native decisions/owner/events/P5, closed source projection, resolved-package lock checks and cleanup. Observe
+current-checkout RED3 then the same three tests among GREEN13, preserving ten old methods and existing guards. Actual Rust units/builds/Clippy and component/
 service runs must qualify replacement before Go-peer retirement.
 
 ## Alternatives considered
 
-Restoring inherited global Git settings would not cover the separately
-sanitized native-tree path. Accepting any foreign owner would misdescribe the
-selected checkout. The implementation uses the existing exact-root and
-kernel-readonly context instead.
+Restoring inherited global Git settings would not cover the separately sanitized native-tree path. Accepting any foreign owner would misdescribe the
+selected checkout. The implementation uses the existing exact-root and kernel-readonly context instead.
 
-HEAD cannot substitute for precommit GET, nor a rule match for a confirmed
-host effect. A hidden Go fallback would not replace the test dependency. A Rust
-PASS line or preparation checkpoint is not compiler/service/native/Traefik
-proof. The required peer equivalence is now observed; Root removed only that fixture
+HEAD cannot substitute for precommit GET, nor a rule match for a confirmed host effect. A hidden Go fallback would not replace the test dependency. A Rust
+PASS line or preparation checkpoint is not compiler/service/native/Traefik proof. The required peer equivalence is now observed; Root removed only that fixture
 locally and retains its exact historical Git reference.
 
 ## Implementation decision
@@ -103,16 +84,12 @@ locally and retains its exact historical Git reference.
 
 A borrowed checkout requires the actual `ST_RDONLY` filesystem flag. Its exact
 root receives a command-local `safe.directory` option in both ordinary Git
-calls and native tree authentication. Same-owner operation and the native
-object/byte-identity checks remain unchanged.
+calls and native tree authentication. Same-owner operation and the native object/byte-identity checks remain unchanged.
 
-The file reader additionally accepts a foreign UID only when the file is on a
-kernel-readonly filesystem and its UID equals the selected readonly checkout
-owner. Existing root/current-UID allowances, mode checks and source snapshots
-remain intact.
+The file reader additionally accepts a foreign UID only when the file is on a kernel-readonly filesystem and its UID equals the selected readonly checkout
+owner. Existing root/current-UID allowances, mode checks and source snapshots remain intact.
 
-The ownership query consumes the already admitted directory descriptor. Git
-and source readers validate and open their selected roots before that query;
+The ownership query consumes the already admitted directory descriptor. Git and source readers validate and open their selected roots before that query;
 the helper performs no additional path selection or opening.
 
 The fixture follows the existing `ON_DEMAND_TESTS`/`load_tests` selection
@@ -125,36 +102,27 @@ SHA-256 is `6d886ecf5a2094f5d83c6433ade40dd580956d0810f103d5fe488a8f592baf59`.
 
 The Apache native parser exposes the flag; materialization adds empty fixture
 and rule `992006`; execution adds one GET. Finalization joins the actual
-response-body decision, applied action and client transaction. Existing native/
-catalogue assertions remain active.
+response-body decision, applied action and client transaction. Existing native/ catalogue assertions remain active.
 
-MTP1 projects the original Rust host and new client in both component and service
-modes, replacing Go compilation/invocation. Existing MTP1/MRC1 codecs, closed
-four-member Parent Rust projection plus build support, source/artifact bindings
-and resolved registry-package lock-subset checks remain in use. The fixture
+MTP1 projects the original Rust host and new client in both component and service modes, replacing Go compilation/invocation. Existing MTP1/MRC1 codecs, closed
+four-member Parent Rust projection plus build support, source/artifact bindings and resolved registry-package lock-subset checks remain in use. The fixture
 adds explicit bin `mtp1-rust-client`; its original host remains auto-discovered
 through projected `src/main.rs`. No Parent lock changes. Actual Stable/MSRV compilation and both component/service peer modes now pass
 on the exact recorded pair.
 
 The client checks real nonzero `os::monotonic_ms()` in deadline/wait instead of
-an ineffective zero check on a helper falling back to one; 1s/2s bounds remain.
-P4 retains the original native decision and explicit Safe outcome, with original
-cleanup assertions. Neither this test peer nor the service mode qualifies a
-real Traefik host or productive Go-middleware replacement.
+an ineffective zero check on a helper falling back to one; 1s/2s bounds remain. P4 retains the original native decision and explicit Safe outcome, with original
+cleanup assertions. Neither this test peer nor the service mode qualifies a real Traefik host or productive Go-middleware replacement.
 
 ### Rust membership authoring and orphan retirement: GREEN
 
 The intentionally local RED checkpoint is `4ee1fee7`. The same frozen22
-tests now pass with0 failures/errors/skips; test bytes remain05d5d0b2. Root's
-independent restricted stdlib measurement passes22 and covers220/235 executable
-author lines (93.617%, line coverage, not branch coverage). The first coverage
-harness completed22GREEN but its denominator failed on a Python3.15 artificial
-None line; it supplies no coverage result. The corrected separate run retains
-its counts and passes. No coverage dependency was installed.
+tests now pass with0 failures/errors/skips; test bytes remain05d5d0b2. Root's independent restricted stdlib measurement passes22 and covers220/235 executable
+author lines (93.617%, line coverage, not branch coverage). The first coverage harness completed22GREEN but its denominator failed on a Python3.15 artificial
+None line; it supplies no coverage result. The corrected separate run retains its counts and passes. No coverage dependency was installed.
 
 New `--refresh-rust-membership` is restricted to the canonical Rust inventory.
-It validates the original schema/partition, requires every old row's complete
-source union, validates the closed canonical registry, derives paths/ordinals
+It validates the original schema/partition, requires every old row's complete source union, validates the closed canonical registry, derives paths/ordinals
 mechanically and revalidates the output. Normal/default maintenance stays
 digest-only; the existing atomic replacement and eight existing function ASTs
 remain unchanged. Independent functional review of author4db758a0 finds no
@@ -469,6 +437,13 @@ isolation and cleanup remain active. No deeper connector assessment or C finding
 is included.
 
 ## Documentation and runtime evidence
+
+### Buffered H3 Allow source checkpoint, 2026-12-31
+
+The existing H3 lane adds one /buffered-allow location and one21st case, preserving all20 previous case-call ASTs and Streaming/Strict checks. The0700spool is owned by the configured worker; capture limit is65536. The validator requires exact complete client bytes/digest, same original native owner, precommit P4/EOS/seen/inspected bytes and one later normal P5.
+The same four new methods gave real RED9 assertion failures/0errors, then private27GREEN/Ruff. Main integration passes all40 relevant tests using the existing locked Framework H3 client Python and unchanged Ruff contract. Initial base-Python40 tests had8missing-aioquic setup errors; that failed receipt is retained, no package installed. Private RED191.43s and GREEN219.63s exceed their180s timeboxes and remain recorded; no timebox PASS is claimed.
+The new test module stays byte-identical; the existing H3 fixture file uses11 dictionary-only line joins to remain799lines, with its complete AST unchanged. Canonical bindings/archive are refreshed without source-file/default-selector additions. Actual21-case H3/Buffered replay remains NOT_RUN pending separate current-source/funding/Root GO. Original H1 evidence above retains its source pair; whole migration stays IN_PROGRESS0/9.
+
 
 ### NGINX Stable/MSRV original H1, 2026-12-31
 

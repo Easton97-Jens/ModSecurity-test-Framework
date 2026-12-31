@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from connector_native_tests.nginx_h2 import BODY
 import json
 import os
 from pathlib import Path
@@ -251,6 +252,28 @@ def verify_host_and_native(directory, observations, worker_pids, run_id):
                 "native owner differs from the actual host access worker",
             )
             row["native_transaction_id"] = identity
+            if row["name"] == "buffered-allow":
+                require(row["path"] == "/buffered-allow" and row["status"] == 200
+                        and row["body_bytes"] == len(BODY)
+                        and row["body_sha256"] == hashlib.sha256(BODY).hexdigest(),
+                        "buffered Allow replay must contain exact complete client bytes once")
+                p4 = [event for event in rows if event.get("event") == "phase_complete"
+                      and event.get("phase") == "response_body"]
+                require(len(p4) == 1 and p4[0].get("status") == "ok"
+                        and p4[0].get("eos_seen") is True
+                        and p4[0].get("body_bytes_seen") == len(BODY)
+                        and p4[0].get("body_bytes_inspected") == len(BODY)
+                        and all(p4[0].get(key) is False for key in
+                                ("headers_sent", "body_started", "response_committed")),
+                        "buffered Allow requires original precommit P4 bytes/EOS")
+                require(not any(event.get("event") in ("engine_decision", "phase4_intervention")
+                                and event.get("requested_action") in ("deny", "drop", "abort", "redirect")
+                                for event in rows), "buffered Allow cannot be a disruptive outcome")
+                cleanup = [event for event in rows if event.get("event") == "transaction_cleanup"]
+                require(len(cleanup) == 1 and cleanup[0].get("cleanup_reason") == "normal"
+                        and cleanup[0].get("status") == "ok" and cleanup[0].get("eos_seen") is True
+                        and cleanup[0]["sequence"] > p4[0]["sequence"],
+                        "buffered Allow requires normal same-owner P5 after P4")
             wanted = {
                 "p1": ("991001", "request_headers"),
                 "p2": ("991002", "request_body"),

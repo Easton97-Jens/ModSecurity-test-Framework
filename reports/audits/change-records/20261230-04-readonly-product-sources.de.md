@@ -60,111 +60,79 @@ HEAD ersetzt keinen GET vor Commit, ein Regelmatch keinen bestätigten Hosteffek
 
 Ein geliehener Checkout benötigt das tatsächliche Dateisystemflag `ST_RDONLY`. Sein exakter Root erhält eine kommandolokale `safe.directory`-Option sowohl für reguläre Git-Aufrufe als auch native Tree-Authentifizierung. Same-Owner-Verhalten sowie native Objekt-/Byteidentitätsprüfungen bleiben unverändert.
 
-Der Dateileser akzeptiert zusätzlich eine fremde UID nur dann, wenn die Datei
-auf einem Kernel-Readonly-Dateisystem liegt und ihre UID der des ausgewählten
-Readonly-Checkout-Owners entspricht. Bestehende Root-/aktuelle-UID-Ausnahmen,
-Modusprüfungen und Quellsnapshots bleiben erhalten.
+Der Dateileser akzeptiert zusätzlich eine fremde UID nur dann, wenn die Datei auf einem Kernel-Readonly-Dateisystem liegt und ihre UID der des ausgewählten
+Readonly-Checkout-Owners entspricht. Bestehende Root-/aktuelle-UID-Ausnahmen, Modusprüfungen und Quellsnapshots bleiben erhalten.
 
-Die Eigentümerabfrage verwendet den bereits zugelassenen Verzeichnisdeskriptor.
-Git- und Quellleser validieren und öffnen ihre ausgewählten Wurzeln vor dieser
+Die Eigentümerabfrage verwendet den bereits zugelassenen Verzeichnisdeskriptor. Git- und Quellleser validieren und öffnen ihre ausgewählten Wurzeln vor dieser
 Abfrage; die Hilfsfunktion wählt oder öffnet keinen zusätzlichen Pfad.
 
 Die Fixture folgt der bestehenden `ON_DEMAND_TESTS`/`load_tests`-Auswahlkonvention.
 Explizite Ausführung erfordert Root in einem privaten Mountnamespace;
 fehlende Voraussetzungen lösen `PermissionError` mit `BLOCKED` aus. Eine
-nicht ausgewählte Suite oder ein blockierter Kontext ist kein
-Ausführungsnachweis. Der SHA-256 der aktuellen Fixture lautet
+nicht ausgewählte Suite oder ein blockierter Kontext ist kein Ausführungsnachweis. Der SHA-256 der aktuellen Fixture lautet
 `6d886ecf5a2094f5d83c6433ade40dd580956d0810f103d5fe488a8f592baf59`.
 
 ### Leere Apache-Antwort und MTP1-Peer
 
 Der Apache-Nativeparser bietet das Flag; Materialisierung ergänzt leere Fixture
 und Regel `992006`, Ausführung einen GET. Finalisierung ordnet tatsächliche
-Response-Body-Entscheidung, ausgeführte Aktion und Clienttransaktion zu.
-Bestehende Native-/Katalogassertionen bleiben wirksam.
+Response-Body-Entscheidung, ausgeführte Aktion und Clienttransaktion zu. Bestehende Native-/Katalogassertionen bleiben wirksam.
 
-MTP1 projiziert originalen Rust-Host und neuen Client in Component- und
-Servicemodus statt Go-Kompilierung/-Aufruf. Vorhandene MTP1/MRC1-Codecs,
-geschlossene viergliedrige Parent-Rust-Projektion plus Buildsupport, Quell-/
-Artefaktbindungen und Prüfungen aufgelöster Registrypakete gegen den Lock-Subset
+MTP1 projiziert originalen Rust-Host und neuen Client in Component- und Servicemodus statt Go-Kompilierung/-Aufruf. Vorhandene MTP1/MRC1-Codecs,
+geschlossene viergliedrige Parent-Rust-Projektion plus Buildsupport, Quell-/ Artefaktbindungen und Prüfungen aufgelöster Registrypakete gegen den Lock-Subset
 bleiben erhalten. Die Fixture ergänzt expliziten Bin `mtp1-rust-client`;
 der originale Host wird über projiziertes `src/main.rs` automatisch erkannt.
-Kein Parent-Lock ändert sich. Tatsächliche Stable-/MSRV-Kompilierung und beide Component-/Service-Peermodi
-bestehen jetzt auf dem exakten Paar unten.
+Kein Parent-Lock ändert sich. Tatsächliche Stable-/MSRV-Kompilierung und beide Component-/Service-Peermodi bestehen jetzt auf dem exakten Paar unten.
 
 Der Client prüft in Deadline/Wait echtes nichtnull `os::monotonic_ms()` statt
-einer wirkungslosen Nullprüfung auf einen Helper mit Eins-Fallback; 1s/2s-
-Grenzen bleiben. P4 erhält originale native Entscheidung und explizites Safe-
-Outcome samt Original-Cleanupassertionen. Weder Testpeer noch Servicemodus
-qualifizieren echten Traefik-Host oder produktiven Go-Middleware-Ersatz.
+einer wirkungslosen Nullprüfung auf einen Helper mit Eins-Fallback; 1s/2s- Grenzen bleiben. P4 erhält originale native Entscheidung und explizites Safe-
+Outcome samt Original-Cleanupassertionen. Weder Testpeer noch Servicemodus qualifizieren echten Traefik-Host oder produktiven Go-Middleware-Ersatz.
 
 ### Rust-Quellmitgliedschaft und tote Referenz: GREEN
 
 Der absichtlich lokale RED-Checkpoint ist `4ee1fee7`. Dieselben eingefrorenen22
-Tests bestehen jetzt mit0 Failures/Errors/Skips; Testbytes bleiben05d5d0b2.
-Roots unabhängige begrenzte Standardbibliotheksmessung besteht22Tests und
+Tests bestehen jetzt mit0 Failures/Errors/Skips; Testbytes bleiben05d5d0b2. Roots unabhängige begrenzte Standardbibliotheksmessung besteht22Tests und
 erfasst220/235 ausführbare Autorzeilen (93,617%, Zeilen-, keine Zweigabdeckung).
-Der erste Coverage-Helper führte22GREEN aus, scheiterte bei der Nennerermittlung
-aber an einer künstlichen None-Zeile von Python3.15; daraus folgt keine
-Coveragezahl. Der korrigierte getrennte Lauf erhält seine Zähler und besteht.
-Keine Coverage-Abhängigkeit wurde installiert.
+Der erste Coverage-Helper führte22GREEN aus, scheiterte bei der Nennerermittlung aber an einer künstlichen None-Zeile von Python3.15; daraus folgt keine
+Coveragezahl. Der korrigierte getrennte Lauf erhält seine Zähler und besteht. Keine Coverage-Abhängigkeit wurde installiert.
 
 Neues `--refresh-rust-membership` ist auf das kanonische Rustinventar begrenzt.
-Es validiert alte Struktur/Partition, verlangt die vollständige alte Quellunion
-in jeder Zeile, validiert die geschlossene kanonische Registry, leitet Pfade/
-Indizes mechanisch ab und prüft das Ergebnis erneut. Normale/Standardpflege
-bleibt Digest-only; atomare Ersetzung und acht bestehende Funktions-ASTs
-bleiben erhalten. Die unabhängige funktionale Prüfung von Autor4db758a0 findet
-keinen zusätzlichen konkreten Fehler; kein Quellzulassungs-Guard ist gelockert.
+Es validiert alte Struktur/Partition, verlangt die vollständige alte Quellunion in jeder Zeile, validiert die geschlossene kanonische Registry, leitet Pfade/
+Indizes mechanisch ab und prüft das Ergebnis erneut. Normale/Standardpflege bleibt Digest-only; atomare Ersetzung und acht bestehende Funktions-ASTs
+bleiben erhalten. Die unabhängige funktionale Prüfung von Autor4db758a0 findet keinen zusätzlichen konkreten Fehler; kein Quellzulassungs-Guard ist gelockert.
 
 Framework entfernt ausschließlich `tests/cargo-test.rs` aus den deklarativen
-Produktpfaden, abgestimmt auf die getrennt verantwortete Parent-Entfernung.
-Der Infrastrukturkatalog erhält Gleichheits-/Vollständigkeitsassertions und
-aktualisiert nur312→311Parentpfade sowie436→435Vollzeilenindizes;124 Framework-
-Bindings und14Zeilen bleiben. Die gewöhnliche Digestliste der CLI behält ihre
-Bedeutung; reine Mitgliedschaftsdrift wird separat als SOURCE_MEMBERSHIP_DRIFT
-gemeldet. Tool und Autorenablauf sind im bestehenden EN/DE-Test-Suite-Paar
+Produktpfaden, abgestimmt auf die getrennt verantwortete Parent-Entfernung. Der Infrastrukturkatalog erhält Gleichheits-/Vollständigkeitsassertions und
+aktualisiert nur312→311Parentpfade sowie436→435Vollzeilenindizes;124 Framework- Bindings und14Zeilen bleiben. Die gewöhnliche Digestliste der CLI behält ihre
+Bedeutung; reine Mitgliedschaftsdrift wird separat als SOURCE_MEMBERSHIP_DRIFT gemeldet. Tool und Autorenablauf sind im bestehenden EN/DE-Test-Suite-Paar
 dokumentiert. Offizielle Default-/Rustautoren sowie Archivautor bestehen jeweils mit
-Apply/Check. Die abgeleitete Union beträgt311+124 über13Core- und1Spezialisten-
-zeile; Default bleibt70Selektoren/92Fälle. Das Archiv enthält9874verfügbare
-Definitionen/744Quellen und87native Quellen;11neue Wartungsmethoden ergänzen
-Verfügbarkeit, keine automatische Ausführung. Nach tatsächlicher Entfernung
-bestehen39Wartungs-/Infrastrukturtests mit0Skips; Ruff besteht für alle3
-geänderten Pythondateien. Dokumentationsprüfungen und tatsächliche Zulassung
-des committeten Quellpaars folgen noch; kein neuer nativer Hostnachweis wird
-behauptet. Die deklarative Registry behält ihre Formatierung und verliert
+Apply/Check. Die abgeleitete Union beträgt311+124 über13Core- und1Spezialisten- zeile; Default bleibt70Selektoren/92Fälle. Das Archiv enthält9874verfügbare
+Definitionen/744Quellen und87native Quellen;11neue Wartungsmethoden ergänzen Verfügbarkeit, keine automatische Ausführung. Nach tatsächlicher Entfernung
+bestehen39Wartungs-/Infrastrukturtests mit0Skips; Ruff besteht für alle3 geänderten Pythondateien. Dokumentationsprüfungen und tatsächliche Zulassung
+des committeten Quellpaars folgen noch; kein neuer nativer Hostnachweis wird behauptet. Die deklarative Registry behält ihre Formatierung und verliert
 nur den veralteten letzten Pfad mit notwendiger Kommaanpassung.
 
 ### Leerer Root-Bereich: GREEN und unveränderte Quellguards
 
 Auf den lokalen RED-Checkpoint bf45a07a folgt die minimale Korrektur der
 festen Policy: nur Root `tests` aus PRODUCT_SCOPES und passender Registryliste
-entfernen. Alle35Guardfunktions-ASTs bleiben unverändert. Verzeichnis-,
-Quellsuche-, authentifizierte Mitgliedschafts-, Eigentums- und Zusatzquellen-
-prüfungen bleiben wirksam; neue tests/*.rs sind im physischen und committeten
-Baum weiterhin unregistriert. Die unabhängige funktionale Gegenprüfung findet
-keinen konkreten Fehler. Dieselbe neue Snapshotregression besteht jetzt und
-bestätigt die Zusatzquellenablehnung.
+entfernen. Alle35Guardfunktions-ASTs bleiben unverändert. Verzeichnis-, Quellsuche-, authentifizierte Mitgliedschafts-, Eigentums- und Zusatzquellen-
+prüfungen bleiben wirksam; neue tests/*.rs sind im physischen und committeten Baum weiterhin unregistriert. Die unabhängige funktionale Gegenprüfung findet
+keinen konkreten Fehler. Dieselbe neue Snapshotregression besteht jetzt und bestätigt die Zusatzquellenablehnung.
 
 Neue Autorenfixtures modellieren tote Produkttests unter dem erhaltenen
 Bereich `modsecurity-rs/tests/`. Mitgliedschafts-/Auswahlassertions bleiben;
-der Größenvektor überschreitet weiter das expandierte Budget, und der
-Eigentumskollisionsvektor nutzt weiter ein Framework-Binding in zulässigem
-Bereich. Die dreizehn ursprünglichen Methoden/Helper bleiben AST-identisch.
-Autor4db758a0 ist unverändert; seine frühere220/235Zeilenmessung behält ihre
-exakte frühere Testidentität. Die aktuelle gesamte Auswahl besteht47Tests
-mit0Errors/Failures/Skips:22Wartungs-,17Infrastruktur-,7Zulassungs- und
+der Größenvektor überschreitet weiter das expandierte Budget, und der Eigentumskollisionsvektor nutzt weiter ein Framework-Binding in zulässigem
+Bereich. Die dreizehn ursprünglichen Methoden/Helper bleiben AST-identisch. Autor4db758a0 ist unverändert; seine frühere220/235Zeilenmessung behält ihre
+exakte frühere Testidentität. Die aktuelle gesamte Auswahl besteht47Tests mit0Errors/Failures/Skips:22Wartungs-,17Infrastruktur-,7Zulassungs- und
 1kanonischer Test. Ruff besteht für alle fünf geänderten Pythondateien;
-offizielle Default-/Rust- und Archivautoren bestehen mit Apply/Check.
-Verfügbarkeit beträgt jetzt9875Definitionen/744Quellen, nativeSources87.
-Default bleibt70Selektoren/92Fälle; Rust behält13+1Zeilen mit311+124Quellen.
-Die tatsächliche CLI-Prüfung des neuen committeten Paars folgt nach diesem
+offizielle Default-/Rust- und Archivautoren bestehen mit Apply/Check. Verfügbarkeit beträgt jetzt9875Definitionen/744Quellen, nativeSources87.
+Default bleibt70Selektoren/92Fälle; Rust behält13+1Zeilen mit311+124Quellen. Die tatsächliche CLI-Prüfung des neuen committeten Paars folgt nach diesem
 Quellcheckpoint.
 
 ### Sonar-Konfiguration nach Root-Teststilllegung
 
-Der tatsächliche Parent109-CI-Lauf52767016253/Job163321867376 prüfte die
-gebundene Quelle und scheiterte danach vor der Analyse: sonar.tests verwies
+Der tatsächliche Parent109-CI-Lauf52767016253/Job163321867376 prüfte die gebundene Quelle und scheiterte danach vor der Analyse: sonar.tests verwies
 auf den entfernten Root-Testordner. Nur diese veraltete Property und die
 unbenutzte Test-Inclusions-Property werden mit den passenden strikten
 Workflow-Erwartungen entfernt. Dieselben drei Quellwurzeln enthalten weiterhin
@@ -451,6 +419,13 @@ Isolation und Cleanup bleiben wirksam. Keine vertiefte Connectorbewertung oder
 C-Befunde sind enthalten.
 
 ## Dokumentation und Runtime-Evidenz
+
+### Quellcheckpoint für gepuffertes H3-Allow, 31.12.2026
+
+Die bestehende H3-Lane ergänzt genau eine /buffered-allow-Location und einen21.Fall; alle20 bisherigen Case-Aufruf-ASTs und Streaming-/Strict-Prüfungen bleiben erhalten. Das0700-Spool gehört dem konfigurierten Worker; das Erfassungslimit ist65536. Der Validator verlangt vollständige exakte Clientbytes/Digest, denselben originalen nativen Owner, Precommit-P4/EOS/Seen-/Inspected-Bytes und genau einen späteren normalen P5.
+Die gleichen vier neuen Methoden ergaben echtes RED9 Assertionfehler/0Errors, danach privates27GREEN/Ruff. Die Mainintegration besteht alle40 betroffenen Tests mit dem vorhandenen gelockten Framework-H3-Client-Python und unverändertem Ruff-Vertrag. Der erste40er-Lauf mit Basis-Python hatte8Setuperrors wegen fehlendem aioquic; dieser Fehlerbeleg bleibt erhalten, kein Paket wurde installiert. Private RED191,43s und GREEN219,63s überschreiten ihre180s-Zeitboxen und bleiben protokolliert; kein Zeitbox-PASS wird behauptet.
+Das neue Testmodul bleibt bytegleich; die bestehende H3-Fixturedatei verwendet11 reine Dictionary-Zeilenverbindungen für799Zeilen bei unverändertem vollständigem AST. Kanonische Bindings/Archiv werden ohne neue Quelldateien oder Defaultselektoren aktualisiert. Der tatsächliche21-Fall-H3-/Buffered-Replay bleibt NOT_RUN bis zu separaten aktuellen Quellen-/Finanzierungs-/Root-GO-Prüfungen. Der H1-Nachweis oben behält sein Quellpaar; die Gesamtmigration bleibt IN_PROGRESS0/9.
+
 
 ### Originales NGINX-H1 auf Stable/MSRV, 31.12.2026
 

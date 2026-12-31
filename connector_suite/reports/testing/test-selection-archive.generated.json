@@ -802,7 +802,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9929,
+  "on_demand_definition_count": 9933,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13817,7 +13817,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.CleanupTests.test_wire_failure_still_stops_owned_process_and_removes_tls_key"
       ],
       "source": "framework/tests/connector_adapter/test_nginx_h3_lane.py",
-      "source_sha256": "3ee85e00a3baf38c51fe184e938d215945af883ae9225b376995695f6c1c5d36"
+      "source_sha256": "334b9a0c3fbe6f41a6fd466438c5856c9e0fb2170cf5c82e73c76eccaf57e869"
     },
     {
       "contains_selected_definitions": [],
@@ -13831,10 +13831,14 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.NativeNginxEventTests.test_trusted_run_and_actual_worker_provenance_are_required",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.NativeNginxEventTests.test_payload_mutation_and_missing_chain_predecessor_fail",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.NativeNginxEventTests.test_missing_and_duplicate_cleanup_fail",
-        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.NativeNginxEventTests.test_sequence_gap_fails_even_with_a_valid_record_hash"
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.NativeNginxEventTests.test_sequence_gap_fails_even_with_a_valid_record_hash",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.BufferedH3AllowTests.test_complete_buffered_allow_native_owner_is_accepted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.BufferedH3AllowTests.test_p4_eos_and_uncommitted_state_are_required",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.BufferedH3AllowTests.test_client_bytes_must_match_exactly_once",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.BufferedH3AllowTests.test_rendered_config_owns_only_one_buffered_location"
       ],
       "source": "framework/tests/connector_adapter/test_nginx_native_lane.py",
-      "source_sha256": "66bf18563a05fbb73301598baa46af79abb9f558812176692d84b31ef380e5dd"
+      "source_sha256": "6fc745613dd392eed5caec388b26ca8672beaa6938f30ee6441d1dbff9416b94"
     },
     {
       "contains_selected_definitions": [],
