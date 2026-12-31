@@ -438,6 +438,24 @@ is included.
 
 ## Documentation and runtime evidence
 
+### H2 actual host qualification, 2026-12-31
+
+Parentdd3f2899/Framework6a373347 passes two normal H2 CLI runs on both compilers:
+36 HTTP,34 native transactions,162 events and34 normal P5. Real TLS1.3/h2 wire,
+Strict/default-Off RSTs, HEAD, parallel/follow-up traffic and original owners pass.
+Result03f8e073 and independent stored-data reviewc95b5d01 pass; kernel65534/reload,
+module/SDK mappings and complete unforced cleanup are verified. All prior H3
+raw evidence is unchanged. No H2 Buffered-Allow/full-profile claim;0/9 remains.
+
+### Standalone CI producer-fixture correction, 2026-12-31
+
+The6a GitHub247-test cohort exposes10 failures: FRAMEWORK.parent.parent includes
+RUNNER_TEMP in a standalone checkout. Only synthetic caller/helper contexts are
+corrected. A new real external-guard RED/GREEN regression reproduces that layout;
+intentionally broad connector=work still fails the unchanged production guard.
+All24 previous methods remain; all25 H2 units and248 CI component guards now pass
+locally with the existing base Python and bounded short TMP; Ruff passes.
+
 ### H2 explicit qualified-build consumer, 2026-12-31
 
 The new mutually exclusive BuildReview mode shares the complete H1 producer,
@@ -551,40 +569,32 @@ Private receipts relative to `finish-nine-profiles-20261230/`:
 These earlier Apache runs do not validate MTP1. Its Python preparation checks
 remain a separate layer; its later actual peer qualification follows below.
 
-The Rust MTP1 component/service peer is qualified on the separate recorded
-Parent `02034754fe3927d92836903bed8fa230c722e186` / Framework
+The Rust MTP1 component/service peer is qualified on the separate recorded Parent `02034754fe3927d92836903bed8fa230c722e186` / Framework
 `09af377d815a7fa4bce955a19997c822cd91ed71` source pair, with SDK `3.0.19`.
 Stable physically uses Rust `1.100.1` / LLVM `23.1.5`; MSRV uses Rust `1.90.0`
 / LLVM `20.1.8`. Each compiler passes the four `mtp1-rust-client` Rust tests
 (0 failed/ignored) and warnings-denied `mtp1-peer-fixture` all-target Clippy.
-Each compiler also passes both component and actual product-service peer mode:
-each run has 4 original native transactions, 16 original events and 4 normal
+Each compiler also passes both component and actual product-service peer mode: each run has 4 original native transactions, 16 original events and 4 normal
 P5 cleanups. Across these four runs: 16 normal transactions, 64 original events,
 16 normal P5 cleanups.
 
-Each normal service run records 13 observer frames and 2 expected EOF
-observations. Its separate admission/signal controls are not normal-run counts:
-each compiler has one signal-control transaction with 4 events on its error/cleanup
-path and native P5 cleanup. These two controls remain separate from the
+Each normal service run records 13 observer frames and 2 expected EOF observations. Its separate admission/signal controls are not normal-run counts:
+each compiler has one signal-control transaction with 4 events on its error/cleanup path and native P5 cleanup. These two controls remain separate from the
 16/64/16 total. All recorded owned processes, sockets and worker projections
-are gone at completion. Independent stored-data reviews pass for both compiler
-runs; these readbacks are not additional native executions.
+are gone at completion. Independent stored-data reviews pass for both compiler runs; these readbacks are not additional native executions.
 
 The summaries bind Parent Rust source digest
 `554b3b13fc0dbfb246318f93d6537f39791849a600b766425129c4fd1d5ec621`
 and Framework source digest
 `946a49fa07e44a7e41e1e422ede3bb251d9ccb5949f29fe64f9e89f7d2714b73`,
-recording Parent dirty/Framework clean. This is peer-contract qualification
-of those snapshots, not a clean/latest-HEAD or actual Traefik-host result.
+recording Parent dirty/Framework clean. This is peer-contract qualification of those snapshots, not a clean/latest-HEAD or actual Traefik-host result.
 
 After both qualifications and independent reviews, Root locally removed only
 `connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go`.
 Its original bytes remain at historical Framework Git reference
 `09af377d815a7fa4bce955a19997c822cd91ed71:connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go`,
-SHA256 `ae31180b603b802ed4fb9bed047c91103ea6ea77d25b906dd799fe622bea4a7a`.
-This closes that test-peer replacement gate; productive Go middleware, actual
-Traefik host acceptance and all nine-profile completion remain open.
-No current source-delivery or later-HEAD runtime result is inferred.
+SHA256 `ae31180b603b802ed4fb9bed047c91103ea6ea77d25b906dd799fe622bea4a7a`. This closes that test-peer replacement gate; productive Go middleware, actual
+Traefik host acceptance and all nine-profile completion remain open. No current source-delivery or later-HEAD runtime result is inferred.
 
 | Peer receipt | SHA256 |
 | --- | --- |
@@ -595,18 +605,14 @@ No current source-delivery or later-HEAD runtime result is inferred.
 
 ### Qualified resource-limit smoke retirement
 
-The removed manual C smoke had no active functional caller; filename tracing
-included workflow YAML. Its default-valid/five-cap-plus-one and default-config
+The removed manual C smoke had no active functional caller; filename tracing included workflow YAML. Its default-valid/five-cap-plus-one and default-config
 assertions are covered by existing Rust tests:
 `resource_limits::tests::defaults_are_the_limits_ceilings`,
 `resource_limits::tests::validate_requires_every_field_in_one_to_ceiling` and
 `config::tests::default_is_c_init_and_defaults_fill_it`.
-Existing push CI [52730684124](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/52730684124)
-on Parent `02034754fe3927d92836903bed8fa230c722e186` records these three tests
-PASS on Stable and MSRV (jobs `163199162473` / `163199163031`). Current replacement
-blobs match that commit; this is reused observed proof, not another Rust run.
-The catalogue reduction follows that replacement evidence. The preserved real
-catalogue/index test subsequently passed after Root staged the exact retirement.
+Existing push CI [52730684124](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/52730684124) on Parent `02034754fe3927d92836903bed8fa230c722e186` records these three tests
+PASS on Stable and MSRV (jobs `163199162473` / `163199163031`). Current replacement blobs match that commit; this is reused observed proof, not another Rust run.
+The catalogue reduction follows that replacement evidence. The preserved real catalogue/index test subsequently passed after Root staged the exact retirement.
 The source receipt is `a1fdf48d9a2937e1812dd508ed1cac882ec37965bc4a26637dbc13faa62d8c39`.
 
 ### Authenticated retirement checkpoint
@@ -614,29 +620,21 @@ The source receipt is `a1fdf48d9a2937e1812dd508ed1cac882ec37965bc4a26637dbc13faa
 Actual CLI source admission passes on Parent
 `7c0970a1a5ab6d5af1fa551aa693575ac6034866` and selected Framework
 `c74759603dc4d93bc947d464e2ee3a04fe8a59c5`, using explicit exact development
-revision, `rust-product-v1` and `--check`. It admits13core cases and1separate
-offline definition, selecting13cases/13executions; admission SHA256
+revision, `rust-product-v1` and `--check`. It admits13core cases and1separate offline definition, selecting13cases/13executions; admission SHA256
 `bf456257c98e87abd400366cb92616a6e9945d1eba1bd65f0349a92070446c5e`.
-This validates sources/catalogue, not native execution or a profile. The
-production gitlink remains42f34b33 and still requires its separate workflow.
+This validates sources/catalogue, not native execution or a profile. The production gitlink remains42f34b33 and still requires its separate workflow.
 
-The strict check first found24public source files in the task-owned Parent
-checkout with private-umask permissions. All311contents were blob-identical.
-Root restored only their exact Git-recorded644/755modes, with per-file
-identity/hash rechecks; no original-user checkout or source bytes changed.
-Mode validation remains strict. All47focused units, Ruff, canonical authors/
-archive and five Framework documentation checks pass; Parent bilingual and
-record checks also passed. Full migration remainsIN_PROGRESS,0/9accepted.
-Further documentation heads preserve this exact source-proof identity.
+The strict check first found24public source files in the task-owned Parent checkout with private-umask permissions. All311contents were blob-identical.
+Root restored only their exact Git-recorded644/755modes, with per-file identity/hash rechecks; no original-user checkout or source bytes changed.
+Mode validation remains strict. All47focused units, Ruff, canonical authors/ archive and five Framework documentation checks pass; Parent bilingual and
+record checks also passed. Full migration remainsIN_PROGRESS,0/9accepted. Further documentation heads preserve this exact source-proof identity.
 
 ### Parent buffered-response dependency and source-closure preparation
 
-The separately owned Parent increment integrates eleven Apache Rust files,
-including new `modsecurity-connectors/apache/src/buffered.rs`,
+The separately owned Parent increment integrates eleven Apache Rust files, including new `modsecurity-connectors/apache/src/buffered.rs`,
 `modsecurity-connectors/apache/src/buffered/tests.rs` and
 `modsecurity-connectors/apache/src/ffi/buffered.rs`, plus the paired Apache
-README update. The new response mode is opt-in buffered with an explicit bounded
-capture limit; default streaming and native engine limits remain unchanged.
+README update. The new response mode is opt-in buffered with an explicit bounded capture limit; default streaming and native engine limits remain unchanged.
 This Framework increment declares the three real new Parent paths; it does not
 supply an Apache host caller or a new runtime qualification.
 

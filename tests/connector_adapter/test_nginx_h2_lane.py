@@ -304,6 +304,8 @@ class BuildReviewAdmissionTests(unittest.TestCase):
         from tests.connector_adapter.test_nginx_catalog_lane import BuildFixture
         fixture = BuildFixture(root)
         fixture.context.profile = native.PROFILE
+        fixture.context.connector = root / "caller-source"
+        fixture.context.tests = Path(native.__file__).resolve().parent.parent
         fixture.args.native_review = None
         fixture.args.native_review_sha256 = None
         fixture.args.original_build_receipt = fixture.receipt
@@ -500,6 +502,26 @@ class BuildReviewAdmissionTests(unittest.TestCase):
                     self.assertEqual(stages, ["host-version", "module-producer", "fixture-tls", "preflight"])
                 finally:
                     os.umask(previous)
+
+
+    def test_standalone_temp_uses_separate_caller_and_retains_external_guard(self):
+        from tests.connector_adapter import test_nginx_catalog_lane as catalogue
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary).resolve()
+            checkout = work / "Framework" / "Framework"
+            checkout.mkdir(parents=True)
+            payload = work / "_temp" / "build-fixture"
+            with patch.object(catalogue, "FRAMEWORK", checkout):
+                fixture = self.fixture(payload)
+            self.assertTrue(payload.is_relative_to(work))
+            selected = self.select(fixture)
+            self.assertEqual(fixture.context.tests, Path(native.__file__).resolve().parent.parent)
+            self.assertEqual(selected["artifacts"], fixture.document["artifacts"])
+            self.assertEqual(fixture.context.connector, payload / "caller-source")
+            fixture.context.connector = work
+            with patch.object(native.rust_invoke, "_rust_sources", return_value=fixture.fingerprint):
+                with self.assertRaisesRegex(native.NativeLaneError, "physical and external"):
+                    native.select_artifacts(fixture.args, fixture.context)
 
 
 if __name__ == '__main__':

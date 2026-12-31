@@ -802,7 +802,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9938,
+  "on_demand_definition_count": 9939,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13783,10 +13783,11 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.BuildReviewAdmissionTests.test_build_review_preserves_both_compilers_and_separate_current_h2_caller",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.BuildReviewAdmissionTests.test_build_review_drift_refuses_before_lane_allocation",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.BuildReviewAdmissionTests.test_review_modes_are_exclusive_and_legacy_parser_is_preserved",
-        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.BuildReviewAdmissionTests.test_real_h2_projection_is_worker_readable_under_restrictive_umask"
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.BuildReviewAdmissionTests.test_real_h2_projection_is_worker_readable_under_restrictive_umask",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.BuildReviewAdmissionTests.test_standalone_temp_uses_separate_caller_and_retains_external_guard"
       ],
       "source": "framework/tests/connector_adapter/test_nginx_h2_lane.py",
-      "source_sha256": "43307bbe32e4dc44d073996965635715e87c4bd0d4fb60e77e77d1121cdc09d0"
+      "source_sha256": "05185e062c0b8eaec0f0c68731070a85f407f72acbd587f70cfa3c43340f4285"
     },
     {
       "contains_selected_definitions": [],

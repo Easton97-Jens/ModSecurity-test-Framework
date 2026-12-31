@@ -420,6 +420,24 @@ C-Befunde sind enthalten.
 
 ## Dokumentation und Runtime-Evidenz
 
+### Echte H2-Hostqualifikation, 2026-12-31
+
+Parentdd3f2899/Framework6a373347 besteht zwei normale H2-CLI-Läufe auf beiden Compilern:
+36 HTTP,34 native Transaktionen,162 Events und34 normale P5. Echte TLS1.3/h2-Wires,
+Strict-/Default-Off-RSTs, HEAD, parallele/Folgeanfragen und Originalowner bestehen.
+Ergebnis03f8e073 und unabhängiger gespeicherter Reviewc95b5d01 bestehen; Kernel65534/
+Reload, Modul-/SDK-Mappings und vollständiges ungezwungenes Cleanup sind geprüft.
+Alle H3-Rohdaten bleiben erhalten. Kein H2-Buffered-Allow-/Vollprofilnachweis;0/9.
+
+### Korrektur der Standalone-CI-Producerfixture, 2026-12-31
+
+Der6a-GitHubblock mit247 Tests zeigt10 Fehler: FRAMEWORK.parent.parent umfasst
+RUNNER_TEMP im eigenständigen Checkout. Nur synthetischer Caller-/Helferkontext
+wird korrigiert. Die neue echte External-Guard-RED/GREEN-Regression reproduziert
+dieses Layout; absichtlich breites connector=work scheitert weiterhin am echten
+unveränderten Guard. Alle24 alten Methoden bleiben;25 H2-Units und248 CI-Component-
+guards bestehen lokal mit vorhandenem Base-Python/begrenztem kurzem TMP; Ruff besteht.
+
 ### Expliziter qualifizierter H2-Build-Consumer, 2026-12-31
 
 Der neue unvereinbare BuildReview-Modus teilt vollständige H1-Producer-/ABI-/
@@ -549,19 +567,16 @@ verbotenen Warnungen. Je Compiler bestehen Component- und tatsächlicher Produkt
 Transaktionen, 64 Originalevents und 16 normale P5-Cleanups.
 
 Jeder normale Servicelauf erfasst 13 Observerframes und 2 erwartete EOF- Beobachtungen. Separate Admission-/Signal-Kontrollen sind keine normalen
-Laufzahlen: je Compiler eine Signal-Kontrolltransaktion mit 4 Fehler-/
-Abbruchevents und nativem P5-Cleanup. Diese zwei Kontrollen bleiben vom
+Laufzahlen: je Compiler eine Signal-Kontrolltransaktion mit 4 Fehler-/ Abbruchevents und nativem P5-Cleanup. Diese zwei Kontrollen bleiben vom
 16/64/16-Total getrennt. Sämtliche protokollierten eigenen Prozesse, Sockets
-und Workerprojektionen sind bei Abschluss entfernt. Unabhängige Stored-Data-
-Reviews bestehen für beide Compilerläufe; diese Readbacks sind keine weiteren
+und Workerprojektionen sind bei Abschluss entfernt. Unabhängige Stored-Data- Reviews bestehen für beide Compilerläufe; diese Readbacks sind keine weiteren
 Native-Ausführungen.
 
 Die Summaries binden Parent-Rust-Quelldigest
 `554b3b13fc0dbfb246318f93d6537f39791849a600b766425129c4fd1d5ec621`
 und Framework-Quelldigest
 `946a49fa07e44a7e41e1e422ede3bb251d9ccb5949f29fe64f9e89f7d2714b73`
-bei Parent dirty/Framework clean. Das qualifiziert den Peervertrag dieser
-Quellstände, keinen Clean-/Latest-HEAD oder tatsächlichen Traefik-Hostlauf.
+bei Parent dirty/Framework clean. Das qualifiziert den Peervertrag dieser Quellstände, keinen Clean-/Latest-HEAD oder tatsächlichen Traefik-Hostlauf.
 
 Nach beiden Qualifikationen und unabhängigen Reviews entfernte Root lokal nur
 `connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go`.
@@ -569,10 +584,8 @@ Originalbytes bleiben unter historischer Framework-Gitreferenz
 `09af377d815a7fa4bce955a19997c822cd91ed71:connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go`
 erhalten, SHA256
 `ae31180b603b802ed4fb9bed047c91103ea6ea77d25b906dd799fe622bea4a7a`.
-Damit ist der Ersatz dieses Testpeers geprüft; produktive Go-Middleware,
-echte Traefik-Hostabnahme und vollständige Neunprofilabnahme bleiben offen.
-Aktuelle Quelllieferung oder Runtime-Ergebnisse späterer HEADs werden nicht
-abgeleitet.
+Damit ist der Ersatz dieses Testpeers geprüft; produktive Go-Middleware, echte Traefik-Hostabnahme und vollständige Neunprofilabnahme bleiben offen.
+Aktuelle Quelllieferung oder Runtime-Ergebnisse späterer HEADs werden nicht abgeleitet.
 
 | Peer receipt | SHA256 |
 | --- | --- |
@@ -583,18 +596,13 @@ abgeleitet.
 
 ### Qualifiziertes Resource-Limit-Smoke-Retirement
 
-Der entfernte manuelle C-Smoke hatte keinen aktiven funktionalen Caller;
-Dateinamenprüfung erfasste auch Workflow-YAML. Seine Assertions für gültige
-Defaults/fünf Cap-plus-eins-Werte und Defaultkonfiguration decken bestehende
-Rust-Tests ab: `resource_limits::tests::defaults_are_the_limits_ceilings`,
+Der entfernte manuelle C-Smoke hatte keinen aktiven funktionalen Caller; Dateinamenprüfung erfasste auch Workflow-YAML. Seine Assertions für gültige
+Defaults/fünf Cap-plus-eins-Werte und Defaultkonfiguration decken bestehende Rust-Tests ab: `resource_limits::tests::defaults_are_the_limits_ceilings`,
 `resource_limits::tests::validate_requires_every_field_in_one_to_ceiling` und
 `config::tests::default_is_c_init_and_defaults_fill_it`.
-Vorhandene Push-CI [52730684124](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/52730684124)
-auf Parent `02034754fe3927d92836903bed8fa230c722e186` protokolliert diese drei
-Tests für Stable und MSRV PASS (Jobs `163199162473` / `163199163031`). Aktuelle
-Ersatzblobs entsprechen diesem Commit; das ist wiederverwendeter beobachteter
-Beleg, kein weiterer Rust-Lauf. Die Katalogreduktion folgt dieser Ersatzprüfung.
-Der erhaltene echte Katalog-/Indextest bestand anschließend nach Roots Staging
+Vorhandene Push-CI [52730684124](https://github.com/Easton97-Jens/ModSecurity-conector/actions/runs/52730684124) auf Parent `02034754fe3927d92836903bed8fa230c722e186` protokolliert diese drei
+Tests für Stable und MSRV PASS (Jobs `163199162473` / `163199163031`). Aktuelle Ersatzblobs entsprechen diesem Commit; das ist wiederverwendeter beobachteter
+Beleg, kein weiterer Rust-Lauf. Die Katalogreduktion folgt dieser Ersatzprüfung. Der erhaltene echte Katalog-/Indextest bestand anschließend nach Roots Staging
 des exakten Retirements. Das Quellreceipt lautet
 `a1fdf48d9a2937e1812dd508ed1cac882ec37965bc4a26637dbc13faa62d8c39`.
 
@@ -603,37 +611,27 @@ des exakten Retirements. Das Quellreceipt lautet
 Die tatsächliche CLI-Quellzulassung besteht auf Parent
 `7c0970a1a5ab6d5af1fa551aa693575ac6034866` und ausgewähltem Framework
 `c74759603dc4d93bc947d464e2ee3a04fe8a59c5`, mit expliziter exakter
-Entwicklungsrevision, `rust-product-v1` und `--check`. Sie nimmt13Corefälle
-und1getrennte Offline-Definition auf, wählt13Fälle/13Ausführungen;
+Entwicklungsrevision, `rust-product-v1` und `--check`. Sie nimmt13Corefälle und1getrennte Offline-Definition auf, wählt13Fälle/13Ausführungen;
 Zulassungs-SHA256
 `bf456257c98e87abd400366cb92616a6e9945d1eba1bd65f0349a92070446c5e`.
-Dies prüft Quellen/Katalog, keine native Ausführung und kein Profil. Der
-Produktionsgitlink bleibt42f34b33 und benötigt weiterhin seinen separaten
+Dies prüft Quellen/Katalog, keine native Ausführung und kein Profil. Der Produktionsgitlink bleibt42f34b33 und benötigt weiterhin seinen separaten
 Workflow.
 
-Die strikte Prüfung fand zunächst24öffentliche Quelldateien im taskeigenen
-Parent-Checkout mit privaten Umask-Rechten. Alle311Inhalte waren blobgleich.
-Root stellte nur exakte Gitmodi644/755 wieder her, mit Identitäts-/Hashprüfung
-pro Datei; ursprünglicher Nutzercheckout und Quellbytes bleiben erhalten.
-Die Modusprüfung bleibt strikt. Alle47fokussierten Units, Ruff, kanonische
-Autoren/Archiv und fünf Framework-Dokumentationsprüfungen bestehen; Parent-
-Bilingual- und Recordprüfungen bestanden ebenfalls. Gesamtmigration bleibt
-IN_PROGRESS,0/9abgenommen. Spätere Dokuheads behalten die exakte Identität
+Die strikte Prüfung fand zunächst24öffentliche Quelldateien im taskeigenen Parent-Checkout mit privaten Umask-Rechten. Alle311Inhalte waren blobgleich.
+Root stellte nur exakte Gitmodi644/755 wieder her, mit Identitäts-/Hashprüfung pro Datei; ursprünglicher Nutzercheckout und Quellbytes bleiben erhalten.
+Die Modusprüfung bleibt strikt. Alle47fokussierten Units, Ruff, kanonische Autoren/Archiv und fünf Framework-Dokumentationsprüfungen bestehen; Parent-
+Bilingual- und Recordprüfungen bestanden ebenfalls. Gesamtmigration bleibt IN_PROGRESS,0/9abgenommen. Spätere Dokuheads behalten die exakte Identität
 dieses Quellnachweises.
 
 ### Externe Parent-Pufferungsabhängigkeit und Vorbereitung des Quellabschlusses
 
-Das getrennt verantwortete Parent-Inkrement integriert elf Apache-Rust-Dateien,
-darunter neue `modsecurity-connectors/apache/src/buffered.rs`,
+Das getrennt verantwortete Parent-Inkrement integriert elf Apache-Rust-Dateien, darunter neue `modsecurity-connectors/apache/src/buffered.rs`,
 `modsecurity-connectors/apache/src/buffered/tests.rs` und
 `modsecurity-connectors/apache/src/ffi/buffered.rs`, sowie den gepaarten
-Apache-README-Nachtrag. Der neue Responsemodus wählt Buffered ausdrücklich
-mit begrenztem Capture-Limit; Defaultstreaming und native Engine-Limits bleiben
-erhalten. Dieses Framework-Inkrement deklariert die drei echten neuen Parent-
-Pfade; es liefert weder Apache-Hostcaller noch neue Laufzeitqualifikation.
+Apache-README-Nachtrag. Der neue Responsemodus wählt Buffered ausdrücklich mit begrenztem Capture-Limit; Defaultstreaming und native Engine-Limits bleiben
+erhalten. Dieses Framework-Inkrement deklariert die drei echten neuen Parent- Pfade; es liefert weder Apache-Hostcaller noch neue Laufzeitqualifikation.
 
-Als ausdrücklich externe Abhängigkeit verwendet Parents tatsächliche isolierte
-v4-Qualifikation Parent `473098e2863d36e2c58f1f38990d8fc375884478` / Framework
+Als ausdrücklich externe Abhängigkeit verwendet Parents tatsächliche isolierte v4-Qualifikation Parent `473098e2863d36e2c58f1f38990d8fc375884478` / Framework
 `2a906c39591068317d5b058005f9d89caa744634` mit vollständigem Patch-SHA256
 `6c498b96fa7e8062e23bc872037d3353da391227a10961b68ae86a2f05114811`.
 Die elf integrierten Parent-Rust-Dateien sind bytegleich mit diesem Snapshot;
