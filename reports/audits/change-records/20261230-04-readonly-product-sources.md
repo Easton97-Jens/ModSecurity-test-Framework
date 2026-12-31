@@ -470,6 +470,17 @@ is included.
 
 ## Documentation and runtime evidence
 
+### NGINX Stable/MSRV original H1, 2026-12-31
+
+Stable full normal FFI/36 libtests/all-target Clippy `-D warnings` PASS retains build Parent `1064c09d` / Framework `9e7ff479`, module `682bcb69` and 53 independent checks; it is not relabelled as a newer build.
+MSRV `1.90.0` full normal FFI/36 unfiltered libtests/Clippy PASS: result `c1f82228`, module `ab99bb9c`, ordinary-consumer PASS BuildReview `16defc2c`; review `d54902f5` has 15 independent groups plus seven Root-completed groups in `root-completed-qualified-review-v1.json`, without an independent overall PASS.
+Actual H1 on Parent `e6f4249c` / Framework `95b29e19`: eight normal CLI runs; each compiler covers five unchanged denial originals, the P1 pair plus P2/P3/P4; total 10TX/42events/10normalP5.
+HTTP readiness0/native readiness0, four Origin requests, all cleanup groups0PIDs; no additional readiness transaction is included.
+Result `f810d043`, Stable `0382161d`, MSRV `d60d1fe9` and independent stored host review `f0c430fe` PASS qualify this H1 run only.
+All old raw data/STOPs/58keepers/partial reviews remain; the secured retired Stable Target must never again be a compiler target.
+New buffered allow/replay checks, new H2/H3 runtime evidence and profile remainders stay open; full acceptance `IN_PROGRESS`, `0/9`.
+Source `321+127/full448` and archive `9929/746/85` remain unchanged.
+
 ### NGINX initial-worker correction, 2026-12-31
 
 The initial worker loop now waits for fully observed, known root/nonroot credential transitions within its unchanged eight-second and outer deadlines. It still requires exactly two workers with all UID/GID values65534. Malformed or unknown credentials, duplicate/master/extra workers and observer/PGID/master failures fail immediately. A timeout retains the latest actual mismatch; readiness, protocol and cleanup conditions stay unchanged.

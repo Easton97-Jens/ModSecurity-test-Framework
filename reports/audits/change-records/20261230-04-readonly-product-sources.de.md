@@ -452,6 +452,17 @@ C-Befunde sind enthalten.
 
 ## Dokumentation und Runtime-Evidenz
 
+### Originales NGINX-H1 auf Stable/MSRV, 31.12.2026
+
+Stable-PASS für vollständiges normales FFI/36Libtests/Clippy aller Targets `-D warnings` behält Build-Parent `1064c09d` / Framework `9e7ff479`, Modul `682bcb69` und 53 unabhängige Prüfungen; keine Umbenennung zum neueren Build.
+MSRV `1.90.0` vollständiges normales FFI/36ungefilterte Libtests/Clippy PASS: Ergebnis `c1f82228`, Modul `ab99bb9c`, PASS-BuildReview `16defc2c` besteht gewöhnlichen Consumer; Review `d54902f5` hat 15 unabhängige plus sieben von Root abgeschlossene Gruppen in `root-completed-qualified-review-v1.json`, ohne unabhängigen Gesamt-PASS.
+Tatsächliches H1 auf Parent `e6f4249c` / Framework `95b29e19`: acht normale CLI-Läufe; je Compiler fünf unveränderte Deny-Originale, P1-Paar plus P2/P3/P4; gesamt 10TX/42Events/10normaleP5.
+HTTP-Readiness0/native Readiness0, vier Origin-Requests, alle Cleanupgruppen0PIDs; keine zusätzliche Readiness-Transaktion ist enthalten.
+Ergebnis `f810d043`, Stable `0382161d`, MSRV `d60d1fe9` und unabhängiger gespeicherter Hostreview `f0c430fe` PASS qualifizieren nur diesen H1-Lauf.
+Alle alten Rohdaten/STOPs/58Keeper/Teilreviews bleiben erhalten; das gesicherte stillgelegte Stable-Target darf nie wieder Compilerziel sein.
+Neue Buffered-Allow-/Wiedergabeprüfungen, neue H2/H3-Runtime-Evidenz und Profilreste bleiben offen; volle Abnahme `IN_PROGRESS`, `0/9`.
+Quelle `321+127/full448` und Archiv `9929/746/85` bleiben unverändert.
+
 ### NGINX-Korrektur der initialen Worker, 2026-12-31
 
 Die initiale Workerschleife wartet auf vollständig beobachtete, bekannte Root-/Nonroot-Rechteübergänge innerhalb ihrer unveränderten Acht-Sekunden- und äußeren Frist. Am Ende sind weiterhin genau zwei Worker mit allen UID-/GID-Werten65534 erforderlich. Fehlerhafte oder unbekannte Rechte, doppelte/Master-/zusätzliche Worker sowie Observer-/PGID-/Masterfehler scheitern sofort. Bei Fristablauf bleibt der letzte tatsächliche Fehlerzustand erhalten; Readiness-, Protokoll- und Cleanupbedingungen bleiben unverändert.
