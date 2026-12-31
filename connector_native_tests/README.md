@@ -1025,6 +1025,15 @@ an external output root, and these arguments:
   --worker-parent /external/traversable/task-tmp
 ```
 
+The alternative explicit build mode replaces those two review arguments with
+`--build-review /external/private/nginx-h3-build-review.json`,
+`--build-review-sha256 <exact-lowercase-sha256>` and
+`--original-build-receipt /external/private/original-build-receipt.json`.
+Modes cannot be mixed. It reuses the full H1 build/ABI/compiler/actual Cargo
+production and SDK-loader checks; the historical build source remains separate
+from the current H2 caller. A BuildReview alone grants no H2 runtime acceptance.
+
+
 The private review selects exactly one previously qualified stock H1 tuple.
 The review, original successful receipt, current Parent Rust source, closed
 host/module/SDK artifact hashes and original ABI/configuration inputs must agree

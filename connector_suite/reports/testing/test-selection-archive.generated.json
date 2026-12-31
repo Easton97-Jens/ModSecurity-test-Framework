@@ -802,7 +802,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9934,
+  "on_demand_definition_count": 9938,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13779,10 +13779,14 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.HostEvidenceTests.test_redacted_query_cannot_be_promoted_to_a_unique_native_join",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.ClientAndCleanupTests.test_default_request_encoding_remains_unchanged",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.ClientAndCleanupTests.test_head_and_urlencoded_content_type_are_explicit_and_controls_refuse",
-        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.ClientAndCleanupTests.test_wire_close_error_still_stops_real_process_group_and_removes_key"
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.ClientAndCleanupTests.test_wire_close_error_still_stops_real_process_group_and_removes_key",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.BuildReviewAdmissionTests.test_build_review_preserves_both_compilers_and_separate_current_h2_caller",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.BuildReviewAdmissionTests.test_build_review_drift_refuses_before_lane_allocation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.BuildReviewAdmissionTests.test_review_modes_are_exclusive_and_legacy_parser_is_preserved",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.BuildReviewAdmissionTests.test_real_h2_projection_is_worker_readable_under_restrictive_umask"
       ],
       "source": "framework/tests/connector_adapter/test_nginx_h2_lane.py",
-      "source_sha256": "846d0a06285b5e2977a25a44788e2ede515cd60733deb3ccf2b2fd1b58910d59"
+      "source_sha256": "43307bbe32e4dc44d073996965635715e87c4bd0d4fb60e77e77d1121cdc09d0"
     },
     {
       "contains_selected_definitions": [],
@@ -13839,7 +13843,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.H3ProjectionPreparationTests.test_real_h3_projection_is_worker_readable_under_restrictive_umask"
       ],
       "source": "framework/tests/connector_adapter/test_nginx_native_lane.py",
-      "source_sha256": "40c3bc3184b822404337c933cde99fe30c1016d7ba2a1288be24a1449e158206"
+      "source_sha256": "a32b7033061977d31357dc1e07fa2fa1cd651ac71ff3d1312fa1f0fa112474de"
     },
     {
       "contains_selected_definitions": [],

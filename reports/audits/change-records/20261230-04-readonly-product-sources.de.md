@@ -420,6 +420,34 @@ C-Befunde sind enthalten.
 
 ## Dokumentation und Runtime-Evidenz
 
+### Expliziter qualifizierter H2-Build-Consumer, 2026-12-31
+
+Der neue unvereinbare BuildReview-Modus teilt vollständige H1-Producer-/ABI-/
+echte fresh=false-Cargo-Receipt- und SDK-Loaderprüfungen. Alter Matrixmodus und
+alle18 Fälle/20 alte Methoden bleiben. Drei echte RED-Zulassungstests plus echte
+077/022-Projektionsregression sind GREEN; alle105 NGINX-Lanetests und Ruff
+bestehen. Der vollständige CI-Modulblock wird getrennt geprüft. Beide Projektionstests bestehen auch mit echtem
+UID/GID65533. Echte H2-Runtime/Vollprofilabnahme bleiben NOT_RUN/0/9.
+
+### Korrektur des unprivilegierten Projektionstests, 2026-12-31
+
+GitHub common-structure auf a24fa31a zeigt zwei PermissionErrors: Der neue Quelltest
+setzte chown-Rechte voraus. Ein echter65533:65533-Quelltest reproduziert dies und
+besteht nach Modellierung nur von chown samt zurückgelieferten Besitzmetadaten.
+Echte Dateimodus-/Byteassertionen bleiben; exakte Besitzübergabeaufrufe werden
+zusätzlich geprüft. Alle alten Testklassen bleiben. Host/Preflight sind unverändert;
+echter H3-Workerbesitz bleibt durch den getrennten nativen Lauf nachgewiesen.
+
+### Echte H3-Buffered-Allow-Qualifikation, 2026-12-31
+
+Die normale H3-CLI besteht auf physischem Rust1.100.1 und1.90.0, Parent2b82f642 /
+Frameworka24fa31a:42 HTTP-Fälle,40 native Transaktionen,192 Events und40 normale P5.
+Buffered-Allow liefert exakt18 Bodybytes/Digest c09c17ba mit ursprünglichem
+Worker-/Transaktionsowner über Precommit-P4/EOS und P5. Ergebnis53551cd9 und
+unabhängiger gespeicherter Datenreview920d67dc bestehen. Workerwechsel/Mappings
+und ungezwungenes Cleanup sind geprüft; Host-PIDs/Projektionen/private TLS-Keys weg.
+Alter BLOCKED77-Stand26a3602e bleibt erhalten. H2/Vollprofil bleiben offen;0/9.
+
 ### Korrektur der H3-Workerprojektion, 2026-12-31
 
 Der erste neue H3-Buffered-Allow-Aufruf mit Parent2b82f642/Framework978a9da0
@@ -471,21 +499,16 @@ Status-/Aktions-/Requestpräfix, danach Originalentscheidung/Intervention und ei
 normalen P5. Fehlende/zusätzliche/umgeordnete Phasen bleiben abgewiesen; P4 prüft
 Bytes/EOS/Precommitfelder an tatsächlicher Entscheidung und Hostaktion.
 
-Dieselben15 Regressionen ergeben echtes RED7semantische Fehler/0Errors, danach
-GREEN15. Die kombinierten123Tests und Ruff bestehen. Frühere Wrong-Module-
-Setupfehler und Monitor-lstat-Fehler im privaten TMP bleiben erhalten; der
-korrigierte vollständige Lauf erhält alle Assertions/Deadlines. Das sind Quell-/
-Testergebnisse, keine native Hostausführung. Vollständige NGINX-FFI-/Paket-/Host-
-und Profilabnahme bleiben offen; Original-YAMLs, Standard70Selektoren/92Fälle,
+Dieselben15 Regressionen ergeben echtes RED7semantische Fehler/0Errors, danach GREEN15. Die kombinierten123Tests und Ruff bestehen. Frühere Wrong-Module-
+Setupfehler und Monitor-lstat-Fehler im privaten TMP bleiben erhalten; der korrigierte vollständige Lauf erhält alle Assertions/Deadlines. Das sind Quell-/
+Testergebnisse, keine native Hostausführung. Vollständige NGINX-FFI-/Paket-/Host- und Profilabnahme bleiben offen; Original-YAMLs, Standard70Selektoren/92Fälle,
 Pins/Gitlink und MRTS sind unverändert.
 
 
 ### Evidenz der Readonly-Quellzulassung
 
-Dieses englisch-deutsche Record-Paar beschreibt dieselbe Änderung und
-Einschränkungen. Kernel-Mount-/Datei-/Git-Beobachtungen sind Evidenz der
-Quellzulassung; Connector-Host-, Native-Transaktions-, Protokoll- oder
-Lifecycle-Abnahme wurde nicht erfasst.
+Dieses englisch-deutsche Record-Paar beschreibt dieselbe Änderung und Einschränkungen. Kernel-Mount-/Datei-/Git-Beobachtungen sind Evidenz der
+Quellzulassung; Connector-Host-, Native-Transaktions-, Protokoll- oder Lifecycle-Abnahme wurde nicht erfasst.
 
 ### Gebundene Apache-/MTP1- und Stilllegungsbelege
 
@@ -497,16 +520,13 @@ libModSecurity `3.0.19`, Apache `2.4.72`, Profil
 `a67a6964fda00f31b63b02e2cdb14b7564d90ca342ac3d90d392836c54dff140`
 und ABI-Identität
 `e66a15ee315b183471d477271120baf6e9f7f6241db151585207f338d1f2848d`.
-Summaries binden exakte Quelldigests und erfassen Parent dirty/Framework clean;
-spätere Dokumentations-/MTP1-Änderungen sind keine Runtime-Läufe des neuesten HEAD.
+Summaries binden exakte Quelldigests und erfassen Parent dirty/Framework clean; spätere Dokumentations-/MTP1-Änderungen sind keine Runtime-Läufe des neuesten HEAD.
 
 GET/Regel `992006` erfasst gesehene/geprüfte Originalresponsebytes `0`,
 `eos_seen=true`, `headers_sent=false`, `body_started=false`,
 `response_committed=false` bei nativem Deny, gefolgt von HTTP 403. Das behauptet
-keine leere erzeugte Ablehnungsseite. Originale P3-Client-/Accessbodylängen
-sind 239/239. Beide Läufe beenden Cleanup: Master-Exit 0, Prozessgruppe beendet,
-Workerprojektion entfernt, Echo-Backend gestoppt. Erster aufbewahrter
-Supervisorversuch: Setup-STOP (`TypeError`) vor jedem Child, kein Produkt-FAIL/RED.
+keine leere erzeugte Ablehnungsseite. Originale P3-Client-/Accessbodylängen sind 239/239. Beide Läufe beenden Cleanup: Master-Exit 0, Prozessgruppe beendet,
+Workerprojektion entfernt, Echo-Backend gestoppt. Erster aufbewahrter Supervisorversuch: Setup-STOP (`TypeError`) vor jedem Child, kein Produkt-FAIL/RED.
 
 Private Receipts, relativ zu `finish-nine-profiles-20261230/`:
 
@@ -517,22 +537,18 @@ Private Receipts, relativ zu `finish-nine-profiles-20261230/`:
 | `apache-native-stable-prefork-v2/output/catalogue/apache-native-4sag37f3/summary.json` | `17d07c1f74737b4bdd6523eb9f82b9bac4bc4306cacaed4392c1374da3a7ed25` |
 | `inventory/mtp1-rust-peer/main-integration/SOURCE_READY.json` | `c9313bba7849b72893774a731648d55c5aa89cb95b699784d8f7ee1caf271c80` |
 
-Diese früheren Apache-Läufe validieren MTP1 nicht. Seine Python-Vorbereitung
-bleibt eine eigene Ebene; die spätere tatsächliche Peerqualifikation folgt unten.
+Diese früheren Apache-Läufe validieren MTP1 nicht. Seine Python-Vorbereitung bleibt eine eigene Ebene; die spätere tatsächliche Peerqualifikation folgt unten.
 
-Der Rust-MTP1-Component-/Service-Peer ist für das getrennte protokollierte
-Quellpaar Parent `02034754fe3927d92836903bed8fa230c722e186` / Framework
+Der Rust-MTP1-Component-/Service-Peer ist für das getrennte protokollierte Quellpaar Parent `02034754fe3927d92836903bed8fa230c722e186` / Framework
 `09af377d815a7fa4bce955a19997c822cd91ed71` mit SDK `3.0.19` qualifiziert.
 Stable verwendet physisch Rust `1.100.1` / LLVM `23.1.5`, MSRV Rust `1.90.0`
 / LLVM `20.1.8`. Je Compiler bestehen die vier Rust-Tests von `mtp1-rust-client`
 (0 fehlgeschlagen/ignoriert) und All-Target-Clippy für `mtp1-peer-fixture` mit
-verbotenen Warnungen. Je Compiler bestehen Component- und tatsächlicher
-Produktservice-Peermodus: jeder Lauf mit 4 originalen nativen Transaktionen,
+verbotenen Warnungen. Je Compiler bestehen Component- und tatsächlicher Produktservice-Peermodus: jeder Lauf mit 4 originalen nativen Transaktionen,
 16 Originalevents und 4 normalen P5-Cleanups. Über diese vier Läufe: 16 normale
 Transaktionen, 64 Originalevents und 16 normale P5-Cleanups.
 
-Jeder normale Servicelauf erfasst 13 Observerframes und 2 erwartete EOF-
-Beobachtungen. Separate Admission-/Signal-Kontrollen sind keine normalen
+Jeder normale Servicelauf erfasst 13 Observerframes und 2 erwartete EOF- Beobachtungen. Separate Admission-/Signal-Kontrollen sind keine normalen
 Laufzahlen: je Compiler eine Signal-Kontrolltransaktion mit 4 Fehler-/
 Abbruchevents und nativem P5-Cleanup. Diese zwei Kontrollen bleiben vom
 16/64/16-Total getrennt. Sämtliche protokollierten eigenen Prozesse, Sockets

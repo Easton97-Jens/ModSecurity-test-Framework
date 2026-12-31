@@ -299,5 +299,208 @@ class ClientAndCleanupTests(unittest.TestCase):
                 lane.process.stdout.close()
 
 
+class BuildReviewAdmissionTests(unittest.TestCase):
+    def fixture(self, root, version="1.100.1"):
+        from tests.connector_adapter.test_nginx_catalog_lane import BuildFixture
+        fixture = BuildFixture(root)
+        fixture.context.profile = native.PROFILE
+        fixture.args.native_review = None
+        fixture.args.native_review_sha256 = None
+        fixture.args.original_build_receipt = fixture.receipt
+        fixture.args.worker_parent = root
+        if version != fixture.args.rust_version:
+            fixture.args.rust_version = version
+            fixture.document["rust_version"] = fixture.original["rust_version"] = version
+            for name in ("compiler", "producer"):
+                step = next(row for row in fixture.original["steps"] if row["name"] == name)
+                path = Path(step["stdout"]["path"])
+                text = path.read_text().replace("1.100.1", version)
+                fixture.write(path, text.encode())
+                step["stdout"] = fixture.record(path)
+                fixture.document["build_logs"]["stdout:" + name] = step["stdout"]["sha256"]
+                field = "actual_compiler" if name == "compiler" else "actual_elf_producer"
+                fixture.document[field] = text
+        self.save_original(fixture)
+        return fixture
+
+    @staticmethod
+    def save_original(fixture):
+        fixture.write(fixture.receipt, json.dumps(fixture.original).encode())
+        fixture.document["root_review"]["build_receipt_sha256"] = fixture.record(fixture.receipt)["sha256"]
+        fixture.save()
+
+    def select(self, fixture):
+        with patch.object(native.rust_invoke, "_rust_sources", return_value=fixture.fingerprint):
+            try:
+                return native.select_artifacts(fixture.args, fixture.context)
+            except (native.NativeLaneError, AttributeError, TypeError) as error:
+                self.fail("explicit H2 build-review mode refused its complete producer fixture: " + str(error))
+
+    def test_build_review_preserves_both_compilers_and_separate_current_h2_caller(self):
+        for version in ("1.100.1", "1.90.0"):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as work:
+                fixture = self.fixture(Path(work), version)
+                selected = self.select(fixture)
+                self.assertEqual(selected["artifacts"], fixture.document["artifacts"])
+                proof = selected["provenance"]
+                self.assertEqual(proof["source_profile"], "nginx-rust-native-h3")
+                self.assertEqual(proof["status"], "PASS_NGINX_H3_BUILD_REVIEW")
+                self.assertEqual(proof["source_binding"]["framework_source_sha256"], "d" * 64)
+                self.assertFalse(proof["h2_host_qualification_from_build_review"])
+                self.assertFalse(proof["rebuild_performed"])
+                self.assertIn(fixture.review, selected["inputs"])
+                self.assertIn(fixture.receipt, selected["inputs"])
+                current = dict(connector_rust_source_sha256=fixture.fingerprint, framework_source_sha256="e" * 64)
+                def capture(lane, args, **kwargs):
+                    lane.binding, lane.inputs = dict(current), {}
+                    lane.receipt = {"source_binding": dict(current)}
+                with patch.dict(os.environ, {"ON_DEMAND_TESTS": "1"}), \
+                        patch.object(native.ConnectorContext, "from_environment", return_value=fixture.context), \
+                        patch.object(native.native_common.active, "validate_output_root"), \
+                        patch.object(native.NativeLane, "__init__", capture), \
+                        patch.object(native.rust_invoke, "_rust_sources", return_value=fixture.fingerprint), \
+                        patch.object(native.subprocess, "Popen") as host:
+                    lane = native.Lane(fixture.args)
+                    self.assertEqual(lane.receipt["source_binding"], current)
+                    self.assertEqual(lane.receipt["build_provenance"], proof)
+                    self.assertEqual(lane.inputs, selected["inputs"])
+                    current["connector_rust_source_sha256"] = "f" * 64
+                    with self.assertRaisesRegex(native.NativeLaneError, "source"):
+                        native.Lane(fixture.args)
+                    host.assert_not_called()
+
+    def test_build_review_drift_refuses_before_lane_allocation(self):
+        variants = ("source", "module", "abi", "compiler", "receipt", "fresh_record", "fresh_message", "loader")
+        for variant in variants:
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as work:
+                fixture = self.fixture(Path(work))
+                self.select(fixture)
+                if variant == "source":
+                    fixture.document["connector_rust_source_sha256"] = "f" * 64
+                elif variant == "module":
+                    fixture.document["artifacts"]["module"]["sha256"] = "f" * 64
+                elif variant == "abi":
+                    fixture.document["runtime_inputs"].pop(str(fixture.build / "ngx_auto_config.h"))
+                elif variant == "compiler":
+                    fixture.document["compiler_sha256"] = "f" * 64
+                elif variant == "receipt":
+                    fixture.write(fixture.receipt, fixture.receipt.read_bytes() + b" ")
+                elif variant == "fresh_record":
+                    fixture.original["actual_cargo_productions"][0]["fresh"] = True
+                    self.save_original(fixture)
+                else:
+                    name = "cargo" if variant == "fresh_message" else "loader"
+                    step = next(row for row in fixture.original["steps"] if row["name"] == name)
+                    path = Path(step["stdout"]["path"])
+                    if variant == "fresh_message":
+                        message = json.loads(path.read_text())
+                        message["fresh"] = True
+                        raw = json.dumps(message).encode()
+                    else:
+                        raw = ("libmodsecurity.so.3 => " + fixture.document["artifacts"]["nginx"]["path"] + " (unit)\n").encode()
+                    fixture.write(path, raw)
+                    step["stdout"] = fixture.record(path)
+                    fixture.document["build_logs"]["stdout:" + name] = step["stdout"]["sha256"]
+                    self.save_original(fixture)
+                fixture.save()
+                with patch.dict(os.environ, {"ON_DEMAND_TESTS": "1"}), \
+                        patch.object(native.ConnectorContext, "from_environment", return_value=fixture.context), \
+                        patch.object(native.rust_invoke, "_rust_sources", return_value=fixture.fingerprint), \
+                        patch.object(native.native_common.tempfile, "mkdtemp") as allocate, \
+                        patch.object(native.subprocess, "Popen") as host:
+                    with self.assertRaises(native.NativeLaneError):
+                        native.Lane(fixture.args)
+                    allocate.assert_not_called()
+                    host.assert_not_called()
+
+    def test_review_modes_are_exclusive_and_legacy_parser_is_preserved(self):
+        with tempfile.TemporaryDirectory() as work:
+            fixture = self.fixture(Path(work))
+            common = ["--nginx-version", "1.31.11", "--rust-version", "1.100.1", "--worker-parent", work]
+            build = ["--build-review", str(fixture.review), "--build-review-sha256", fixture.args.build_review_sha256,
+                     "--original-build-receipt", str(fixture.receipt)]
+            parser = native.argument_parser()
+            try:
+                parsed = parser.parse_args(build + common)
+            except SystemExit as error:
+                self.fail("explicit build-review parser refused the new mode: " + str(error))
+            with patch.dict(os.environ, {"ON_DEMAND_TESTS": "1"}):
+                native.validate_args(parsed)
+                legacy = parser.parse_args(["--native-review", str(fixture.review), "--native-review-sha256", "a" * 64] + common)
+                native.validate_args(legacy)
+                self.assertIsNone(legacy.build_review)
+                for invalid in (dict(vars(parsed), native_review_sha256="a" * 64),
+                                dict(vars(legacy), build_review_sha256="a" * 64),
+                                dict(vars(legacy), original_build_receipt=fixture.receipt)):
+                    with self.assertRaises(native.NativeLaneError):
+                        native.validate_args(SimpleNamespace(**invalid))
+            with patch("sys.stderr"):
+                for argv in (common, build + ["--native-review", str(fixture.review)] + common):
+                    with self.assertRaises(SystemExit):
+                        parser.parse_args(argv)
+
+
+    def test_real_h2_projection_is_worker_readable_under_restrictive_umask(self):
+        class PreflightBoundary(Exception):
+            pass
+
+        for mask in (0o077, 0o022):
+            with self.subTest(umask=oct(mask)), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                runtime, workers = root / "runtime", root / "workers"
+                runtime.mkdir(mode=0o700)
+                workers.mkdir(mode=0o700)
+                lane = object.__new__(native.Lane)
+                lane.directory = runtime
+                lane.args = SimpleNamespace(nginx_version="1.31.11", rust_version="1.100.1",
+                                            worker_parent=workers)
+                lane.inputs, lane.receipt = {}, {"artifacts": {
+                    "nginx": {"path": str(root / "unexecuted-nginx")},
+                    "module": {"path": str(root / "unloaded-module")}}}
+                stages = []
+
+                def stage(name, command, timeout=60):
+                    stages.append(name)
+                    if name == "preflight":
+                        raise PreflightBoundary()
+                    if name == "fixture-tls":
+                        (runtime / "tls.key").write_bytes(b"not a private key; test-only placeholder")
+                        (runtime / "tls.crt").write_bytes(b"not a certificate; test-only placeholder")
+                        return
+                    outputs = {"host-version": "nginx/1.31.11\n",
+                               "module-producer": "rustc version 1.100.1 (synthetic metadata)\n"}
+                    if name not in outputs:
+                        raise AssertionError("host execution reached beyond preflight boundary")
+                    native.native_common._private_file(runtime / (name + ".stdout"), outputs[name])
+                    native.native_common._private_file(runtime / (name + ".stderr"), "")
+
+                lane.stage = stage
+                reservation = __import__("unittest.mock").mock.MagicMock()
+                reservation.__enter__.return_value = reservation
+                reservation.getsockname.return_value = ("127.0.0.1", 54321)
+                previous = os.umask(mask)
+                try:
+                    with patch.object(native.socket, "socket", return_value=reservation), \
+                            patch.object(native.os, "chown") as ownership, \
+                            patch.object(native.subprocess, "Popen") as host:
+                        with self.assertRaises(PreflightBoundary):
+                            lane.execute()
+                        host.assert_not_called()
+                    self.assertEqual(os.umask(mask), mask)
+                    docroot, state = lane.worker_root / "www", lane.worker_root / "state"
+                    self.assertEqual(docroot.stat().st_mode & 0o777, 0o755)
+                    self.assertEqual(lane.worker_root.stat().st_mode & 0o777, 0o755)
+                    self.assertEqual((docroot / "allow").read_bytes(), native.BODY)
+                    self.assertEqual((docroot / "allow").stat().st_mode & 0o777, 0o444)
+                    self.assertEqual(state.stat().st_mode & 0o777, 0o700)
+                    ownership.assert_called_once_with(state, 65534, 65534)
+                    self.assertEqual((state.stat().st_uid, state.stat().st_gid), (os.geteuid(), os.getegid()))
+                    for name in ("nginx.conf", "rules.conf", "tls.key", "tls.crt"):
+                        self.assertEqual((runtime / name).stat().st_mode & 0o777, 0o600)
+                    self.assertEqual(stages, ["host-version", "module-producer", "fixture-tls", "preflight"])
+                finally:
+                    os.umask(previous)
+
+
 if __name__ == '__main__':
     unittest.main()

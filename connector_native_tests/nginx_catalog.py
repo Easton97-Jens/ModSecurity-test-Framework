@@ -126,6 +126,13 @@ def _build_logs(doc, original, context):
 def select_artifacts(args, context):
     """Explicit H1 consumer of unchanged H3 build provenance; no host acceptance."""
     require(context.profile == PROFILE, "CONNECTOR_TEST_PROFILE must select the H1 catalogue")
+    selected = _select_build_artifacts(args, context)
+    return {**selected, "provenance": {**selected["provenance"],
+            "h1_host_qualification_from_build_review": False}}
+
+
+def _select_build_artifacts(args, context):
+    """Validate unchanged build provenance after the caller's own profile gate."""
     doc = private_review(args.build_review, args.build_review_sha256)
     try:
         require(doc["status"] == "PASS_NGINX_H3_BUILD_REVIEW"
@@ -180,7 +187,7 @@ def select_artifacts(args, context):
         "review": {"path": str(args.build_review), "sha256": args.build_review_sha256},
         "original_build_receipt": {"path": str(receipt_path), "sha256": reviewed["build_receipt_sha256"]},
         "source_binding": historical, "fresh_module_production_observed_in_original_build": True,
-        "rebuild_performed": False, "h1_host_qualification_from_build_review": False}}
+        "rebuild_performed": False}}
 
 
 def materialize_rules(selected, framework, directory):

@@ -438,6 +438,34 @@ is included.
 
 ## Documentation and runtime evidence
 
+### H2 explicit qualified-build consumer, 2026-12-31
+
+The new mutually exclusive BuildReview mode shares the complete H1 producer,
+ABI, actual fresh=false Cargo receipt and SDK-loader checks. The old matrix mode
+and all18 cases/20 original methods remain. Three genuine RED admission guards
+plus the real077/022 projection regression are GREEN; all105 NGINX lane tests,
+Ruff pass; the full CI module cohort is checked separately. Both projection units also pass as real
+UID/GID65533. Actual H2 runtime and full-profile acceptance remain NOT_RUN/0/9.
+
+### Unprivileged projection unit correction, 2026-12-31
+
+GitHub common-structure on a24fa31a exposes two PermissionErrors: the new source
+unit assumed chown privileges. A real65533:65533 source-only run reproduces this
+and passes after modeling only chown plus its returned owner metadata. Real
+filesystem mode/byte assertions remain, with exact requested ownership calls
+added; every pre-existing test class is retained. The host/preflight code is
+unchanged. Actual H3 worker ownership remains covered by the separate native run.
+
+### Actual H3 Buffered-Allow qualification, 2026-12-31
+
+The new normal H3 CLI passes on physical Rust1.100.1 and1.90.0, Parent2b82f642 /
+Frameworka24fa31a:42 HTTP cases,40 native transactions,192 events and40 normal P5.
+Buffered-Allow returns exactly18 body bytes/digest c09c17ba with its original
+worker/transaction owner through precommit P4/EOS and P5. Result53551cd9 and
+independent stored-data review920d67dc pass. Worker reload/mappings and unforced
+cleanup are verified; all host PIDs/projections and private TLS keys are gone.
+Old BLOCKED77 result26a3602e remains unchanged. H2/full profile stay open;0/9.
+
 ### H3 worker projection correction, 2026-12-31
 
 The first new H3 Buffered-Allow invocation on Parent2b82f642/Framework978a9da0
@@ -469,37 +497,27 @@ Source `321+127/full448` and archive `9929/746/85` remain unchanged.
 ### NGINX initial-worker correction, 2026-12-31
 
 The initial worker loop now waits for fully observed, known root/nonroot credential transitions within its unchanged eight-second and outer deadlines. It still requires exactly two workers with all UID/GID values65534. Malformed or unknown credentials, duplicate/master/extra workers and observer/PGID/master failures fail immediately. A timeout retains the latest actual mismatch; readiness, protocol and cleanup conditions stay unchanged.
-The same five new regressions produced RED with eight assertion failures and no errors, then GREEN across55 tests. All35 older catalogue methods and15 original-phase tests remain byte-identical. The integrated55 tests and Ruff pass. Official bindings/archive checks pass with9929 available definitions; membership stays321Parent+127Framework/full448, with no new source file, selector or default case.
-External build evidence retains original Parent1064c09d/Framework9e7ff479: physical Rust1.100.1, stock NGINX1.31.11/H3, SDK3.0.19, full normal FFI build, all36 library tests and strict all-target Clippy pass. The independent53-check review and unchanged real artifact consumer with26 inputs pass. Historical DRAFT, STOP and receipt stay intact. The later Framework caller has a separate identity; MSRV, new host tests and full acceptance0/9 remain open.
+The same five new regressions produced RED with eight assertion failures and no errors, then GREEN across55 tests. All35 older catalogue methods and15 original-phase tests remain byte-identical. The integrated55 tests and Ruff pass. Official bindings/archive checks pass with9929 available definitions; membership stays321Parent+127Framework/full448, with no new source file, selector or default case. External build evidence retains original Parent1064c09d/Framework9e7ff479: physical Rust1.100.1, stock NGINX1.31.11/H3, SDK3.0.19, full normal FFI build, all36 library tests and strict all-target Clippy pass. The independent53-check review and unchanged real artifact consumer with26 inputs pass. Historical DRAFT, STOP and receipt stay intact. The later Framework caller has a separate identity; MSRV, new host tests and full acceptance0/9 remain open.
 
 
 ### NGINX original-case materialization, 2026-12-30
 
-The adapter preserves the original P1 pair and explicitly admits unchanged P2,
-P3 and buffered P4 singletons. It sends the original request body with one actual
-Content-Length, records the client endpoint and materializes original response
-headers/body/type, rules and audit assertions. Source/artifact/lifecycle guards
-remain unchanged. The new test module is explicitly bound in the Rust source
-contract; five separately owned Parent Rust paths extend it to321+127/full448.
+The adapter preserves the original P1 pair and explicitly admits unchanged P2, P3 and buffered P4 singletons. It sends the original request body with one actual
+Content-Length, records the client endpoint and materializes original response headers/body/type, rules and audit assertions. Source/artifact/lifecycle guards
+remain unchanged. The new test module is explicitly bound in the Rust source contract; five separately owned Parent Rust paths extend it to321+127/full448.
 
-Independent review found that real later-phase chains contain preceding
-phase_complete events. The corrected validator requires their exact ordered
-phase/status/action/request prefix, then the original decision/intervention and
-one normal P5. It still rejects missing/extra/reordered phases and checks P4
+Independent review found that real later-phase chains contain preceding phase_complete events. The corrected validator requires their exact ordered
+phase/status/action/request prefix, then the original decision/intervention and one normal P5. It still rejects missing/extra/reordered phases and checks P4
 bytes/EOS/precommit fields on the actual decision and host action.
 
-The same15 regressions produce genuine RED7semantic failures/0errors, then
-GREEN15. The combined123tests and Ruff pass. Earlier wrong-module setup and
-monitor private-TMP lstat failures remain retained; the corrected complete run
-keeps every assertion/deadline. These are source/test results, not native host
-execution. Full NGINX FFI/package/host and complete-profile acceptance remain
-open; original YAMLs, default70selectors/92cases, pins/gitlink and MRTS are unchanged.
+The same15 regressions produce genuine RED7semantic failures/0errors, then GREEN15. The combined123tests and Ruff pass. Earlier wrong-module setup and
+monitor private-TMP lstat failures remain retained; the corrected complete run keeps every assertion/deadline. These are source/test results, not native host
+execution. Full NGINX FFI/package/host and complete-profile acceptance remain open; original YAMLs, default70selectors/92cases, pins/gitlink and MRTS are unchanged.
 
 
 ### Readonly-source evidence
 
-This English/German record pair describes the same change and limitations.
-Kernel mount/file/Git observations are source-admission evidence; no connector
+This English/German record pair describes the same change and limitations. Kernel mount/file/Git observations are source-admission evidence; no connector
 host, native transaction, protocol or lifecycle acceptance was collected.
 
 ### Bound Apache/MTP1 and retirement evidence
@@ -512,14 +530,12 @@ libModSecurity `3.0.19`, Apache `2.4.72`, profile
 `a67a6964fda00f31b63b02e2cdb14b7564d90ca342ac3d90d392836c54dff140`
 and ABI identity
 `e66a15ee315b183471d477271120baf6e9f7f6241db151585207f338d1f2848d`.
-Summaries bind exact source digests and record Parent dirty/Framework clean;
-later documentation or MTP1 changes are not latest-HEAD runtime executions.
+Summaries bind exact source digests and record Parent dirty/Framework clean; later documentation or MTP1 changes are not latest-HEAD runtime executions.
 
 GET/rule `992006` records original response bytes seen/inspected `0`,
 `eos_seen=true`, `headers_sent=false`, `body_started=false`,
 `response_committed=false` at native deny, followed by HTTP 403. This does not
-assert an empty generated denial page. Original P3 client/access body lengths
-are 239/239. Both runs complete cleanup: master exit 0, process group gone,
+assert an empty generated denial page. Original P3 client/access body lengths are 239/239. Both runs complete cleanup: master exit 0, process group gone,
 worker projection removed, echo backend stopped. The preserved first supervisor
 attempt was setup STOP (`TypeError`) before any child, not a product FAIL/RED.
 

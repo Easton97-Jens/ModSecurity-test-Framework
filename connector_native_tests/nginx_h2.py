@@ -61,6 +61,13 @@ def private_review(path, expected):
 def select_artifacts(args, context):
     """Select an existing real-host-qualified tuple before allocating a lane."""
     try:
+        if _review_mode(args) == "build":
+            require(context.profile == PROFILE, "CONNECTOR_TEST_PROFILE must select the Native H2 lane")
+            from connector_native_tests.nginx_catalog import _select_build_artifacts
+            selected = _select_build_artifacts(args, context)
+            return {**selected, "artifacts": selected["document"]["artifacts"],
+                    "provenance": {**selected["provenance"],
+                                   "h2_host_qualification_from_build_review": False}}
         return _select_artifacts(args, context)
     except (KeyError, TypeError, IndexError) as error:
         raise NativeLaneError('qualified Native artifact review schema differs') from error
@@ -101,10 +108,24 @@ def _select_artifacts(args, context):
             'qualified_inputs': doc['runtime_inputs']}
 
 
+def _review_mode(args):
+    native = getattr(args, 'native_review', None)
+    build = getattr(args, 'build_review', None)
+    require((native is None) != (build is None), 'exactly one review mode required')
+    mode = 'build' if build is not None else 'native'
+    selected = getattr(args, mode + '_review_sha256', None)
+    require(isinstance(selected, str) and re.fullmatch(r'[a-f0-9]{64}', selected) is not None,
+            'exact lowercase review SHA256 required')
+    other = 'native' if mode == 'build' else 'build'
+    require(getattr(args, other + '_review_sha256', None) is None, 'review modes cannot be mixed')
+    require(mode == 'build' or getattr(args, 'original_build_receipt', None) is None,
+            'original build receipt belongs only to build-review mode')
+    return mode
+
+
 def validate_args(args):
     require(os.environ.get('ON_DEMAND_TESTS') == '1', 'explicit ON_DEMAND_TESTS=1 required')
-    require(re.fullmatch(r'[a-f0-9]{64}', args.native_review_sha256) is not None,
-            'exact lowercase review SHA256 required')
+    _review_mode(args)
     for value in (args.nginx_version, args.rust_version):
         require(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', value) is not None,
                 'explicit host/compiler release required')
@@ -219,14 +240,21 @@ class Lane(NativeLane):
         self.connections = []
         self.key = None
         super().__init__(args, profile=PROFILE, prefix='nginx-h2-native-', stop_signal=signal.SIGQUIT)
-        self.receipt.update(artifacts=selected['artifacts'], native_review={
-            'path': str(args.native_review), 'sha256': args.native_review_sha256,
-            'qualified_root_source_sha256': selected['proof']['source_binding']['connector_rust_source_sha256'],
-            'version': args.nginx_version, 'compiler': args.rust_version},
-            source_inputs={str(self.helper): self.helper_sha}, wire=[], client_observations=[])
-        self.inputs[args.native_review] = args.native_review_sha256
-        self.inputs[selected['original']] = selected['row']['receipt_sha256']
-        self.inputs.update({Path(name): digest for name, digest in selected['qualified_inputs'].items()})
+        if _review_mode(args) == 'build':
+            require(self.binding['connector_rust_source_sha256']
+                    == selected['document']['connector_rust_source_sha256'],
+                    'current H2 source changed after build artifact selection')
+            self.receipt.update(artifacts=selected['artifacts'], build_provenance=selected['provenance'])
+            self.inputs.update(selected['inputs'])
+        else:
+            self.receipt.update(artifacts=selected['artifacts'], native_review={
+                'path': str(args.native_review), 'sha256': args.native_review_sha256,
+                'qualified_root_source_sha256': selected['proof']['source_binding']['connector_rust_source_sha256'],
+                'version': args.nginx_version, 'compiler': args.rust_version})
+            self.inputs[args.native_review] = args.native_review_sha256
+            self.inputs[selected['original']] = selected['row']['receipt_sha256']
+            self.inputs.update({Path(name): digest for name, digest in selected['qualified_inputs'].items()})
+        self.receipt.update(source_inputs={str(self.helper): self.helper_sha}, wire=[], client_observations=[])
 
     def bindings(self):
         super().bindings()
@@ -286,6 +314,7 @@ class Lane(NativeLane):
         self.worker_root.chmod(0o755)
         docroot, state = self.worker_root / 'www', self.worker_root / 'state'
         docroot.mkdir(mode=0o755)
+        docroot.chmod(0o755)
         state.mkdir(mode=0o700)
         os.chown(state, worker.pw_uid, group.gr_gid)
         payloads = {name: BODY for name in ('allow', 'p1', 'p2', 'p3', 'unaffected', 'disabled',
@@ -439,8 +468,12 @@ http {{
 
 def argument_parser():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--native-review', type=Path, required=True)
-    parser.add_argument('--native-review-sha256', required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--native-review', type=Path)
+    mode.add_argument('--build-review', type=Path)
+    parser.add_argument('--native-review-sha256')
+    parser.add_argument('--build-review-sha256')
+    parser.add_argument('--original-build-receipt', type=Path)
     parser.add_argument('--nginx-version', required=True)
     parser.add_argument('--rust-version', required=True)
     parser.add_argument('--worker-parent', type=Path, required=True)
