@@ -107,6 +107,17 @@ Parent9 owner tests, final host/module link or host/profile acceptance. Full
 migration remains IN_PROGRESS,0/9; Parent gitlink/pins and MRTS are unchanged.
 
 
+### Published lighttpd CI test basis
+
+Framework run53130842462/job164526771565 first passed248 component and84
+maintenance methods, then failed the146-test isolated product step with8setup
+errors: its old Parent1064c09d lacks the newly registered host-abi/Cargo.lock.
+Exactly three workflow/test SHA literals now select published Parent
+`a061a8507aa17145334d7faf6334228bb1a59834`. Existing five setup tests and Ruff
+pass; all other workflow/test bytes remain unchanged. No product gitlink/pin,
+checkout identity, validation or default-test gate changes. New hosted CI is
+separate evidence; earlier failed logs remain failures.
+
 ### Readonly-source implementation
 
 A borrowed checkout requires the actual `ST_RDONLY` filesystem flag. Its exact

@@ -56,6 +56,18 @@ HEAD ersetzt keinen GET vor Commit, ein Regelmatch keinen bestätigten Hosteffek
 
 ## Implementierungsentscheidung
 
+### Veröffentlichte lighttpd-CI-Testbasis
+
+Framework-Lauf53130842462/Job164526771565 bestand zuerst248Komponenten- und
+84Wartungsmethoden; danach scheiterte der isolierte146-Test-Produktschritt mit
+8Setupfehlern: Dem alten Parent1064c09d fehlt das neu registrierte host-abi/Cargo.lock.
+Genau drei Workflow-/Test-SHA-Literale wählen jetzt den veröffentlichten Parent
+`a061a8507aa17145334d7faf6334228bb1a59834`. Die bestehenden fünf Setuptests und
+Ruff bestehen; alle anderen Workflow-/Testbytes bleiben gleich. Produktgitlink/
+Pins, Checkoutidentität, Validierung und Defaulttestgates bleiben erhalten.
+Neue Hosted-CI ist ein getrennter Nachweis; ältere Fehlerlogs bleiben Fehler.
+
+
 ### lighttpd-Host-ABI-Quellabschluss, 01.01.2027
 
 Die bestehende Rust-Produktregistry nimmt alle29 tatsächlichen Dateien des
