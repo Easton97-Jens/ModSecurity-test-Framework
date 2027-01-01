@@ -107,6 +107,30 @@ Parent9 owner tests, final host/module link or host/profile acceptance. Full
 migration remains IN_PROGRESS,0/9; Parent gitlink/pins and MRTS are unchanged.
 
 
+### Public declaration-source projector
+
+The next source increment adds the public offline projector and the unchanged
+four-header declaration patch to the Parent registry:352Parent paths plus127
+Framework bindings,479complete indices across the same13Core+1offline rows.
+The Root workspace contract, guards and70selector/92case defaults are unchanged.
+The isolated CI product basis now selects published Parent
+`bf863f723340c7c13fd8c4c66d96a846596da2a1` through the same three SHA literals;
+it must contain both newly registered tool/patch paths.
+The new11-method module is explicitly on-demand; its frozen source first has
+11errors solely for the absent API, then passes11/11without skips. Normal
+catalogue/membership/projector/setup verification passes all55 methods. Ruff
+passes both changed Framework tests and the Parent tool. Actual official-
+archive CLI projection independently matches all340configured SDK file hashes.
+A separate stdlib measurement observes217/268 executable tool lines (80.9701%
+line coverage, not branch coverage); an earlier all-module trace exceeded its
+time budget and proves no percentage. No dependency is installed.
+
+The availability archive is refreshed through its existing author after the
+new test is staged; these11 definitions are available, not added default cases.
+The separate Parent CMake result produces59actual objects with unchanged
+external sources/configuration. It proves neither Rust rebinding nor final
+host/runtime/Parent9 acceptance; all such gates remain open.
+
 ### Published lighttpd CI test basis
 
 Framework run53130842462/job164526771565 first passed248 component and84

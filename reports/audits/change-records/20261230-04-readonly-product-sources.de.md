@@ -56,6 +56,31 @@ HEAD ersetzt keinen GET vor Commit, ein Regelmatch keinen bestätigten Hosteffek
 
 ## Implementierungsentscheidung
 
+### Öffentlicher Deklarations-Quellprojektor
+
+Der nächste Quellschritt nimmt öffentlichen Offlineprojektor und unveränderten
+Vier-Header-Deklarationspatch in die Parent-Registry auf:352Parent-Pfade plus127
+Framework-Bindungen,479vollständige Indizes über dieselben13Core+1Offline-Zeilen.
+Root-Workspace-Vertrag, Prüfungen und70Selektor-/92Fall-Defaults bleiben gleich.
+Die isolierte CI-Produktbasis wählt über dieselben drei SHA-Literale jetzt den
+veröffentlichten Parent `bf863f723340c7c13fd8c4c66d96a846596da2a1`; sie muss
+beide neu registrierten Werkzeug-/Patchpfade enthalten.
+Das neue11-Methoden-Modul ist ausdrücklich on-demand; sein eingefrorener Quellstand
+liefert zuerst11Errors allein wegen der fehlenden API, danach11/11PASS ohne Skips.
+Die normale Katalog-/Mitgliedschafts-/Projektor-/Setupprüfung besteht alle55Methoden.
+Ruff besteht für beide geänderten Framework-Tests und das Parent-Werkzeug.
+Die tatsächliche CLI-Projektion des offiziellen Archivs stimmt unabhängig mit
+allen340konfigurierten SDK-Dateihashes überein. Eine getrennte stdlib-Messung
+beobachtet217/268 ausführbare Werkzeugzeilen (80,9701%Zeilen-, keine Branchabdeckung);
+ein früherer Modulgesamttrace überschritt sein Zeitbudget und belegt keinen
+Prozentwert. Es wird keine Abhängigkeit installiert.
+
+Das Verfügbarkeitsarchiv wird nach Staging des neuen Tests durch den bestehenden
+Autor aktualisiert; die11Definitionen sind verfügbar und keine zusätzlichen
+Defaultfälle. Der getrennte Parent-CMake-Nachweis erzeugt59tatsächliche Objekte
+bei unveränderten externen Quellen/Konfiguration. Das belegt weder Rust-Rebinding
+noch finalen Host-/Laufzeit-/Parent9-Abschluss; diese Gates bleiben offen.
+
 ### Veröffentlichte lighttpd-CI-Testbasis
 
 Framework-Lauf53130842462/Job164526771565 bestand zuerst248Komponenten- und

@@ -802,7 +802,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9939,
+  "on_demand_definition_count": 9950,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -12886,7 +12886,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_rust_git_materialization_preserves_private_roots_and_source_modes"
       ],
       "source": "framework/tests/ci_security/test_native_guard_setup.py",
-      "source_sha256": "ff0a390cb5368e93abb2b907acbc188eeaebb0367363563afc5b8d612d1f761a"
+      "source_sha256": "bb75196cea07943bb7a54b8fb5c5cb67365e1d2d0932506769f8a7103b0cda78"
     },
     {
       "contains_selected_definitions": [],
@@ -13686,6 +13686,25 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_lighttpd_rust_sdk_projection.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_complete_projection_preserves_every_original_member_except_four_headers",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_wrong_archive_hash_is_rejected_without_writing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_additional_header_change_is_rejected_without_writing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_c_implementation_change_is_rejected_without_writing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_missing_one_required_header_change_is_rejected_without_writing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_nonmatching_patch_context_is_rejected_without_writing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_existing_output_directory_is_preserved",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_relative_output_is_rejected_without_writing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_parent_component_output_is_rejected_without_writing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_parent_component_archive_member_is_rejected_without_writing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_absolute_archive_member_is_rejected_without_writing"
+      ],
+      "source": "framework/tests/connector_adapter/test_lighttpd_rust_sdk_projection.py",
+      "source_sha256": "41640196816f0915c6e987b7b4dc54dd577eb98e39fffc93595415288f2c8a31"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_lighttpd_stock_native_lane.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockEvidenceAdmissionTests.test_duplicate_json_keys_nonfinite_numbers_and_nonobjects_are_rejected",
@@ -14035,7 +14054,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_supply_receipt_requires_exactly_one_started_method_without_skips_or_expected_failure"
       ],
       "source": "framework/tests/connector_adapter/test_rust_infrastructure_catalogue.py",
-      "source_sha256": "66d0b0f57ee586fb89536efeb8b04133197df28d35fd8614f322bf468943741d"
+      "source_sha256": "776dce2bf11889ee1a1f5061b2ba238c106b05acc84f0e66643f7c98f1266e91"
     },
     {
       "contains_selected_definitions": [],
