@@ -80,6 +80,33 @@ locally and retains its exact historical Git reference.
 
 ## Implementation decision
 
+### lighttpd host-ABI source closure, 2027-01-01
+
+The existing Rust product registry adds all29 real files of the separately
+owned Parent `modsecurity-connectors/lighttpd/host-abi/` package. This includes
+its Cargo-generated lock, actual SDK generator,33provider inventory, EN/DE
+guides and attribution. The Root workspace-member contract remains unchanged;
+this package has its own standalone workspace. No admission schema, scope,
+source guard, native-host gate, default case or selector is changed.
+
+The closure is350Parent paths plus127Framework bindings (477total) across
+the existing13Core executions and one separate offline definition. Normal
+inventory/archive authors apply/check passed. The existing catalogue count
+method first failed with350!=321; only its Parent-count and complete-ordinal
+literals are refreshed to350and477. Its equality/completeness checks and the
+70selector/92case default assertions remain. All17 catalogue/controller tests
+and all22 explicitly selected membership methods pass without skips; Ruff
+passes. Committed-source-pair admission remains separate delivery evidence.
+
+The central availability archive still inventories Framework sources only.
+The external Parent package's36unique unit definitions are not added as
+Framework archive definitions or automatic default executions. Actual Parent
+Stable evidence passes33pure/36native tests,21SDKlayouts,33exports and strict
+Clippy; that library evidence does not establish a Framework Rust-host consumer,
+Parent9 owner tests, final host/module link or host/profile acceptance. Full
+migration remains IN_PROGRESS,0/9; Parent gitlink/pins and MRTS are unchanged.
+
+
 ### Readonly-source implementation
 
 A borrowed checkout requires the actual `ST_RDONLY` filesystem flag. Its exact

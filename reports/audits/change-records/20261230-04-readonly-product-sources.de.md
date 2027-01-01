@@ -56,6 +56,35 @@ HEAD ersetzt keinen GET vor Commit, ein Regelmatch keinen bestätigten Hosteffek
 
 ## Implementierungsentscheidung
 
+### lighttpd-Host-ABI-Quellabschluss, 01.01.2027
+
+Die bestehende Rust-Produktregistry nimmt alle29 tatsächlichen Dateien des
+getrennt verantworteten Parent-Pakets `modsecurity-connectors/lighttpd/host-abi/`
+auf: Cargo-erzeugter Lockstand, echter SDK-Generator,33Provider-Inventar,
+EN/DE-Anleitungen und Attribution. Der Root-Workspace-Vertrag bleibt gleich;
+das Paket besitzt einen eigenen Standalone-Workspace. Zulassungsschema,
+Bereiche, Quellprüfungen, native Hostgates, Defaultfälle und Selektoren bleiben.
+
+Der Quellabschluss umfasst350Parent-Pfade plus127Framework-Bindungen (477gesamt)
+über die bestehenden13Core-Aufrufe und eine getrennte Offline-Definition.
+Normale Inventar-/Archivautoren bestanden Apply/Check. Die bestehende
+Katalogmethode scheiterte zuerst mit350!=321; nur ihre Parent-Anzahl und
+vollständige Ordinalzahl sind auf350und477 angepasst. Gleichheits-/Vollständigkeits-
+prüfungen und die70Selektor-/92Fall-Defaultasserts bleiben erhalten. Alle17
+Katalog-/Controllertests und alle22 ausdrücklich ausgewählten Mitgliedschafts-
+methoden bestehen ohne Skips; Ruff besteht. Die Zulassung des eingecheckten
+Quellpaars bleibt ein getrennter Liefernachweis.
+
+Das zentrale Verfügbarkeitsarchiv erfasst weiterhin nur Framework-Quellen.
+Die36eindeutigen Unitdefinitionen des externen Parent-Pakets werden weder als
+Framework-Archivdefinitionen noch als automatische Defaultausführungen gezählt.
+Der echte Parent-Stablenachweis besteht33reine/36native Tests,21SDKlayouts,
+33Exporte und strenges Clippy. Das belegt keinen Framework-Rust-Hostconsumer,
+keine neun Parent-Ownertests, keinen finalen Host-/Modullink und keine Host-/
+Profilabnahme. Gesamtmigration weiterhin IN_PROGRESS,0/9; Parent-Gitlink/Pins
+und MRTS bleiben unverändert.
+
+
 ### Implementierung der Readonly-Quellzulassung
 
 Ein geliehener Checkout benötigt das tatsächliche Dateisystemflag `ST_RDONLY`. Sein exakter Root erhält eine kommandolokale `safe.directory`-Option sowohl für reguläre Git-Aufrufe als auch native Tree-Authentifizierung. Same-Owner-Verhalten sowie native Objekt-/Byteidentitätsprüfungen bleiben unverändert.
