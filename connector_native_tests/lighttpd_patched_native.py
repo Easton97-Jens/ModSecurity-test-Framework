@@ -449,23 +449,40 @@ msconnector.expose-host-transaction-id = "enable"
         if path.stat().st_size > 256*1024 or _artifact(path)['sha256'] != self.args.lighttpd_build_review_sha256:
             raise NativeLaneError('selected native lighttpd build review differs or exceeds bound')
         review = decode_json(path.read_bytes())
-        root = self.context.connector
-        contract = self.input(root/'connectors/lighttpd/lighttpd-version.contract')
-        builder = self.input(root/'modsecurity-connectors/lighttpd/tools/build-native.py')
-        verify_review(review,self.binding,contract_values(contract),_artifact(builder)['sha256'],_artifact(root/'Cargo.lock')['sha256'])
-        if review['version_contract_sha256'] != _artifact(contract)['sha256']:
-            raise NativeLaneError('native selected version contract changed')
-        self.review = review
-        for record in [*review['build_inputs'].values(),*review['sdk_generated_sources'].values(),
-                       *review['external_modules'].values(),review['sdk_build_info'],review['sdk_configuration'],
-                       review['native_sdk'],*review['artifacts'].values()]:
-            if _artifact(Path(record['path'])) != record:
-                raise NativeLaneError('native reviewed input/artifact differs')
-            self.input(Path(record['path']))
-        self.host = Path(review['artifacts']['lighttpd']['path']).resolve(strict=True)
-        self.modules = Path(review['modules_directory']).resolve(strict=True)
-        self.receipt['artifacts'].update(lighttpd=review['artifacts']['lighttpd'],
-            module=review['artifacts']['rust_module'],libmodsecurity=review['native_sdk'])
+        if review.get('review_type') == 'lighttpd-rust-host-abi2-build-review/v1':
+            from connector_native_tests import lighttpd_rust_host_review as rust_review
+            try:
+                selected = rust_review.select_artifacts(path,self.args.lighttpd_build_review_sha256,self.context,self.binding)
+            except rust_review.ReviewError as error:
+                raise NativeLaneError('Rust-host build review differs: '+str(error)) from error
+            self.review = selected['review']
+            for selected_path,digest in selected['inputs'].items():
+                self.input(selected_path)
+                if _artifact(selected_path)['sha256'] != digest:
+                    raise NativeLaneError('selected Rust-host input changed during dispatch')
+            self.host = selected['host']
+            self.modules = selected['modules']
+            self.receipt['artifacts'].update(selected['artifacts'])
+            self.receipt.update(host_hook_provider=selected['host_hook_provider'],
+                host_build_admission_scope=selected['admission_scope'])
+        else:
+            root = self.context.connector
+            contract = self.input(root/'connectors/lighttpd/lighttpd-version.contract')
+            builder = self.input(root/'modsecurity-connectors/lighttpd/tools/build-native.py')
+            verify_review(review,self.binding,contract_values(contract),_artifact(builder)['sha256'],_artifact(root/'Cargo.lock')['sha256'])
+            if review['version_contract_sha256'] != _artifact(contract)['sha256']:
+                raise NativeLaneError('native selected version contract changed')
+            self.review = review
+            for record in [*review['build_inputs'].values(),*review['sdk_generated_sources'].values(),
+                           *review['external_modules'].values(),review['sdk_build_info'],review['sdk_configuration'],
+                           review['native_sdk'],*review['artifacts'].values()]:
+                if _artifact(Path(record['path'])) != record:
+                    raise NativeLaneError('native reviewed input/artifact differs')
+                self.input(Path(record['path']))
+            self.host = Path(review['artifacts']['lighttpd']['path']).resolve(strict=True)
+            self.modules = Path(review['modules_directory']).resolve(strict=True)
+            self.receipt['artifacts'].update(lighttpd=review['artifacts']['lighttpd'],
+                module=review['artifacts']['rust_module'],libmodsecurity=review['native_sdk'])
         self.stage('rust-compiler',['rustc','--version','--verbose'])
         compiler = (self.directory/'rust-compiler.stdout').read_text().strip()
         if compiler != review['rust_compiler']:

@@ -226,12 +226,20 @@ class Lane(nginx_h2.Lane):
         self.worker_root.chmod(0o755)
         docroot, state = self.worker_root / "www", self.worker_root / "state"
         docroot.mkdir(mode=0o755)
+        docroot.chmod(0o755)
         state.mkdir(mode=0o700)
         os.chown(state, worker.pw_uid, group.gr_gid)
+        spool = state / "spool"
+        spool.mkdir(mode=0o700)
+        os.chown(spool, worker.pw_uid, group.gr_gid)
+        details = spool.stat()
+        require(details.st_uid == worker.pw_uid and details.st_gid == group.gr_gid
+                and details.st_mode & 0o777 == 0o700, "buffered spool ownership/mode differs")
         payloads = {
             name: BODY
             for name in (
                 "allow",
+                "buffered-allow",
                 "p1",
                 "p2",
                 "p3",
@@ -322,6 +330,11 @@ http {{
   location = /safe {{ modsecurity_phase4_mode safe; }} location = /strict {{ modsecurity_phase4_mode strict; }}
   location = /disabled {{ modsecurity off; }}
   location = /body-file {{ error_page 405 =200 /allow; }}
+  location = /buffered-allow {{
+   modsecurity_response_body_mode buffered;
+   modsecurity_response_spool_dir {quote(spool)};
+   modsecurity_response_capture_limit 65536;
+  }}
  }}
 }}
 """,
@@ -449,6 +462,7 @@ http {{
                         location=REDIRECT_LOCATION,
                     )
                 ],
+                [case(35, "buffered-allow")],
             ],
         )
         previous = {row["pid"] for row in self.receipt["workers"]}
@@ -499,13 +513,15 @@ http {{
             "Native H3 cleanup incomplete or forced",
         )
         require(
-            len(self.receipt["client_observations"]) == 20,
+            len(self.receipt["client_observations"]) == 21,
             "Native H3 case count differs",
         )
         pids = {
             row["pid"]
             for row in self.receipt["workers"] + self.receipt["reload_workers"]
         }
+        require(sum(row["name"] == "buffered-allow" for row in self.receipt["client_observations"]) == 1,
+                "one buffered Allow replay observation required")
         self.receipt["event_evidence"] = verify_host_and_native(
             self.directory,
             self.receipt["client_observations"],

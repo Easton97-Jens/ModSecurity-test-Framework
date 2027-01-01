@@ -1092,6 +1092,15 @@ ausdrücklichen Parent-/Framework-Revisionen, ein externer Ausgabeordner und:
   --worker-parent /external/traversable/task-tmp
 ```
 
+Der alternative explizite Buildmodus ersetzt die beiden Reviewargumente durch
+`--build-review /external/private/nginx-h3-build-review.json`,
+`--build-review-sha256 <exact-lowercase-sha256>` und
+`--original-build-receipt /external/private/original-build-receipt.json`.
+Die Modi sind unvereinbar. Er nutzt die vollständigen H1-Build-/ABI-/Compiler-/
+echten Cargo-Produktions- und SDK-Loaderprüfungen. Historischer Build und aktueller
+H2-Aufrufer bleiben getrennt. Ein BuildReview allein ist keine H2-Runtime-Abnahme.
+
+
 Der private Prüfbeleg wählt genau ein zuvor qualifiziertes Stock-H1-Tupel.
 Prüfbeleg, erfolgreicher Originalbeleg, aktuelle Parent-Rust-Quellen, geschlossene
 Host-/Modul-/SDK-Hashes und ursprüngliche ABI-/Konfigurationseingaben müssen vor

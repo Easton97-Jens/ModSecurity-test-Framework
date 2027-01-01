@@ -350,5 +350,224 @@ class ApacheNativeGuardTests(unittest.TestCase):
 
 
 
+class EmptyP4PrecommitTests(unittest.TestCase):
+    def execute_fixture(self, enabled):
+        if not hasattr(self, "fixture_keepalive"):
+            self.fixture_keepalive = mock.Mock()
+        with tempfile.TemporaryDirectory() as directory:
+            lane = object.__new__(native.Lane)
+            lane.directory = Path(directory)
+            lane.empty_p4_precommit = enabled
+            lane.receipt = {"checks": [], "artifacts": {}, "loaded_artifacts": []}
+            lane.process = SimpleNamespace(pid=123)
+            lane.check = mock.Mock()
+            workers = [{"pid": pid, "Uid": [65534] * 4, "Gid": [65534] * 4}
+                       for pid in (201, 301)]
+            replacement = [dict(worker, pid=worker["pid"] + 200) for worker in workers]
+            lane.prepare_runtime = mock.Mock(return_value=(8123, {}, workers,
+                SimpleNamespace(pw_uid=65534), SimpleNamespace(gr_gid=65534)))
+            (lane.directory / "httpd-errors.log").write_text(
+                "Rust Apache .htaccess policies are unsupported\n")
+            with mock.patch.object(native, "_request", return_value={}) as request, \
+                    mock.patch.object(native.http.client, "HTTPConnection", return_value=self.fixture_keepalive), \
+                    mock.patch.object(native.os, "kill"), \
+                    mock.patch.object(native, "observe_workers", return_value=replacement), \
+                    mock.patch.object(native, "_loaded_artifacts", return_value=[]):
+                self.assertEqual(lane.execute(), 0)
+            return lane.check.call_args_list, request.call_args_list
+
+    def test_selected_execute_adds_one_get_denial_and_preserves_every_standard_check(self):
+        standard, standard_requests = self.execute_fixture(False)
+        selected, requests = self.execute_fixture(True)
+        self.assertEqual(len(standard), 47)
+        self.assertEqual(len(selected), 48)
+        extra = [call for call in selected if call.args[0] == "p4-empty-precommit"]
+        self.assertEqual(len(extra), 1)
+        self.assertEqual(extra[0].kwargs, {"status": 403})
+        self.assertEqual([call for call in selected if call not in extra], standard)
+        empty = mock.call(8123, "/p4-empty", method="GET")
+        self.assertEqual(requests.count(empty), 1)
+        self.assertEqual([call for call in requests if call != empty], standard_requests)
+
+    def test_selected_materialization_keeps_original_rules_and_adds_only_empty_fixture(self):
+        for enabled in (False, True):
+            with self.subTest(selected=enabled), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                lane = object.__new__(native.Lane)
+                lane.empty_p4_precommit = enabled
+                docroot = root / "www"
+                docroot.mkdir()
+                lane.populate_document_root(docroot)
+                rules = root / "rules.conf"
+                lane.write_primary_rules(rules, state=root,
+                    worker=SimpleNamespace(pw_uid=65534), group=SimpleNamespace(gr_gid=65534))
+                if enabled:
+                    empty = docroot / "p4-empty"
+                    self.assertTrue(empty.is_file(), "selected empty P4 response was not materialized")
+                    self.assertEqual(empty.read_bytes(), b"")
+                    self.assertEqual(empty.stat().st_mode & 0o777, 0o444)
+                    text = rules.read_text()
+                    self.assertTrue(text.startswith(native.RULES))
+                    self.assertEqual(text[len(native.RULES):],
+                        'SecRule REQUEST_URI "@streq /p4-empty" "id:992006,phase:4,deny,status:403"\n')
+                else:
+                    self.assertEqual(list(docroot.iterdir()), [])
+                    self.assertEqual(rules.read_text(), native.RULES)
+
+    def test_public_native_flag_is_explicit_and_does_not_enter_the_catalogue_parser(self):
+        arguments = ["--apache-prefix", "/external/apache", "--worker-parent", "/external/workers"]
+        with mock.patch.object(native, "run_lane", return_value=0) as run:
+            self.assertEqual(native.main(arguments + ["--empty-p4-precommit"]), 0)
+            self.assertTrue(run.call_args.args[0].empty_p4_precommit)
+        defaults = native.argument_parser().parse_args(arguments)
+        self.assertFalse(getattr(defaults, "empty_p4_precommit", False))
+        from contextlib import redirect_stderr
+        import io
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            native.argument_parser().parse_args(arguments + ["--empty-p4-precommit"])
+
+    def event_fixture(self, directory, *, enabled=True, mutations=None, extra_transaction=False):
+        """Use complete Common records and the real finalizer/access join, never a host."""
+        root = Path(directory)
+        lane = object.__new__(native.Lane)
+        lane.directory, lane.mpm, lane.empty_p4_precommit = root, "prefork", enabled
+        worker = {"pid": 123, "thread_ids": [123, 124], "Uid": [65534] * 4, "Gid": [65534] * 4}
+        lane.receipt = {"workers": [worker], "reload_workers": [], "checks": []}
+        lane.inputs = {}
+        lane.verify_runtime_artifacts = mock.Mock()
+        template = nginx_tests.NativeNginxEventTests.rows()[0]
+        parts, access = {"events.jsonl": [], "scoped-events.jsonl": []}, []
+        count = 0
+
+        def append_case(rule, number, *, record_client=True):
+            nonlocal count
+            count += 1
+            empty = rule == "992006"
+            scoped = rule in {"992101", "992102", "992103", "992201"}
+            path = "/p4-empty" if empty else f"{'/scoped' if scoped else ''}/unit-{rule}-{number}"
+            method, identity = "GET", f"httpd-123-{count}"
+            p4 = rule in {"992004", "992103", "992006"}
+            phase = "response_body" if p4 else "response_headers" if rule == "992003" else \
+                "request_body" if rule in {"992002", "992102"} else "request_headers"
+            size = 0 if empty else 18 if rule == "992103" else 13
+            status = 307 if rule == "992005" else 406 if rule in {"992101", "992102", "992103"} else \
+                409 if rule == "992201" else 403
+            decision = copy.deepcopy(template)
+            decision.update(connector="apache", integration_mode="native-httpd-module",
+                run_id=root.name, transaction_id=identity, event="engine_decision", phase=phase,
+                method=method, uri=path, rule_id=rule, action="redirect" if rule == "992005" else "deny",
+                requested_action="redirect" if rule == "992005" else "deny", actual_action="none",
+                http_status=status, body_bytes_seen=size if p4 else 0,
+                body_bytes_inspected=size if p4 else 0, eos_seen=True,
+                headers_sent=not empty, body_started=not empty, response_committed=not empty,
+                original_http_status=200, visible_http_status=0, connection_aborted=False)
+            events = [decision]
+            if p4:
+                action = copy.deepcopy(decision)
+                safe = rule == "992004" and number < 3
+                action.update(event="phase4_intervention",
+                    actual_action="deny" if empty else "log_only" if safe else "abort_connection",
+                    visible_http_status=403 if empty else 200 if safe else 0,
+                    transport_result="http_status" if empty else "log_only" if safe else "connection_aborted",
+                    connection_aborted=not (empty or safe))
+                events.append(action)
+            cleanup = copy.deepcopy(decision)
+            cleanup.update(event="transaction_cleanup", phase="logging", status="ok",
+                cleanup_reason="normal", action="none", requested_action="none")
+            events.append(cleanup)
+            if empty and mutations:
+                for event in events:
+                    event.update(mutations.get(event["event"], {}))
+            for sequence, event in enumerate(events, 1):
+                event["sequence"] = sequence
+            parts["scoped-events.jsonl" if scoped else "events.jsonl"].extend(events)
+            if record_client:
+                client_status = 200 if p4 and not empty else status
+                length = 0 if empty or not p4 else size
+                port = 45000 + count
+                name = "p4-empty-precommit" if empty else f"unit-{count}"
+                lane.receipt["checks"].append({"name": name, "observed": {
+                    "status": client_status, "body_length": length, "truncated": p4 and not empty,
+                    "request": {"client_port": port, "method": method, "path": path}}})
+                access.append(f"123\t123\t124\t{identity}\t{port}\t{method}\t{path}\t{client_status}\t{length}\n")
+
+        for rule, repetitions in {"992001": 3, "992002": 2, "992003": 1, "992004": 5,
+                "992005": 1, "992101": 5, "992102": 1, "992103": 1, "992201": 1}.items():
+            for number in range(repetitions):
+                append_case(rule, number)
+        if enabled:
+            append_case("992006", 0)
+        if extra_transaction:
+            append_case("992006", 1, record_client=False)
+        for number in range(3):
+            path, port = f"/disabled-{number}", 46000 + number
+            lane.receipt["checks"].append({"name": f"disabled-{number}", "observed": {
+                "status": 200, "body_length": 0,
+                "request": {"client_port": port, "method": "GET", "path": path}}})
+            access.append(f"123\t-\t-\t-\t{port}\tGET\t{path}\t200\t0\n")
+        for name, rows in parts.items():
+            previous = 0
+            for row in rows:
+                row["previous_event_hash"] = previous
+                row["event_hash"] = event_integrity_hash(row, previous)
+                previous = row["event_hash"]
+            _validate_events(rows, root.name, {123}, connector="apache",
+                integration_mode="native-httpd-module", id_prefix="httpd")
+            (root / name).write_text("".join(json.dumps(row) + "\n" for row in rows))
+            (root / name).chmod(0o600)
+        (root / "requests.log").write_text("".join(access))
+        (root / "requests.log").chmod(0o600)
+        return lane
+
+    def test_finalizer_accepts_real_zero_byte_precommit_contract_and_preserves_default(self):
+        for enabled in (False, True):
+            with self.subTest(selected=enabled), tempfile.TemporaryDirectory() as directory:
+                lane = self.event_fixture(directory, enabled=enabled)
+                lane.verify_final()
+                self.assertEqual(lane.receipt["status"], "PASS")
+                if enabled:
+                    proof = lane.receipt["empty_p4_precommit"]
+                    self.assertEqual(proof["transaction_id"], "httpd-123-21")
+                    self.assertEqual(proof["rule_id"], "992006")
+                    self.assertEqual(proof["phase"], "response_body")
+                    self.assertIs(proof["headers_sent"], False)
+                else:
+                    self.assertNotIn("empty_p4_precommit", lane.receipt)
+
+    def test_finalizer_rejects_rehashed_committed_nonempty_or_wrong_phase_decisions(self):
+        variants = [{"body_bytes_seen": 1}, {"body_bytes_inspected": 1}, {"eos_seen": False},
+            {"headers_sent": True}, {"body_started": True}, {"response_committed": True},
+            {"phase": "response_headers"}, {"requested_action": "rate_limit"}, {"http_status": 429}]
+        for change in variants:
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as directory:
+                lane = self.event_fixture(directory, mutations={"engine_decision": change})
+                with self.assertRaises(native.NativeLaneError):
+                    lane.verify_final()
+
+    def test_finalizer_rejects_rehashed_aborted_or_unconfirmed_handled_action(self):
+        for change in ({"actual_action": "abort_connection"}, {"visible_http_status": 200},
+                {"transport_result": "connection_aborted"}, {"connection_aborted": True},
+                {"headers_sent": True}, {"body_bytes_seen": 1}):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as directory:
+                lane = self.event_fixture(directory, mutations={"phase4_intervention": change})
+                with self.assertRaises(native.NativeLaneError):
+                    lane.verify_final()
+
+    def test_finalizer_preserves_extra_transaction_and_exact_client_access_guards(self):
+        with tempfile.TemporaryDirectory() as directory:
+            lane = self.event_fixture(directory, extra_transaction=True)
+            with self.assertRaises(native.NativeLaneError):
+                lane.verify_final()
+        with tempfile.TemporaryDirectory() as directory:
+            lane = self.event_fixture(directory)
+            path = lane.directory / "requests.log"
+            raw = path.read_text()
+            self.assertIn("\tGET\t/p4-empty\t403\t0\n", raw)
+            path.write_text(raw.replace("\tGET\t/p4-empty\t403\t0\n",
+                "\tGET\t/p4-empty\t403\t24\n"))
+            with self.assertRaisesRegex(native.NativeLaneError, "host status/bytes differ"):
+                lane.verify_final()
+
+
 if __name__ == "__main__":
     unittest.main()

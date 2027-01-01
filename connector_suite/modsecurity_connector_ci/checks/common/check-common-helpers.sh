@@ -33,7 +33,6 @@ SMOKE_C="$OUT_DIR/common_helper_smoke.c"
 SMOKE_BIN="$OUT_DIR/common_helper_smoke"
 STARTER_C="$OUT_DIR/common_transaction_constructor_smoke.c"
 STARTER_BIN="$OUT_DIR/common_transaction_constructor_smoke"
-INTERVENTION_NORMALIZATION_BIN="$OUT_DIR/intervention_normalization_test"
 CXX_SMOKE_CPP="$OUT_DIR/common_cpp_wrapper_smoke.cpp"
 CXX_SMOKE_OBJ="$OUT_DIR/common_cpp_wrapper_smoke.o"
 
@@ -1849,14 +1848,134 @@ EOF
 "$CC_BIN" $MSCONNECTOR_CFLAGS     -I "$REPO_ROOT/common/include"     "$STARTER_C"     "$REPO_ROOT/common/src/transaction.c"     "$REPO_ROOT/common/src/intervention.c"     "$REPO_ROOT/common/src/block_statuses.c"     "$REPO_ROOT/common/src/http_status.c"     -o "$STARTER_BIN"
 "$STARTER_BIN"
 
-"$CC_BIN" $MSCONNECTOR_CFLAGS \
-    -I "$REPO_ROOT/common/include" \
-    "$TEST_ROOT/connector_suite/modsecurity_connector_tests/intervention_normalization_test.c" \
-    "$REPO_ROOT/common/src/intervention.c" \
-    "$REPO_ROOT/common/src/block_statuses.c" \
-    "$REPO_ROOT/common/src/http_status.c" \
-    -o "$INTERVENTION_NORMALIZATION_BIN"
-"$INTERVENTION_NORMALIZATION_BIN"
+"${PYTHON:-python3}" -B -P - "$REPO_ROOT" "$BUILD_ROOT" <<'PY_INTERVENTION_NORMALIZATION'
+import json
+import os
+from pathlib import Path
+import re
+import selectors
+import signal
+import subprocess
+import sys
+import time
+
+EXPECTED = {
+    "intervention::tests::framework_original_redirect_vectors",
+    "intervention::tests::framework_original_status_vectors",
+    "intervention::tests::framework_original_request_body_limit_vectors",
+    "intervention::tests::framework_original_response_body_limit_vectors",
+    "event::tests::framework_original_utf8_smoke_metadata_bound",
+    "event_jsonl::tests::framework_original_transport_provenance_vectors",
+    "event_jsonl::tests::framework_original_utf8_smoke_jsonl_vectors",
+    "json_escape::tests::framework_original_utf8_smoke_escape_vectors",
+}
+COUNT = len(EXPECTED)
+MAX_OUTPUT = 1024 * 1024
+
+
+def stage(command, environment, parent, timeout):
+    process = subprocess.Popen(
+        command, cwd=parent, env=environment, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, start_new_session=True,
+    )
+    streams = {process.stdout: bytearray(), process.stderr: bytearray()}
+    deadline = time.monotonic() + timeout
+    try:
+        with selectors.DefaultSelector() as selector:
+            for stream in streams:
+                selector.register(stream, selectors.EVENT_READ)
+            while selector.get_map():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise RuntimeError("Cargo stage timed out")
+                for key, _ in selector.select(min(remaining, 1)):
+                    chunk = os.read(key.fileobj.fileno(), 65536)
+                    if not chunk:
+                        selector.unregister(key.fileobj)
+                        continue
+                    streams[key.fileobj].extend(chunk)
+                    if sum(map(len, streams.values())) > MAX_OUTPUT:
+                        raise RuntimeError("Cargo stage output exceeds 1 MiB")
+            code = process.wait(timeout=max(deadline - time.monotonic(), 0.01))
+    except BaseException:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait(timeout=5)
+        raise
+    finally:
+        for stream in streams:
+            stream.close()
+    if code != 0:
+        diagnostic = streams[process.stderr][-4096:].decode("utf-8", errors="replace")
+        raise RuntimeError(f"Cargo stage exited {code}: {diagnostic}")
+    return streams[process.stdout].decode("utf-8")
+
+
+def test_lines(raw):
+    builds, lines = [], []
+    for line in raw.splitlines():
+        if line.startswith("{"):
+            event = json.loads(line)
+            if not isinstance(event, dict):
+                raise RuntimeError("Cargo output contains a non-object event")
+            if event.get("reason") == "build-finished":
+                builds.append(event.get("success"))
+        elif line.strip():
+            lines.append(line.strip())
+    if len(builds) != 1 or builds[0] is not True:
+        raise RuntimeError("Cargo did not report one successful build completion")
+    return lines
+
+
+try:
+    parent = Path(sys.argv[1]).resolve(strict=True)
+    build = Path(sys.argv[2]).resolve(strict=True)
+    environment = dict(os.environ)
+    framework = Path(environment["TEST_ROOT"]).resolve(strict=True)
+    for key in ("CARGO_HOME", "CARGO_TARGET_DIR", "TMPDIR"):
+        value = environment.get(key, str(build) if key == "TMPDIR" else "")
+        path = Path(value)
+        if not value or not path.is_absolute():
+            raise RuntimeError(f"{key} must select an absolute external directory")
+        resolved = path.resolve()
+        if any(resolved == root or root in resolved.parents for root in (parent, framework)):
+            raise RuntimeError(f"{key} must stay outside both source checkouts")
+        if key != "CARGO_TARGET_DIR" and not resolved.is_dir():
+            raise RuntimeError(f"{key} must already exist")
+        environment[key] = str(path)
+    environment["RUSTUP_AUTO_INSTALL"] = "0"
+    environment["CARGO_NET_OFFLINE"] = "true"
+    environment["CARGO_TERM_COLOR"] = "never"
+    cargo = environment.get("CARGO", "cargo")
+    command = [
+        cargo, "test", "--offline", "--locked", "--manifest-path",
+        str(parent / "Cargo.toml"), "--package", "modsecurity-core", "--lib",
+        "--message-format=json", "framework_original_", "--",
+    ]
+    listed = test_lines(stage(
+        [*command, "--list", "--format=pretty"], environment, parent, 300,
+    ))
+    if (len(listed) != COUNT + 1
+            or set(listed) != {*(name + ": test" for name in EXPECTED),
+                              f"{COUNT} tests, 0 benchmarks"}):
+        raise RuntimeError(f"Cargo selection must contain exactly {COUNT} original Core tests")
+    observed = test_lines(stage(
+        [*command, "--format=pretty", "--test-threads=1"], environment, parent, 60,
+    ))
+    if (len(observed) != COUNT + 2 or observed[0] != f"running {COUNT} tests"
+            or set(observed[1:-1]) != {f"test {name} ... ok" for name in EXPECTED}
+            or re.fullmatch(
+                rf"test result: ok\. {COUNT} passed; 0 failed; 0 ignored; 0 measured; "
+                r"[0-9]+ filtered out; finished in [^\r\n]+", observed[-1],
+            ) is None):
+        raise RuntimeError(f"All {COUNT} original Core tests must finish exactly once with PASS")
+except (KeyError, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+    print(f"common_helper_smoke: Rust Core originals: {error}", file=sys.stderr)
+    raise SystemExit(1) from None
+print(f"common_helper_smoke: Rust Core originals: PASS ({COUNT} original tests)")
+PY_INTERVENTION_NORMALIZATION
 
 . "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/common/common-harness.sh"
 msconnector_harness_require_under_root /tmp/run /tmp/run/logs/result.json

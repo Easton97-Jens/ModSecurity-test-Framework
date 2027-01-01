@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "27131fcfdaab689242a6728641bd1b1591e9d262db01142b63bb596bdde1be8c",
+  "inventory_sha256": "7dbebe24688ea270c3bc4818d2a4612cfc2dc76eb8fe67a7a86c1e6153e84a63",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -617,11 +617,6 @@
       "source_sha256": "cce6ffc09f7d96e265333332a201fe7003f171d73f5aeef898b23d2ba6de1342"
     },
     {
-      "framework_path": "connector_suite/modsecurity_connector_tests/event_json_utf8_smoke.c",
-      "source": "tests/event_json_utf8_smoke.c",
-      "source_sha256": "8cbe2a27d2894400400df4f55c5a19a315d46860f6fd40c9a3e718ecf5700e9b"
-    },
-    {
       "framework_path": "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_native.c",
       "source": "tests/fixtures/lighttpd_i10_native.c",
       "source_sha256": "20d586c164620774d17e72207444fb9f77049921019b131ca07020f3298a9cc8"
@@ -722,11 +717,6 @@
       "source_sha256": "dd4914969ac9bd8a48d7e517e5c3a67a25055485d082d10dd013eef8f0f7c882"
     },
     {
-      "framework_path": "connector_suite/modsecurity_connector_tests/intervention_normalization_test.c",
-      "source": "tests/intervention_normalization_test.c",
-      "source_sha256": "839b16502ead3fda2fca701df6c1092fd2772e04e7db93657ad2a28c262e86c4"
-    },
-    {
       "framework_path": "connector_suite/modsecurity_connector_tests/nginx_body_buffer_fixture/ngx_http_body_buffer_fixture_module.c",
       "source": "tests/nginx_body_buffer_fixture/ngx_http_body_buffer_fixture_module.c",
       "source_sha256": "4212bb4d7256b9fae48f54868e98ff677738db6621eb2a5cd89a3371399dad96"
@@ -777,11 +767,6 @@
       "source_sha256": "8a350b171bad2f9e6fff94be088d8eead91615b8dd07bc1ed5d75448f182138a"
     },
     {
-      "framework_path": "connector_suite/modsecurity_connector_tests/test_resource_limits_hard_caps.c",
-      "source": "tests/test_resource_limits_hard_caps.c",
-      "source_sha256": "e8598c5494f05460a23c99f708d0fcf86dcf1dce797c7c7e4516d863df723eda"
-    },
-    {
       "framework_path": "connector_suite/modsecurity_connector_tests/traefik_engine_worker_lifecycle_test.c",
       "source": "tests/traefik_engine_worker_lifecycle_test.c",
       "source_sha256": "9230d8acf57893b51a7e1ea259cea36b18cadaddd8213e88c55e10863daa3abb"
@@ -817,18 +802,21 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9838,
+  "on_demand_definition_count": 10031,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
     {
       "contains_selected_definitions": [],
-      "framework_path": "connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go",
+      "framework_path": "connector_native_tests/fixtures/traefik_mtp1/client.rs",
       "on_demand_definitions": [
-        "TestRustMTP1Peer"
+        "tests::complete_reply_keeps_exact_status_and_body",
+        "tests::incomplete_extra_or_ambiguous_http_entity_is_rejected",
+        "tests::private_selectors_are_removed_before_upstream_and_public_reply",
+        "tests::unexpected_disruptive_decision_cannot_be_accepted_as_allow"
       ],
-      "source": "framework/connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go",
-      "source_sha256": "ae31180b603b802ed4fb9bed047c91103ea6ea77d25b906dd799fe622bea4a7a"
+      "source": "framework/connector_native_tests/fixtures/traefik_mtp1/client.rs",
+      "source_sha256": "ac5b48d91faebba72af7bb1fa219c07c3129ecc8f697b93e80d4f2190211d1c7"
     },
     {
       "contains_selected_definitions": [],
@@ -6818,6 +6806,17 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_inventory_bindings_maintenance.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_check_reports_registry_drift_without_writing",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_apply_reindexes_only_sources_and_is_idempotent",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_removal_shrinks_each_complete_row",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_rejects_partially_bound_core_or_specialist_row",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_rejects_legacy_maintenance",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_rejects_invalid_registry_contract_or_ownership",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_requires_regular_present_and_unique_json_registry",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_rejects_oversized_expanded_source_rows",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_keeps_atomic_concurrent_replacement_guard",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_membership_cli_flag_performs_actual_roundtrip",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_ordinary_rust_apply_does_not_consult_membership_registry",
         "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_explicit_rust_authoring_refreshes_only_existing_digest_slots",
         "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_default_and_explicit_legacy_ignore_an_unrelated_rust_inventory",
         "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_only_exact_canonical_authoring_paths_are_admitted_before_io",
@@ -6831,7 +6830,7 @@
         "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_invalid_index_rejects_before_write"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_inventory_bindings_maintenance.py",
-      "source_sha256": "bec20f7b2555c8cd69754bbffc9ed90dc9d253265610ba25fdecb8b633958fba"
+      "source_sha256": "6103f49de06ddecacf22f3ed1f58a00a95f98d39e0036dd969c8d26939354fbe"
     },
     {
       "contains_selected_definitions": [],
@@ -12887,7 +12886,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_rust_git_materialization_preserves_private_roots_and_source_modes"
       ],
       "source": "framework/tests/ci_security/test_native_guard_setup.py",
-      "source_sha256": "460ccedba021f8150d127db5fcd3b66a7a444bf9f78c52116b4a9c014ff447dd"
+      "source_sha256": "ca60ad82c078b6227b4d10a18ef0dac747fb16574d1b7021fa9e8522d6b3b468"
     },
     {
       "contains_selected_definitions": [],
@@ -13232,10 +13231,18 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_finalizer_consumes_original_outputs_and_reports_only_executing_workers",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_finalizer_cannot_pass_correct_native_events_with_wrong_actual_client_status",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_cli_on_demand_and_selection_are_checked_before_lane_factory",
-        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_cli_passes_selected_originals_to_existing_cleanup_factory"
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_cli_passes_selected_originals_to_existing_cleanup_factory",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_p2_full_offered_body_eos_retention_and_compatibility_counter",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_p2_rehashed_partial_missing_eos_or_commit_cannot_pass",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_p2_actual_deny_outcome_cannot_be_substituted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_original_baseline_trio_cannot_hide_an_echo_origin_request",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_buffered_p4_explicit_cli_and_default_closed_response_binding",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_buffered_p4_materializer_retains_original_rules_audit_origin_and_scope",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_buffered_p4_finalizer_requires_complete_precommit_denial",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_buffered_original_allow_replays_exact_bytes_once"
       ],
       "source": "framework/tests/connector_adapter/test_apache_catalog_lane.py",
-      "source_sha256": "5488b2055953d4900d02043c2389944089576d6baf96a79194522b44fa2bc6fb"
+      "source_sha256": "ff5144df5efd48ea983611d351368f23dbde5b1cb2d49636690557a68750b6ac"
     },
     {
       "contains_selected_definitions": [],
@@ -13256,10 +13263,39 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_unknown_freeform_native_error_is_not_exported_as_diagnostic_detail",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_retains_actual_reload_drain_guard_and_original_previous_pids",
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_runner_retains_actual_reload_credential_guard_and_original_observation",
-        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_threaded_spare_capacity_requires_the_two_verified_idle_workers"
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_threaded_spare_capacity_requires_the_two_verified_idle_workers",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.EmptyP4PrecommitTests.test_selected_execute_adds_one_get_denial_and_preserves_every_standard_check",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.EmptyP4PrecommitTests.test_selected_materialization_keeps_original_rules_and_adds_only_empty_fixture",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.EmptyP4PrecommitTests.test_public_native_flag_is_explicit_and_does_not_enter_the_catalogue_parser",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.EmptyP4PrecommitTests.test_finalizer_accepts_real_zero_byte_precommit_contract_and_preserves_default",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.EmptyP4PrecommitTests.test_finalizer_rejects_rehashed_committed_nonempty_or_wrong_phase_decisions",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.EmptyP4PrecommitTests.test_finalizer_rejects_rehashed_aborted_or_unconfirmed_handled_action",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.EmptyP4PrecommitTests.test_finalizer_preserves_extra_transaction_and_exact_client_access_guards"
       ],
       "source": "framework/tests/connector_adapter/test_apache_native_lane.py",
-      "source_sha256": "633501270ae51079e2c383f1a7e2e4afcc497c8b388a144d9f6196fb4d5e866d"
+      "source_sha256": "492399930a72bfd00d39bdf72272ae52f07ac31c1cbf5ed1aef2d6bbdea407b4"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_apache_startup_workers.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_existing_ready_workers_pass_one_original_http_request",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_root_to_expected_transition_keeps_exactly_one_readiness_http",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_fewer_workers_can_finish_startup_without_extra_http",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_partial_expected_privilege_drop_can_complete",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_permanent_root_times_out_with_actual_last_mismatch",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_worker_wait_uses_remaining_readiness_deadline",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_unknown_or_incomplete_credentials_fail_without_retry",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_more_than_two_workers_fail_without_retry",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_escaped_group_and_thread_mismatch_fail_without_retry",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_arbitrary_worker_error_fails_without_retry",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_dead_master_before_http_fails_without_observation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_master_death_during_worker_startup_is_not_retried",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_unexpected_readiness_status_still_fails_immediately",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_startup_workers.ApacheStartupWorkerTests.test_existing_network_readiness_retry_stays_bounded"
+      ],
+      "source": "framework/tests/connector_adapter/test_apache_startup_workers.py",
+      "source_sha256": "84c9877abf70f0a19fc77475239e5922f5e5a55534bc98874d95e9c0790ad5d1"
     },
     {
       "contains_selected_definitions": [],
@@ -13643,10 +13679,126 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdEventTests.test_byte_replay_does_not_replace_original_ingestion",
         "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdStageReceiptTests.test_path_arguments_remain_json_serializable_even_on_failure",
         "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdReadinessTests.test_empty_created_pidfile_waits_for_publication_before_connecting",
-        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdReadinessTests.test_published_pid_still_requires_the_selected_executable"
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdReadinessTests.test_published_pid_still_requires_the_selected_executable",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdRustReviewDispatchTests.test_exact_rust_type_dispatches_reader_and_keeps_all_common_gates",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdRustReviewDispatchTests.test_rust_reader_failure_stops_before_compiler_or_preflight",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdRustReviewDispatchTests.test_legacy_c_review_keeps_existing_verifier_and_builder"
       ],
       "source": "framework/tests/connector_adapter/test_lighttpd_patched_native_lane.py",
-      "source_sha256": "33f45dff5dae08f3a67c9f7f33dff7bd0b31396b79510d271b95985fa89732b1"
+      "source_sha256": "12b93203c89ad227bfd6cda8a1c003829e5893d4861bf4563223ed373bf334a6"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_lighttpd_rust_host_import.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_import_preserves_every_review_and_historical_receipt_byte",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_manifest_digest_is_mandatory",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_manifest_is_closed_and_exactly_typed",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_manifest_schema_is_explicit",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_private_regular_manifest_required",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_manifest_alias_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_review_digest_is_not_rewritten",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_real_reader_rejects_missing_typed_stage",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_current_adapter_path_and_digest_required",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_output_must_be_fresh",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_output_must_be_inside_explicit_build_root",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_output_cannot_be_a_source_or_sdk_directory",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_output_parent_alias_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_binding_drift_prevents_positive_publication",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_receipt_drift_after_first_selection_prevents_publication",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_manifest_drift_after_selection_prevents_publication",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_review_drift_after_selection_prevents_publication",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_existing_context_and_identity_checks_are_invoked",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_foreign_context_or_new_profile_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_context_drift_stops_before_binding",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_cli_prints_only_import_result_after_real_reader_validation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_cli_failure_has_no_positive_output",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_import.RustHostImportTests.test_publication_never_overwrites_a_competing_file"
+      ],
+      "source": "framework/tests/connector_adapter/test_lighttpd_rust_host_import.py",
+      "source_sha256": "77b8865ab5f42a788406b1a905a3fd5b996a0b9541b4a82ed991ee55bd698087"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_lighttpd_rust_host_review.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_synthetic_complete_graph_selects_files_without_any_process_or_host_claim",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_top_digest_is_required",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_legacy_c_review_cannot_be_substituted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_no_tenth_public_or_internal_profile",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_ownership_or_http_promotion_flags_are_exact_booleans",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_each_of_nine_typed_receipts_is_mandatory",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_intermediate_canary_or_elf58_is_not_actual_rebind",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_receipt_upstream_hash_chain_must_match",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_typed_receipt_hash_drift_is_detected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_source340_membership_and_live_bytes_are_verified",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_object58_is_exact_56_host_plus_two_dynamic_dsos",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_generated_difference_count_is_exactly_41",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_generated_non_line_bytes_cannot_be_normalized_away",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_unreviewed_or_unrelocated_source_calls_are_not_pass",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_rebind23_does_not_accept_22_definitions",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_pure_c6_requires_the_six_actual_alias_names",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_staticlib_export_count_does_not_replace_exact_names",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_parent_module_requires_new_feature_and_actual_loader_entry",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_final_link_requires_all_33_rust_exports_and_20_c_aliases",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_both_dynamic_dso_link_receipts_are_required",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_dso_cannot_be_labelled_builtin",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_final_link_binds_actual_transformed_object_tuple",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_host_link_requires_whole_archive_and_original_link_flags",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_native_tuple_requires_elf_headers",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_sdk_source_tree_drift_is_detected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_locks_and_compiler_files_are_rechecked",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_module_mapping_cannot_escape_modules_directory",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_duplicate_json_keys_are_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_private_json_mode_and_symlink_paths_are_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_contract_json_cannot_weaken_flags_without_python_source_change",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_separate_three_recipes_preserve_exact340_source_members",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_missing_or_extra_build_recipe_role_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_substituted_recipe_reference_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_recipe_cannot_replace_one_of340_source_members",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_three_recipe_paths_must_remain_distinct",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_selected_binding_keeps_outside_callbacks_unresolved",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_general_or_runtime_callback_completion_claim_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_unreviewed_or_unrelocated_selected_reference_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_broad_empty_unknown_lists_do_not_replace_selected_scope",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_scope_review_binds_exact_names_and_real_inputs",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_scope_review_must_be_present_and_adopted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_current_adapter_keeps_historical_stage_identity",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_substituted_or_missing_historical_stage_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_historical_source_context_and_raw_receipt_are_rehashed",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_adapter_context_and_legacy_identity_ambiguity_are_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_full_graph_returns_explicitly_bounded_scope",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_v2_empty_or_malformed_outside_unknowns_are_not_completion",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_retention_ordinary_archive_and_exact_33_roots_select_build_only",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_retention_preserves_relative_object_operands_after_cwd_resolution",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_retention_missing_foreign_or_duplicate_export_root_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_retention_archive_identity_is_exact",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_retention_nm_subject_argv_and_success_are_bound",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_retention_nm_each_rust_and_c_alias_is_unique_global_T",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_retention_explicit_whole_archive_variant_keeps_legacy_mapping",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_host_review.RustHostReviewReaderTests.test_retention_still_requires_real_link_cwd_and_time_interval"
+      ],
+      "source": "framework/tests/connector_adapter/test_lighttpd_rust_host_review.py",
+      "source_sha256": "4a8802d76051ae800e3ce39bb882e7bed0fafc137255504d7167f19686af8e95"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_lighttpd_rust_sdk_projection.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_complete_projection_preserves_every_original_member_except_four_headers",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_wrong_archive_hash_is_rejected_without_writing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_additional_header_change_is_rejected_without_writing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_c_implementation_change_is_rejected_without_writing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_missing_one_required_header_change_is_rejected_without_writing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_nonmatching_patch_context_is_rejected_without_writing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_existing_output_directory_is_preserved",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_relative_output_is_rejected_without_writing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_parent_component_output_is_rejected_without_writing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_parent_component_archive_member_is_rejected_without_writing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_rust_sdk_projection.LighttpdRustSdkProjectionTests.test_absolute_archive_member_is_rejected_without_writing"
+      ],
+      "source": "framework/tests/connector_adapter/test_lighttpd_rust_sdk_projection.py",
+      "source_sha256": "41640196816f0915c6e987b7b4dc54dd577eb98e39fffc93595415288f2c8a31"
     },
     {
       "contains_selected_definitions": [],
@@ -13677,7 +13829,7 @@
       "framework_path": "tests/connector_adapter/test_nginx_catalog_lane.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueAdmissionTests.test_public_entrypoint_passes_both_unchanged_original_cases",
-        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueAdmissionTests.test_buffered_p2_refuses_before_artifact_or_lane_preparation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueAdmissionTests.test_exact_buffered_p2_uses_original_public_lane_selection",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueAdmissionTests.test_h1_consumer_rejects_build_from_different_rust_sources",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxOriginalInputTests.test_exact_preamble_original_rules_private_audit_materialization",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxOriginalInputTests.test_original_method_target_headers_and_body_without_added_correlation",
@@ -13710,10 +13862,15 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueFinalObservationTests.test_complete_private_original_evidence_passes_only_after_actual_audit_and_body_assertions",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxCatalogueProjectionPreparationTests.test_real_execute_projection_retains_worker_read_mode_and_private_paths_under_umask",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxRequestedDenyContractTests.test_original_429_deny_request_is_preserved_in_engine_and_host_events",
-        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxRequestedDenyContractTests.test_rehashed_429_rate_limit_request_is_rejected_at_each_original_event"
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxRequestedDenyContractTests.test_rehashed_429_rate_limit_request_is_rejected_at_each_original_event",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxInitialWorkerTests.test_initial_known_root_and_count_transitions_finish_with_strict_workers",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxInitialWorkerTests.test_initial_timeout_retains_latest_real_mismatch_and_shared_deadline",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxInitialWorkerTests.test_initial_unknown_credentials_duplicate_master_or_extra_workers_fail_immediately",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxInitialWorkerTests.test_initial_observer_pgid_or_process_errors_never_retry",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_catalog_lane.NginxInitialWorkerTests.test_initial_master_exit_before_or_during_startup_is_immediate"
       ],
       "source": "framework/tests/connector_adapter/test_nginx_catalog_lane.py",
-      "source_sha256": "08784ba8694048723779a925101d60ec6539e1302b9f1df315f49963fc65fa22"
+      "source_sha256": "1368f11b5770ec438b58e56194e3c574e67c6953a92863f65a10a849f1eaaadb"
     },
     {
       "contains_selected_definitions": [],
@@ -13738,10 +13895,15 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.HostEvidenceTests.test_redacted_query_cannot_be_promoted_to_a_unique_native_join",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.ClientAndCleanupTests.test_default_request_encoding_remains_unchanged",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.ClientAndCleanupTests.test_head_and_urlencoded_content_type_are_explicit_and_controls_refuse",
-        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.ClientAndCleanupTests.test_wire_close_error_still_stops_real_process_group_and_removes_key"
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.ClientAndCleanupTests.test_wire_close_error_still_stops_real_process_group_and_removes_key",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.BuildReviewAdmissionTests.test_build_review_preserves_both_compilers_and_separate_current_h2_caller",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.BuildReviewAdmissionTests.test_build_review_drift_refuses_before_lane_allocation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.BuildReviewAdmissionTests.test_review_modes_are_exclusive_and_legacy_parser_is_preserved",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.BuildReviewAdmissionTests.test_real_h2_projection_is_worker_readable_under_restrictive_umask",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.BuildReviewAdmissionTests.test_standalone_temp_uses_separate_caller_and_retains_external_guard"
       ],
       "source": "framework/tests/connector_adapter/test_nginx_h2_lane.py",
-      "source_sha256": "846d0a06285b5e2977a25a44788e2ede515cd60733deb3ccf2b2fd1b58910d59"
+      "source_sha256": "05185e062c0b8eaec0f0c68731070a85f407f72acbd587f70cfa3c43340f4285"
     },
     {
       "contains_selected_definitions": [],
@@ -13776,7 +13938,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.CleanupTests.test_wire_failure_still_stops_owned_process_and_removes_tls_key"
       ],
       "source": "framework/tests/connector_adapter/test_nginx_h3_lane.py",
-      "source_sha256": "3ee85e00a3baf38c51fe184e938d215945af883ae9225b376995695f6c1c5d36"
+      "source_sha256": "334b9a0c3fbe6f41a6fd466438c5856c9e0fb2170cf5c82e73c76eccaf57e869"
     },
     {
       "contains_selected_definitions": [],
@@ -13790,15 +13952,46 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.NativeNginxEventTests.test_trusted_run_and_actual_worker_provenance_are_required",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.NativeNginxEventTests.test_payload_mutation_and_missing_chain_predecessor_fail",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.NativeNginxEventTests.test_missing_and_duplicate_cleanup_fail",
-        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.NativeNginxEventTests.test_sequence_gap_fails_even_with_a_valid_record_hash"
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.NativeNginxEventTests.test_sequence_gap_fails_even_with_a_valid_record_hash",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.BufferedH3AllowTests.test_complete_buffered_allow_native_owner_is_accepted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.BufferedH3AllowTests.test_p4_eos_and_uncommitted_state_are_required",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.BufferedH3AllowTests.test_client_bytes_must_match_exactly_once",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.BufferedH3AllowTests.test_rendered_config_owns_only_one_buffered_location",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_native_lane.H3ProjectionPreparationTests.test_real_h3_projection_is_worker_readable_under_restrictive_umask"
       ],
       "source": "framework/tests/connector_adapter/test_nginx_native_lane.py",
-      "source_sha256": "66bf18563a05fbb73301598baa46af79abb9f558812176692d84b31ef380e5dd"
+      "source_sha256": "a32b7033061977d31357dc1e07fa2fa1cd651ac71ff3d1312fa1f0fa112474de"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_nginx_original_phases.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseMaterializationTests.test_exact_singleton_p2_p3_p4_is_loaded_without_rewriting_originals",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseMaterializationTests.test_original_pair_and_refusal_of_mixed_or_duplicate_selection_remain",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseMaterializationTests.test_original_p2_wire_keeps_body_and_has_real_client_endpoint",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseMaterializationTests.test_original_p3_header_is_emitted_by_the_actual_origin_method",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseMaterializationTests.test_original_p4_literal_body_and_content_type_are_emitted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseMaterializationTests.test_original_rules_and_audit_preamble_are_not_reconstructed",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_real_phase_labels_rule_status_and_normal_p5_are_joined",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_missing_extra_or_wrong_completed_phase_prefix_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_reordered_completed_phase_prefix_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_completed_phase_status_action_or_request_drift_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_rehashed_p4_late_partial_or_no_eos_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_wrong_rule_phase_or_extra_transaction_remains_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_actual_finalizer_requires_original_assertions_and_exact_origin_count",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_finalizer_rejects_wrong_client_port_or_access_body_bytes",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_original_phases.OriginalPhaseEvidenceTests.test_finalizer_rejects_unexpected_or_wrong_original_origin_request"
+      ],
+      "source": "framework/tests/connector_adapter/test_nginx_original_phases.py",
+      "source_sha256": "1e7e3d790f232fca70dd8fa23c517814428e12b0c48fa5fff5037625095c8cc4"
     },
     {
       "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_parent_rust_workflows.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_sonar_scope_without_root_tests_keeps_crate_local_rust_tests",
+        "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_sonar_scope_verifier_rejects_missing_configured_source_directory",
+        "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_sonar_scope_verifier_rejects_rust_outside_three_retained_scopes",
         "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_sonar_uses_root_identity_official_signed_scanner_and_real_gate",
         "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_sonar_contract_rejects_wrong_project_host_secret_scope_and_signature",
         "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_all_current_parent_rust_sources_remain_in_sonar_scope",
@@ -13806,13 +13999,14 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_recorded_framework_contract_job_has_no_runtime_or_secret_authority"
       ],
       "source": "framework/tests/connector_adapter/test_parent_rust_workflows.py",
-      "source_sha256": "a29a1a7a556a8c97e50e978ec5f49e210099ba72dd3e2668755dc5f8ba2c914d"
+      "source_sha256": "7a15cc274b4541864c86fa9fe23978d2a518e3010c8f332c629ff203ac7a418c"
     },
     {
       "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_product_contract_admission.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.ProductContractAdmissionTests.test_exact_rust_source_closure_and_contained_build_support_are_admitted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.ProductContractAdmissionTests.test_retired_root_test_scope_needs_no_placeholder_and_rejects_new_rust",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.ProductContractAdmissionTests.test_unknown_profile_does_not_fall_back_to_legacy_or_existing_cargo",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.ProductContractAdmissionTests.test_uncommitted_registry_or_catalog_cannot_authorize_itself",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.ProductContractAdmissionTests.test_missing_extra_build_source_and_cargo_configuration_are_rejected",
@@ -13839,7 +14033,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.RustCommonControllerTests.test_exit_zero_requires_exact_nonempty_strict_utf8_notice"
       ],
       "source": "framework/tests/connector_adapter/test_product_contract_admission.py",
-      "source_sha256": "7f391db130ded497a3327a39822dff54564eb1f92a15ea4c181cd34b0f151c0c"
+      "source_sha256": "a6126dd97dadc87834d7ce8f345f40466081f9d8c1d44270847803fcec01793b"
     },
     {
       "contains_selected_definitions": [],
@@ -13859,6 +14053,18 @@
       ],
       "source": "framework/tests/connector_adapter/test_product_make_selection.py",
       "source_sha256": "4a3ec54101454894d4bcf568acfd12e689f11393f6583444e2c92bef41902a02"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_readonly_product_sources.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_readonly_product_sources.ReadonlyProductSources.test_selected_readonly_repository_keeps_native_git_identity",
+        "modsecurity_test_framework.selftests.connector_adapter.test_readonly_product_sources.ReadonlyProductSources.test_authenticated_readonly_file_can_belong_to_checkout_owner",
+        "modsecurity_test_framework.selftests.connector_adapter.test_readonly_product_sources.ReadonlyProductSources.test_writable_foreign_checkout_is_not_admitted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_readonly_product_sources.ReadonlyProductSources.test_other_file_owner_on_readonly_source_is_not_admitted"
+      ],
+      "source": "framework/tests/connector_adapter/test_readonly_product_sources.py",
+      "source_sha256": "6d886ecf5a2094f5d83c6433ade40dd580956d0810f103d5fe488a8f592baf59"
     },
     {
       "contains_selected_definitions": [],
@@ -13908,6 +14114,22 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_rust_fixture_archive.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_fixture_archive.RustFixtureArchiveTests.test_real_mtp1_client_retains_all_four_source_definitions",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_fixture_archive.RustFixtureArchiveTests.test_comments_and_all_literal_families_cannot_forge_definitions",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_fixture_archive.RustFixtureArchiveTests.test_stacked_attributes_visibility_raw_names_and_inline_modules",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_fixture_archive.RustFixtureArchiveTests.test_unexpanded_macros_and_inner_function_items_are_not_harness_tests",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_fixture_archive.RustFixtureArchiveTests.test_same_test_name_in_different_files_keeps_both_source_records",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_fixture_archive.RustFixtureArchiveTests.test_ordinary_rust_functions_and_rustlike_suffixes_are_not_tests",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_fixture_archive.RustFixtureArchiveTests.test_existing_python_go_native_and_yaml_availability_is_preserved",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_fixture_archive.RustFixtureArchiveTests.test_unterminated_ignored_regions_reject_instead_of_inventing_tests"
+      ],
+      "source": "framework/tests/connector_adapter/test_rust_fixture_archive.py",
+      "source_sha256": "bc60980ded9ab9eca4ecc57cae67d7081b463ec604ee69f17c440584ac649a06"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_rust_infrastructure_catalogue.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureCatalogueTests.test_exact_core_is_thirteen_original_and_infrastructure_cases_plus_overflow",
@@ -13929,7 +14151,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_supply_receipt_requires_exactly_one_started_method_without_skips_or_expected_failure"
       ],
       "source": "framework/tests/connector_adapter/test_rust_infrastructure_catalogue.py",
-      "source_sha256": "dfd4aebc3de665fa3ed1edd95803bff77233d1f5e5109057c5503d6ff90f5f5a"
+      "source_sha256": "c688db011a36ca7e734f9200dd1d7bb67bfd6921f3fc6c4327f1e41d7f073535"
     },
     {
       "contains_selected_definitions": [],
@@ -14032,10 +14254,13 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_missing_and_extra_transactions_rejected",
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_projection_cannot_upgrade_or_change_resolved_sources",
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_materialized_build_input_change_is_rejected",
-        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_artifact_change_after_execution_is_rejected"
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_artifact_change_after_execution_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.RustPeerPreparation.test_component_preparation_first_process_is_rust_not_go",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.RustPeerPreparation.test_service_preparation_stages_actual_rust_client_input",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.RustPeerPreparation.test_client_projection_is_bound_and_detects_changes"
       ],
       "source": "framework/tests/connector_adapter/test_traefik_mtp1_lane.py",
-      "source_sha256": "b7948e648d4436fe0026aa18f75db4a6e5f8599e97f50df74b9d86b6a59035d3"
+      "source_sha256": "32e260ac28dfb9d2c2e072c12aaa9cc3f790e9d0cb9990986e7b5419b1ed7dc5"
     },
     {
       "contains_selected_definitions": [],
@@ -16081,10 +16306,19 @@
         "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_real_parent_and_framework_workflows_keep_minimal_permissions_and_closed_guards",
         "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_parent_closed_guard_rejects_bypasses_and_unjustified_write_permissions",
         "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_java_memory_limit_cannot_gain_execution_options",
-        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_fork_global_shell_foreign_action_and_host_mutations_are_rejected"
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_fork_global_shell_foreign_action_and_host_mutations_are_rejected",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_selects_and_runs_the_eight_original_core_tests",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_empty_selection",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_missing_original_name",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_additional_selection",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_failed_original_case",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_ignored_original_case",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_missing_original_terminal",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_rejects_duplicate_original_terminal",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.InterventionRustDispatchTests.test_propagates_listing_or_execution_failure"
       ],
       "source": "framework/tests/security_regression/test_native_analysis_boundaries.py",
-      "source_sha256": "5ce8afa12584b00b9298016e75124bb544192811d322996cfa3f517af5924dbf"
+      "source_sha256": "39190467166127f17bd3686ddfaabaabfeeb480a6ba178b13f2dbcc072ac4dbe"
     },
     {
       "contains_selected_definitions": [],

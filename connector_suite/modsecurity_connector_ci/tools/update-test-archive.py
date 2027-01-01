@@ -52,12 +52,149 @@ def go_definitions(path: Path, logical: str, go_targets):
             [name for name in methods if (module, package, name) in go_targets])
 
 
+def _rust_tokens(text: str) -> list[str]:
+    """Tokenize item structure, masking Rust comments and literal contents.
+
+    This is availability discovery, not macro expansion, cfg evaluation or a
+    substitute for the Rust compiler. Literal tokens remain separators.
+    """
+    tokens, index = [], 0
+    identifier = re.compile(r"(?:r#)?[^\W\d]\w*", re.UNICODE)
+    character = re.compile(r"(?:b)?'(?:\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|[^\n])|[^'\\\n])'")
+    while index < len(text):
+        if text[index].isspace():
+            index += 1
+            continue
+        if text.startswith("//", index):
+            end = text.find("\n", index + 2)
+            index = len(text) if end < 0 else end + 1
+            continue
+        if text.startswith("/*", index):
+            index, depth = index + 2, 1
+            while depth and index < len(text):
+                if text.startswith("/*", index):
+                    depth, index = depth + 1, index + 2
+                elif text.startswith("*/", index):
+                    depth, index = depth - 1, index + 2
+                else:
+                    index += 1
+            if depth:
+                raise ValueError("unterminated Rust block comment")
+            continue
+        raw = re.match(r'(?:br|cr|r)(#*)"', text[index:])
+        if raw:
+            end_marker = '"' + raw[1]
+            end = text.find(end_marker, index + raw.end())
+            if end < 0:
+                raise ValueError("unterminated Rust raw string")
+            index = end + len(end_marker)
+            tokens.append("<literal>")
+            continue
+        quoted = re.match(r'(?:b|c)?"', text[index:])
+        if quoted:
+            index += quoted.end()
+            while index < len(text) and text[index] != '"':
+                index += 2 if text[index] == "\\" else 1
+            if index >= len(text):
+                raise ValueError("unterminated Rust string")
+            index += 1
+            tokens.append("<literal>")
+            continue
+        char = character.match(text, index)
+        if char:
+            index = char.end()
+            tokens.append("<literal>")
+            continue
+        word = identifier.match(text, index)
+        if word:
+            tokens.append(word[0].removeprefix("r#"))
+            index = word.end()
+        else:
+            tokens.append(text[index])
+            index += 1
+    return tokens
+
+
+def _rust_group_end(tokens: list[str], start: int) -> int:
+    closing = {"(": ")", "[": "]", "{": "}"}
+    stack = [closing[tokens[start]]]
+    for index in range(start + 1, len(tokens)):
+        token = tokens[index]
+        if token in closing:
+            stack.append(closing[token])
+        elif token in closing.values():
+            if token != stack.pop():
+                raise ValueError("mismatched Rust item delimiter")
+            if not stack:
+                return index + 1
+    raise ValueError("unterminated Rust item delimiter")
+
+
+def rust_definitions(path: Path) -> list[str]:
+    """Discover direct #[test] function items, qualified by inline modules.
+
+    Opaque function/impl/macro bodies cannot create extra harness definitions.
+    Separate files keep their separate archive source records. Rust definitions
+    are availability-only and never enter automatic selectors here.
+    """
+    tokens = _rust_tokens(path.read_text(encoding="utf-8"))
+    definitions = []
+
+    def items(start, end, modules):
+        index, test = start, False
+        while index < end:
+            token = tokens[index]
+            if token == "#" and index + 1 < end and tokens[index + 1] == "[":
+                after = _rust_group_end(tokens, index + 1)
+                test |= tokens[index + 2:after - 1] == ["test"]
+                index = after
+            elif token == "pub":
+                index += 1
+                if index < end and tokens[index] == "(":
+                    index = _rust_group_end(tokens, index)
+            elif token in {"async", "const", "unsafe", "extern"}:
+                index += 1
+                if token == "extern" and index < end and tokens[index] == "<literal>":
+                    index += 1
+            elif token == "mod" and index + 2 < end and tokens[index + 1].isidentifier():
+                name, following = tokens[index + 1:index + 3]
+                if following == "{":
+                    after = _rust_group_end(tokens, index + 2)
+                    items(index + 3, after - 1, modules + [name])
+                    index = after
+                else:
+                    index += 2
+                test = False
+            elif token == "fn" and index + 2 < end and tokens[index + 1].isidentifier():
+                name, index = tokens[index + 1], index + 2
+                # The actual body is opaque. Balanced signature groups (e.g.
+                # parameters/function pointers) cannot expose nested items.
+                while index < end and tokens[index] not in {"{", ";"}:
+                    if tokens[index] in {"(", "["}:
+                        index = _rust_group_end(tokens, index)
+                    else:
+                        index += 1
+                if index < end and tokens[index] == "{":
+                    if test:
+                        definitions.append("::".join(modules + [name]))
+                    index = _rust_group_end(tokens, index)
+                test = False
+            else:
+                test = False
+                index = _rust_group_end(tokens, index) if token in {"{", "(", "["} else index + 1
+
+    items(0, len(tokens), [])
+    return definitions
+
+
 def _retained_definitions(path, physical, logical, python_targets, go_targets):
     definitions, selected = [], []
     if path.suffix == ".py" and (path.name.startswith("test_") or path.name.endswith("_test.py")):
         definitions, selected = python_definitions(path, module_name(physical) + ".py", python_targets)
     elif path.name.endswith("_test.go"):
         definitions, selected = go_definitions(path, logical, go_targets)
+    elif path.suffix == ".rs":
+        definitions = rust_definitions(path)
     return definitions, selected
 
 

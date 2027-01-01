@@ -101,6 +101,27 @@ Diese Option wählt kein Ausführungsinventar und umgeht keine Zulassung
 committeter Quellen; gepflegte Metadaten müssen weiterhin committet und
 authentifiziert werden.
 
+Für eine geprüfte Ergänzung oder Stilllegung einer Rust-Produktdatei innerhalb
+erhaltener Produktbereiche zunächst nur `source_policy.paths` in der kanonischen
+`connector_suite/config/testing/product-contracts/rust-product-v1.json` ändern.
+Danach `--refresh-rust-membership` ausdrücklich zusammen mit dem Rust-
+`--inventory` und `--check` oder `--apply` wählen. Der Autor verlangt für jede
+bisherige Core-/Spezialistenzeile die vollständige alte Quellunion, übernimmt
+die geschlossene Registryliste und leitet die neuen Schema-5-Indizes mechanisch
+ab. Framework-Bindings, Selektoren, Fälle und Partitionen bleiben erhalten;
+partielle alte Zeilen oder eine ungültige Registry werden abgewiesen. Check
+meldet `SOURCE_MEMBERSHIP_DRIFT`, ohne zu schreiben. Apply verwendet dieselbe
+atomare Ersetzung mit geprüftem Original und ist idempotent. Gewöhnliche
+Pflege liest die Mitgliedschaftsregistry nicht. Dieser reine Framework-Autor
+liest und authentifiziert keinen Produktbaum; beide Repositories getrennt
+committen und das tatsächliche ausgewählte Quellpaar durch die normale
+Zulassung prüfen, bevor die neue Kombination als zugelassen gilt.
+Der veraltete leere Root-Bereich `tests/` ist aus der festen Policy entfernt.
+Rusttests innerhalb der Crates bleiben enthalten. Neue unregistrierte Quellen
+im alten Root-Testordner werden weiter abgewiesen; kein Platzhalter ist nötig.
+
+
+
 ### Beobachtetes Host-Verhalten priorisieren
 
 Die erhaltenen No-CRS-Smoke-Auswahlen beobachten je eine erlaubte und eine

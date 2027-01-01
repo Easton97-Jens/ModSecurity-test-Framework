@@ -352,16 +352,12 @@ class HostJoinTests(unittest.TestCase):
         names = """allow p1 p2 p3 safe strict unaffected default-off disabled follow-up
         head parallel-0 parallel-1 parallel-2 parallel-3 body-file p3-redirect
         reload-allow reload-p1 reload-follow-up""".split()
+        names.append("buffered-allow")
         observations, access, events, ordinals = [], [], [], {}
         wanted = {
-            "p1": ("991001", "request_headers"),
-            "reload-p1": ("991001", "request_headers"),
-            "p2": ("991002", "request_body"),
-            "p3": ("991003", "response_headers"),
-            "p3-redirect": ("991007", "response_headers"),
-            "safe": ("991004", "response_body"),
-            "strict": ("991004", "response_body"),
-            "default-off": ("991004", "response_body"),
+            "p1": ("991001", "request_headers"), "reload-p1": ("991001", "request_headers"),
+            "p2": ("991002", "request_body"), "p3": ("991003", "response_headers"), "p3-redirect": ("991007", "response_headers"),
+            "safe": ("991004", "response_body"), "strict": ("991004", "response_body"), "default-off": ("991004", "response_body"),
         }
         for index, name in enumerate(name for name in names if name != missing):
             wire = "reload" if name.startswith("reload-") else "initial"
@@ -381,6 +377,8 @@ class HostJoinTests(unittest.TestCase):
                     wire=wire,
                 )
             )
+            if name == "buffered-allow":
+                observations[-1].update(body_bytes=len(native.BODY), body_sha256=hashlib.sha256(native.BODY).hexdigest())
             access.append(
                 dict(
                     self.access[0],
@@ -394,6 +392,13 @@ class HostJoinTests(unittest.TestCase):
             if name == "disabled":
                 continue
             rows = copy.deepcopy(self.events)
+            if name == "buffered-allow":
+                rows = [dict(copy.deepcopy(self.events[0]), event="phase_complete", phase=phase,
+                             status="ok", eos_seen=True, requested_action="none", action="none",
+                             body_bytes_seen=len(native.BODY), body_bytes_inspected=len(native.BODY),
+                             headers_sent=False, body_started=False, response_committed=False)
+                        for phase in ("request_headers", "request_body", "response_headers", "response_body")]
+                rows.append(dict(copy.deepcopy(self.events[-1]), eos_seen=True))
             if name in wanted:
                 rows[0].update(zip(("rule_id", "phase"), wanted[name], strict=True))
                 rows[0].update(
@@ -451,10 +456,10 @@ class HostJoinTests(unittest.TestCase):
                 )
                 with patch.object(lane, "bindings"):
                     if variant is None:
-                        self.assertEqual(len(lane.receipt["client_observations"]), 20)
+                        self.assertEqual(len(lane.receipt["client_observations"]), 21)
                         lane.verify_final()
                         self.assertEqual(lane.receipt["status"], "PASS")
-                        self.assertEqual(lane.receipt["event_evidence"]["cleanups"], 19)
+                        self.assertEqual(lane.receipt["event_evidence"]["cleanups"], 20)
                     else:
                         with self.assertRaises(native.NativeLaneError):
                             lane.verify_final()
@@ -682,13 +687,8 @@ class AdmissionTests(unittest.TestCase):
             artifacts[name] = native.native_common._artifact(path)
         self.review = {
             "status": "PASS_NGINX_H3_BUILD_REVIEW",
-            "nginx_version": "1.31.11",
-            "rust_version": "1.100.1",
-            "connector_rust_source_sha256": "c" * 64,
-            "nginx_source": str(source),
-            "nginx_build": str(build),
-            "artifacts": artifacts,
-            "runtime_inputs": {
+            "nginx_version": "1.31.11", "rust_version": "1.100.1", "connector_rust_source_sha256": "c" * 64,
+            "nginx_source": str(source), "nginx_build": str(build), "artifacts": artifacts, "runtime_inputs": {
                 str(p): native.sha(p)
                 for p in (
                     source / "src/core/nginx.h",
@@ -776,8 +776,7 @@ class CleanupTests(unittest.TestCase):
             lane.process = subprocess.Popen(
                 [
                     sys.executable,
-                    "-c",
-                    'import signal; signal.signal(signal.SIGQUIT, lambda *_: exit(0)); print("ready", flush=True); signal.pause()',
+                    "-c", 'import signal; signal.signal(signal.SIGQUIT, lambda *_: exit(0)); print("ready", flush=True); signal.pause()',
                 ],
                 stdout=subprocess.PIPE,
                 start_new_session=True,

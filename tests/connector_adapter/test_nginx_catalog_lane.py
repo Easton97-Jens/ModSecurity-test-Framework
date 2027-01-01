@@ -1,7 +1,7 @@
 """Source-only original NGINX catalogue units; synthetic evidence is not runtime proof."""
 from __future__ import annotations
 
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from copy import deepcopy
 import hashlib
 import http.client
@@ -44,17 +44,17 @@ class NginxCatalogueAdmissionTests(unittest.TestCase):
         self.assertEqual([case.document for case in runner.call_args.kwargs.get("selected", [])],
                          [core.load_case(FRAMEWORK / path) for path in CASES])
 
-    def test_buffered_p2_refuses_before_artifact_or_lane_preparation(self):
+    def test_exact_buffered_p2_uses_original_public_lane_selection(self):
         with mock.patch.dict(os.environ, ON_DEMAND_TESTS="1"), \
                 mock.patch.object(catalog.ConnectorContext, "from_environment", return_value=SimpleNamespace(tests=FRAMEWORK, profile=catalog.PROFILE)), \
                 mock.patch.object(catalog, "run_lane", return_value=0) as runner, \
-                mock.patch.object(catalog, "select_artifacts") as selector, redirect_stderr(io.StringIO()) as output:
-            with self.assertRaises(SystemExit) as caught:
-                catalog.main(arguments((P2,)))
-            self.assertEqual(caught.exception.code, 2)
-            self.assertIn("buffered", output.getvalue())
-            runner.assert_not_called()
-            selector.assert_not_called()
+                mock.patch.object(catalog, "select_artifacts") as selector:
+            self.assertEqual(catalog.main(arguments((P2,))), 0)
+        selected = runner.call_args.kwargs["selected"]
+        self.assertEqual(len(selected), 1)
+        self.assertEqual(selected[0].document, core.load_case(FRAMEWORK / P2))
+        self.assertEqual(selected[0].phase, "phase2")
+        selector.assert_not_called()
 
     def test_h1_consumer_rejects_build_from_different_rust_sources(self):
         args = SimpleNamespace(build_review=Path("/not-opened"), build_review_sha256="0" * 64,
@@ -73,6 +73,9 @@ class Wire:
 
     def sendall(self, value):
         self.sent.extend(value)
+
+    def getsockname(self):
+        return ("127.0.0.1", 43210)
 
     def makefile(self, _mode):
         return io.BytesIO(self.response)
@@ -114,7 +117,8 @@ def original_rows(selected, pid=123):
 
 def access_rows(selected, pid=123):
     return [dict(method="GET", uri=case.document["request"]["path"], status=case.expect["status"],
-                 pid=pid, protocol="HTTP/1.1", connection=index, requests=1) for index, case in enumerate(selected, 1)]
+                 pid=pid, protocol="HTTP/1.1", connection=index, requests=1,
+                 client_port=43210, body_bytes_sent=8) for index, case in enumerate(selected, 1)]
 
 
 class NginxOriginalInputTests(unittest.TestCase):
@@ -585,7 +589,10 @@ class NginxCatalogueFinalObservationTests(unittest.TestCase):
                 BuildFixture.write(body, b"complete")
                 lane.receipt["client_observations"].append(dict(case_id=case.case_id, body_artifact=BuildFixture.record(body),
                     observed=dict(status=case.expect["status"], truncated=False, transport="http_status", body_length=8,
-                                  body_sha256=hashlib.sha256(b"complete").hexdigest())))
+                                  body_sha256=hashlib.sha256(b"complete").hexdigest(),
+                                  request=dict(method=case.document["request"]["method"], path=case.document["request"]["path"],
+                                               client_port=43210, body_length=len(core.request_body_bytes(case.document)),
+                                               body_sha256=hashlib.sha256(core.request_body_bytes(case.document)).hexdigest()))))
             lane.inputs = {}
             lane.verify_final()
             self.assertEqual(lane.receipt["status"], "PASS")
@@ -705,3 +712,89 @@ class NginxRequestedDenyContractTests(unittest.TestCase):
                 with self.assertRaises(NativeLaneError):
                     catalog.original_events(selected, rows, access_rows(selected),
                         run_id="original-unit", workers={123})
+
+
+def startup_workers(count=2, identity=65534):
+    return [{"pid": 201 + index, "Uid": [identity] * 4, "Gid": [identity] * 4} for index in range(count)]
+
+
+class NginxInitialWorkerTests(unittest.TestCase):
+    @contextmanager
+    def observation(self, samples, *, deadline=100, poll=None):
+        clock, seen = SimpleNamespace(now=0.0, sleeps=[]), []
+        lane = object.__new__(catalog.Lane)
+        lane.process = SimpleNamespace(pid=123, poll=mock.Mock(return_value=None, side_effect=poll))
+        lane.deadline, lane.receipt = deadline, {}
+        values = iter(samples) if not callable(samples) else None
+        def observe(master):
+            value = samples(master) if callable(samples) else next(values)
+            seen.append(deepcopy(value))
+            return value
+        def sleep(seconds):
+            clock.now += seconds
+            clock.sleeps.append(seconds)
+        with mock.patch.object(catalog.native_common, "_workers", side_effect=observe) as observed, \
+                mock.patch.object(catalog.time, "monotonic", side_effect=lambda: clock.now), \
+                mock.patch.object(catalog.time, "sleep", side_effect=sleep):
+            yield SimpleNamespace(lane=lane, clock=clock, seen=seen, observed=observed)
+
+    def test_initial_known_root_and_count_transitions_finish_with_strict_workers(self):
+        ready, mixed = startup_workers(), startup_workers()
+        mixed[0].update(Uid=[0, 65534, 65534, 65534], Gid=[0] * 4)
+        for samples in ([ready], [startup_workers(identity=0), ready], [mixed, ready],
+                        [[], startup_workers(1, 0), ready], [startup_workers(1), ready]):
+            with self.subTest(samples=samples), self.observation(samples) as run:
+                try:
+                    self.assertEqual(run.lane.workers(), ready)
+                except NativeLaneError as error:
+                    self.fail("legitimate initial worker transition rejected: " + str(error))
+                self.assertEqual(run.observed.call_count, len(samples))
+                self.assertEqual(len(run.clock.sleeps), len(samples) - 1)
+
+    def test_initial_timeout_retains_latest_real_mismatch_and_shared_deadline(self):
+        for count, deadline in ((2, 100), (0, 0.12)):
+            serial = iter(range(1000, 10000))
+            def sample(_master):
+                rows = startup_workers(count, 0)
+                if rows:
+                    rows[0]["pid"] = next(serial)
+                return rows
+            with self.subTest(count=count), self.observation(sample, deadline=deadline) as run:
+                with self.assertRaises(NativeLaneError):
+                    run.lane.workers()
+                self.assertIn("worker_observation_failure", run.lane.receipt)
+                self.assertEqual(run.lane.receipt["worker_observation_failure"]["workers"], run.seen[-1])
+                self.assertAlmostEqual(run.clock.now, min(8, deadline))
+
+    def test_initial_unknown_credentials_duplicate_master_or_extra_workers_fail_immediately(self):
+        invalid = [startup_workers(3), startup_workers()]
+        invalid[1][1]["pid"] = invalid[1][0]["pid"]
+        for field, value in (("Uid", [1234] * 4), ("Gid", [1234] * 4), ("Uid", [0] * 3), ("Gid", [True] * 4), ("pid", 123)):
+            rows = startup_workers()
+            rows[0][field] = value
+            invalid.append(rows)
+        for rows in invalid:
+            with self.subTest(rows=rows), self.observation(lambda _master: rows) as run:
+                with self.assertRaises(NativeLaneError):
+                    run.lane.workers()
+                self.assertEqual(run.observed.call_count, 1)
+                self.assertEqual(run.clock.sleeps, [])
+
+    def test_initial_observer_pgid_or_process_errors_never_retry(self):
+        for error in (NativeLaneError("native host child escaped its owned process group"),
+                      NativeLaneError("unrelated observer error"), ProcessLookupError("child disappeared")):
+            def sample(_master):
+                raise error
+            with self.subTest(error=error), self.observation(sample) as run:
+                with self.assertRaises(type(error)) as caught:
+                    run.lane.workers()
+                self.assertIs(caught.exception, error)
+                self.assertEqual(run.observed.call_count, 1)
+                self.assertEqual(run.clock.sleeps, [])
+
+    def test_initial_master_exit_before_or_during_startup_is_immediate(self):
+        for poll in ([17], [None, None, 17]):
+            with self.subTest(poll=poll), self.observation(lambda _master: startup_workers(identity=0), poll=poll) as run:
+                with self.assertRaisesRegex(NativeLaneError, "NGINX exited while waiting for workers"):
+                    run.lane.workers()
+                self.assertEqual(run.observed.call_count, len(poll) - 1)

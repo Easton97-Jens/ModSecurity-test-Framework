@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import redirect_stderr
 from copy import deepcopy
+import argparse
 import http.client
 import hashlib
 import importlib
@@ -51,9 +52,10 @@ def event_rows(selected, *, extra=False, run_id="native-fixture"):
                       ("request_headers", "request_body", "response_headers", "response_body")]
         else:
             phase = {"phase1": "request_headers", "phase2": "request_body",
-                     "phase3": "response_headers"}[case.phase]
+                     "phase3": "response_headers", "phase4": "response_body"}[case.phase]
             preceding = {"phase1": (), "phase2": ("request_headers",),
-                         "phase3": ("request_headers", "request_body")}[case.phase]
+                         "phase3": ("request_headers", "request_body"),
+                         "phase4": ("request_headers", "request_body", "response_headers")}[case.phase]
             events = [("phase_complete", previous_phase, False) for previous_phase in preceding]
             events += [("engine_decision", phase, True), (case.phase + "_intervention", phase, True)]
         events.append(("transaction_cleanup", "logging", disruptive))
@@ -68,6 +70,24 @@ def event_rows(selected, *, extra=False, run_id="native-fixture"):
                        eos_seen=True, cleanup_reason="normal" if cleanup else "",
                        rule_id=str(case.expect["rule_id"]) if has_rule else "",
                        http_status=case.expect["status"] if has_rule and not cleanup else 0)
+            if case is not None and case.phase == "phase2" and event in {"engine_decision", "phase2_intervention"}:
+                outcome = event == "phase2_intervention"
+                row.update(body_bytes_seen=len(core.request_body_bytes(case.document)), body_bytes_inspected=0,
+                           body_truncated=False, body_limit_outcome=None, headers_sent=False,
+                           body_started=False, response_committed=False, requested_action="deny",
+                           actual_action="deny" if outcome else "",
+                           visible_http_status=case.expect["status"] if outcome else 0,
+                           transport_result="http_status" if outcome else "", connection_aborted=False)
+            if case is not None and case.phase == "phase4" and phase == "response_body":
+                row.update(body_bytes_seen=len(core.response_body(case.document).encode()),
+                           body_bytes_inspected=len(core.response_body(case.document).encode()),
+                           original_http_status=200, body_truncated=False, body_limit_outcome=None,
+                           headers_sent=False, body_started=False, response_committed=False,
+                           requested_action="deny" if has_rule else "allow",
+                           actual_action="deny" if event == "phase4_intervention" else "",
+                           visible_http_status=403 if event == "phase4_intervention" else 0,
+                           transport_result="http_status" if event == "phase4_intervention" else "",
+                           connection_aborted=False)
             row["event_hash"] = event_integrity_hash(row, previous)
             previous = row["event_hash"]
             rows.append(row)
@@ -489,6 +509,7 @@ class ApacheCatalogueTests(unittest.TestCase):
         lane.receipt["artifacts"]["module"] = _artifact(tool)
         lane.receipt["compiler_tools"]["rustc"] = _artifact(tool)
         if len(lane.selected) == 3:
+            lane.receipt["backend_requests"] = []
             audit = lane.directory / "audit.log"
             audit.write_text("\n".join(f"{case.expect['rule_id']} {case.expect['audit_log']['message']}"
                                       for case in lane.selected))
@@ -605,6 +626,174 @@ class ApacheCatalogueTests(unittest.TestCase):
                 self.assertEqual(self.catalog.main(arguments), 77)
             self.assertEqual(run.call_args.kwargs, {"lane_factory": self.catalog.Lane})
             self.assertEqual(run.call_args.args[0].case, list(paths))
+
+
+    def rewrite_original_p2_events(self, lane, changes, *, event=None):
+        path = lane.directory / "events.jsonl"
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        previous = {}
+        for row in rows:
+            if row.get("rule_id") == "1100101" and row.get("event") in {"engine_decision", "phase2_intervention"} \
+                    and (event is None or row["event"] == event):
+                row.update(changes)
+            pid = row["transaction_id"].split("-")[1]
+            row["previous_event_hash"] = previous.get(pid, 0)
+            row["event_hash"] = previous[pid] = event_integrity_hash(row, row["previous_event_hash"])
+        path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+        path.chmod(0o600)
+        return rows
+
+    def test_original_p2_full_offered_body_eos_retention_and_compatibility_counter(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            lane = self.prepared_result(temporary)
+            rows = self.rewrite_original_p2_events(lane, {})
+            selected = next(case for case in lane.selected if case.phase == "phase2")
+            self.assertEqual(len(core.request_body_bytes(selected.document)), 26)
+            p2 = [row for row in rows if row.get("rule_id") == "1100101"
+                  and row["event"] in {"engine_decision", "phase2_intervention"}]
+            self.assertEqual(len(p2), 2)
+            self.assertTrue(all(row["body_bytes_seen"] == 26 and row["body_bytes_inspected"] == 0
+                                and row["eos_seen"] is True and row["body_truncated"] is False for row in p2))
+            with mock.patch.object(lane, "verify_runtime_artifacts"):
+                lane.verify_final()
+            self.assertEqual(lane.receipt["status"], "PASS")
+            self.assertEqual(lane.receipt["backend_requests"], [])
+            selected.verify_unchanged()
+
+    def test_original_p2_rehashed_partial_missing_eos_or_commit_cannot_pass(self):
+        for changes in ({"body_bytes_seen": 25}, {"body_bytes_seen": 27}, {"body_bytes_inspected": 26},
+                        {"eos_seen": False}, {"body_truncated": True}, {"body_limit_outcome": "process_partial"},
+                        {"headers_sent": True}, {"body_started": True}, {"response_committed": True}):
+            with self.subTest(changes=changes), tempfile.TemporaryDirectory() as temporary:
+                lane = self.prepared_result(temporary)
+                self.rewrite_original_p2_events(lane, changes)
+                with mock.patch.object(lane, "verify_runtime_artifacts"), self.assertRaises(NativeLaneError):
+                    lane.verify_final()
+                p2 = next(check for check in lane.receipt["checks"] if check["name"] == "deny_request_body_marker_403")
+                self.assertEqual(p2["status"], "FAIL")
+
+    def test_original_p2_actual_deny_outcome_cannot_be_substituted(self):
+        for changes in ({"actual_action": "log_only"}, {"visible_http_status": 0},
+                        {"transport_result": "log_only"}, {"rule_id": "1100001"},
+                        {"phase": "request_headers"}, {"connection_aborted": True}):
+            with self.subTest(changes=changes), tempfile.TemporaryDirectory() as temporary:
+                lane = self.prepared_result(temporary)
+                self.rewrite_original_p2_events(lane, changes, event="phase2_intervention")
+                with mock.patch.object(lane, "verify_runtime_artifacts"), self.assertRaises(NativeLaneError):
+                    lane.verify_final()
+
+    def test_original_baseline_trio_cannot_hide_an_echo_origin_request(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            lane = self.prepared_result(temporary)
+            lane.receipt["backend_requests"] = [{"method": "POST", "path": "/no-crs/request-body"}]
+            with mock.patch.object(lane, "verify_runtime_artifacts"), self.assertRaisesRegex(NativeLaneError, "origin"):
+                lane.verify_final()
+
+    def original_p4_case(self):
+        path = FRAMEWORK / "tests/cases/no-crs-baseline/deny_response_body_marker_403.yaml"
+        document = dict(core.load_case(path))
+        options = {"origin_response_content_type": True} if "origin_response_content_type" in catalog_cases.CatalogCase.__dataclass_fields__ else {}
+        return catalog_cases.CatalogCase(path, document, _artifact(path), core.runtime_case_id(document, path),
+                                        core.effective_expect(document), "phase4", **options)
+
+    def buffered_result(self, directory, *, allow=False):
+        selected = catalog_cases.load_cases([SINGLETONS[0]], FRAMEWORK) if allow else [self.original_p4_case()]
+        lane = self.prepared_result(directory, selected)
+        Path(lane.receipt["checks"][0]["body_path"]).chmod(0o600)
+        lane.buffered_p4, lane.backend = True, SimpleNamespace(server_port=8123)
+        case, payload = selected[0], core.response_body(selected[0].document).encode()
+        lane.additional_proxy_configuration()
+        lane.receipt["backend_requests"] = [dict(case.document["request"])]
+        lane.receipt["backend_responses"] = [{"method": "GET", "path": case.document["request"]["path"],
+            "status": 200, "content_type": case.document["response"].get("content_type", "text/plain"),
+            "content_length": len(payload), "body_sha256": hashlib.sha256(payload).hexdigest(), "bytes_written": len(payload)}]
+        if not allow:
+            audit = lane.directory / "audit.log"
+            audit.write_text("1100301 no-crs phase-4 intervention probe\n")
+            audit.chmod(0o600)
+            lane.receipt["audit_output"] = {"retained": _artifact(audit)}
+            self.buffered_client_body(lane, b"<html>403</html>\n")
+        return lane
+
+    def buffered_client_body(self, lane, payload):
+        check = lane.receipt["checks"][0]
+        Path(check["body_path"]).write_bytes(payload)
+        check["observed"].update(body=payload, body_length=len(payload))
+        access = lane.directory / "requests.log"
+        lines = access.read_text().splitlines()
+        lines[-1] = lines[-1].rsplit("\t", 1)[0] + "\t" + str(len(payload))
+        access.write_text("\n".join(lines) + "\n")
+
+    def rewrite_p4(self, lane, changes):
+        path = lane.directory / "events.jsonl"
+        rows, previous = [json.loads(line) for line in path.read_text().splitlines()], {}
+        for row in rows:
+            if row["transaction_id"] == "httpd-123-2" and row["phase"] == "response_body":
+                row.update(changes)
+            pid = row["transaction_id"].split("-")[1]
+            row["previous_event_hash"] = previous.get(pid, 0)
+            row["event_hash"] = previous[pid] = event_integrity_hash(row, row["previous_event_hash"])
+        path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+        return rows
+
+    def test_buffered_p4_explicit_cli_and_default_closed_response_binding(self):
+        case = self.original_p4_case()
+        args = SimpleNamespace(case=[case.path], buffered_p4=True)
+        with mock.patch.object(argparse.ArgumentParser, "parse_args", return_value=args), mock.patch.object(ConnectorContext, "from_environment", return_value=SimpleNamespace(tests=FRAMEWORK)), mock.patch.object(apache_native, "run_lane", return_value=77), redirect_stderr(io.StringIO()):
+            try:
+                code = self.catalog.main([])
+            except SystemExit as error:
+                code = error.code
+            self.assertEqual(code, 77, "explicit buffered original must reach the complete materializer")
+        with self.assertRaises(NativeLaneError):
+            self.catalog.selection([case.path], FRAMEWORK)
+        self.assertIs(case.binding().get("origin_response_content_type"), True)
+        self.assertEqual(case.binding().get("response_sha256"), catalog_cases._digest(case.document["response"]))
+
+    def test_buffered_p4_materializer_retains_original_rules_audit_origin_and_scope(self):
+        case = self.original_p4_case()
+        with tempfile.TemporaryDirectory() as temporary:
+            lane, state = self.fixture_lane(temporary, [case])
+            lane.buffered_p4, lane.backend = True, SimpleNamespace(server_port=8123)
+            rules = lane.directory / "rules.conf"
+            lane.write_primary_rules(rules, state=state, worker=SimpleNamespace(pw_uid=os.getuid()), group=SimpleNamespace(gr_gid=os.getgid()))
+            expected = (FRAMEWORK / "tests/rules/no-crs-baseline.conf").read_text() + case.document["rules"].replace("@@AUDIT_LOG@@", str(state / "audit.log")).replace("@@AUDIT_LOG_DIR@@", str(state / "audit"))
+            self.assertEqual(rules.read_text(), expected)
+            self.assertEqual(lane.audit_file, state / "audit.log")
+            config = lane.additional_proxy_configuration()
+            self.assertIn('modsecurity_response_body_mode buffered', config)
+            self.assertIn('modsecurity_response_capture_limit 65536', config)
+            self.assertIn('<LocationMatch "^/no-crs/response-body$">', config)
+            self.assertEqual(self.backend_exchange(lane, path=case.document["request"]["path"]), {"status": 200, "body": b"no-crs-response-body-marker", "content_type": "text/plain", "content_length": "27"})
+            self.assertEqual(lane.receipt["backend_responses"][0]["bytes_written"], 27)
+        case.verify_unchanged()
+
+    def test_buffered_p4_finalizer_requires_complete_precommit_denial(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            lane = self.buffered_result(temporary)
+            with mock.patch.object(NativeLane, "bindings"):
+                lane.verify_final()
+            self.assertEqual(lane.receipt["checks"][0]["audit_rule_id"], 1100301)
+            with mock.patch.dict(lane.receipt, backend_responses=[]), mock.patch.object(NativeLane, "bindings"), self.assertRaises(NativeLaneError):
+                lane.verify_final()
+        changes = [("body_bytes_seen",26),("body_bytes_seen",28),("body_bytes_inspected",26),("eos_seen",False),("body_truncated",True),("body_limit_outcome","process_partial"),("headers_sent",True),("body_started",True),("response_committed",True),("actual_action","log_only"),("visible_http_status",0),("transport_result","log_only"),("connection_aborted",True)]
+        for key, value in changes:
+            with self.subTest(field=key, value=value), tempfile.TemporaryDirectory() as temporary:
+                lane = self.buffered_result(temporary)
+                rows = self.rewrite_p4(lane, {key:value})
+                groups, cases, _ = self.catalog.case_groups(lane.selected, rows, lane.directory.name, {123,456})
+                with self.assertRaises(NativeLaneError):
+                    lane.verify_catalogue(groups, cases, lane.directory / "audit.log")
+
+    def test_buffered_original_allow_replays_exact_bytes_once(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            lane = self.buffered_result(temporary, allow=True)
+            with mock.patch.object(NativeLane, "bindings"):
+                lane.verify_final()
+            self.assertEqual(lane.receipt["event_evidence"]["transactions"], 2)
+            self.buffered_client_body(lane, core.response_body(lane.selected[0].document).encode()*2)
+            with mock.patch.object(NativeLane, "bindings"), self.assertRaises(NativeLaneError):
+                lane.verify_final()
 
 
 if __name__ == "__main__":

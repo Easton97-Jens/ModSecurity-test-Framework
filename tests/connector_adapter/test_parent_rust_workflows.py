@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import fnmatch
+import io
 import os
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
+from unittest import mock
 
 import yaml
 
@@ -57,9 +62,7 @@ def assert_sonar_contract(case, workflow, config):
             "sonar.organization",
             "sonar.host.url",
             "sonar.sources",
-            "sonar.tests",
             "sonar.inclusions",
-            "sonar.test.inclusions",
         },
     )
     case.assertNotIn("sonar.coverage.exclusions", config)
@@ -109,6 +112,97 @@ class ParentRustWorkflowTests(unittest.TestCase):
         self.assertTrue(self.root.is_absolute())
         self.sonar = document(self.root, "sonarqube.yml")
         self.config = properties(self.root)
+
+    @contextlib.contextmanager
+    def sonar_scope_checkout(self, *, missing_scope=None, extra_path=None):
+        scopes = ("modsecurity-core", "modsecurity-rs", "modsecurity-connectors")
+        paths = (
+            "modsecurity-core/src/lib.rs",
+            "modsecurity-core/tests/parity.rs",
+            "modsecurity-rs/src/lib.rs",
+            "modsecurity-connectors/apache/src/lib.rs",
+            "modsecurity-connectors/apache/src/lib_tests.rs",
+        )
+        with tempfile.TemporaryDirectory(prefix="parent-sonar-scope-") as temporary:
+            root = Path(temporary)
+            selected = [
+                path for path in paths
+                if missing_scope is None or not path.startswith(missing_scope + "/")
+            ]
+            for scope in scopes:
+                if scope != missing_scope:
+                    (root / scope).mkdir()
+            if extra_path is not None:
+                selected.append(extra_path)
+            for relative in selected:
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("// actual Rust fixture source\n")
+            (root / "sonar-project.properties").write_bytes(
+                (self.root / "sonar-project.properties").read_bytes()
+            )
+            yield root, selected
+
+    def run_sonar_scope_verifier(self, root, paths):
+        runs = [
+            step.get("run", "")
+            for job in self.sonar.get("jobs", {}).values()
+            for step in job.get("steps", [])
+            if step.get("name") == "Verify the Parent binding and complete Rust source scope"
+        ]
+        self.assertEqual(len(runs), 1)
+        opening = "python3 -I - <<'PY'\n"
+        self.assertEqual(runs[0].count(opening), 1)
+        body, separator, _ = runs[0].split(opening, 1)[1].partition("\nPY\n")
+        self.assertTrue(separator, "workflow-owned scope verifier must be terminated")
+        # Only the read-only Git index is projected; the exact workflow program
+        # reads real properties/directories and checks every declared Rust path.
+        entries = b"".join(
+            b"100644 " + b"0" * 40 + b" 0\t" + name.encode("utf-8") + b"\0"
+            for name in paths
+        )
+        output = io.StringIO()
+        result = subprocess.CompletedProcess(
+            ["git", "ls-files", "--stage", "-z"], 0, stdout=entries
+        )
+        with (
+            contextlib.chdir(root),
+            mock.patch.object(subprocess, "run", return_value=result) as git,
+            contextlib.redirect_stdout(output),
+        ):
+            exec(compile(body, "sonarqube.yml:Parent Rust scope", "exec"), {"__name__": "__main__"})
+        git.assert_called_once_with(
+            ["git", "ls-files", "--stage", "-z"],
+            check=True,
+            stdout=subprocess.PIPE,
+        )
+        return output.getvalue()
+
+    def test_sonar_scope_without_root_tests_keeps_crate_local_rust_tests(self):
+        with self.sonar_scope_checkout() as (root, paths):
+            self.assertFalse((root / "tests").exists())
+            output = self.run_sonar_scope_verifier(root, paths)
+            self.assertIn(f"all {len(paths)} tracked Rust files", output)
+            configured = properties(root)
+            for key in ("sonar.sources", "sonar.tests"):
+                for scope in filter(None, configured.get(key, "").split(",")):
+                    with self.subTest(property=key, scope=scope):
+                        self.assertTrue(
+                            (root / scope).is_dir(),
+                            f"{key} refers to the absent directory {scope}",
+                        )
+            self.assertTrue((root / "modsecurity-core/tests/parity.rs").is_file())
+
+    def test_sonar_scope_verifier_rejects_missing_configured_source_directory(self):
+        with self.sonar_scope_checkout(missing_scope="modsecurity-rs") as (root, paths):
+            self.assertFalse((root / "modsecurity-rs").exists())
+            with self.assertRaisesRegex(SystemExit, "source directory"):
+                self.run_sonar_scope_verifier(root, paths)
+
+    def test_sonar_scope_verifier_rejects_rust_outside_three_retained_scopes(self):
+        with self.sonar_scope_checkout(extra_path="tests/orphan.rs") as (root, paths):
+            with self.assertRaisesRegex(SystemExit, "outside the Sonar scope"):
+                self.run_sonar_scope_verifier(root, paths)
 
     def test_sonar_uses_root_identity_official_signed_scanner_and_real_gate(self):
         assert_sonar_contract(self, self.sonar, self.config)

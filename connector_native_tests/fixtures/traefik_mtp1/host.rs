@@ -99,11 +99,9 @@ fn run() -> Result<(), &'static str> {
         4,
     )
     .map_err(|_| "MRC1 bind failed")?;
-    let output = private_log(&root.join("go-peer.log"))?;
+    let output = private_log(&root.join("rust-peer.log"))?;
     let mut child = Peer(
         Command::new(peer)
-            .arg("-test.run=^TestRustMTP1Peer$")
-            .arg("-test.v")
             .env("MSC_MTP_SOCKET", &mtp_path)
             .env("MSC_MRC_SOCKET", &mrc_path)
             .env("MSC_AUTH_ADDRESS", address.to_string())
@@ -112,7 +110,7 @@ fn run() -> Result<(), &'static str> {
             .stdout(output.try_clone().map_err(|_| "peer log clone failed")?)
             .stderr(output)
             .spawn()
-            .map_err(|_| "Go peer start failed")?,
+            .map_err(|_| "Rust client start failed")?,
     );
     let deadline = Instant::now() + Duration::from_secs(20);
     let mut authorizations = 0;
@@ -142,7 +140,7 @@ fn run() -> Result<(), &'static str> {
         if let Some(mut connection) = companion.accept().map_err(|_| "MRC1 accept failed")? {
             companions += 1;
             while connection.is_open() {
-                // The actual Go peer drives each bounded request/reply in order.
+                // The actual Rust client drives each bounded request/reply in order.
                 // EOF after release closes the private session; the final peer
                 // exit plus registry/event checks must still all pass.
                 if connection.serve_next().is_err() {
@@ -153,9 +151,9 @@ fn run() -> Result<(), &'static str> {
                 }
             }
         }
-        if let Some(exit) = child.0.try_wait().map_err(|_| "Go peer wait failed")? {
+        if let Some(exit) = child.0.try_wait().map_err(|_| "Rust client wait failed")? {
             if !exit.success() {
-                return Err("actual Go peer rejected Rust interoperability");
+                return Err("actual Rust client rejected Rust interoperability");
             }
             break;
         }

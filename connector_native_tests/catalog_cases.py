@@ -53,9 +53,18 @@ def origin_response_header_entries(case: dict) -> list[tuple[str, str]]:
     return entries
 
 
-def validate_supported(case: dict, *, origin_response_headers: bool = False) -> tuple[dict, str]:
+def origin_response_content_type_value(case: dict) -> str:
+    value = case.get("response", {}).get("content_type", "text/plain")
+    if not isinstance(value, str) or not 1 <= len(value) <= 256 or \
+            not value.isascii() or value != value.strip() or re.search(r"[\x00-\x1f\x7f]", value):
+        raise NativeLaneError("catalogue origin content type cannot be materialized faithfully")
+    return value
+
+
+def validate_supported(case: dict, *, origin_response_headers: bool = False,
+                       origin_response_content_type: bool = False) -> tuple[dict, str]:
     """Refuse unsupported semantics before building or sending host traffic."""
-    if type(origin_response_headers) is not bool:
+    if type(origin_response_headers) is not bool or type(origin_response_content_type) is not bool:
         raise NativeLaneError("catalogue origin materializer selection must be boolean")
     if not core.is_runtime_materializable(case) or core.case_requires_crs(case) or \
             core.modsecurity_test_variant() == "with-crs":
@@ -101,10 +110,14 @@ def validate_supported(case: dict, *, origin_response_headers: bool = False) -> 
         if name.lower() == "content-length" and str(value) != str(len(body)):
             raise NativeLaneError("catalogue declared length differs from its original body")
     response_fields = {"body", "headers"} if origin_response_headers else {"body"}
+    if origin_response_content_type:
+        response_fields.add("content_type")
     if set(case.get("response", {})) - response_fields:
         raise NativeLaneError("catalogue response needs an unsupported origin materializer")
     if origin_response_headers:
         origin_response_header_entries(case)
+    if origin_response_content_type:
+        origin_response_content_type_value(case)
     return expect, phases[0]
 
 
@@ -117,6 +130,7 @@ class CatalogCase:
     expect: dict
     phase: str
     origin_response_headers: bool = False
+    origin_response_content_type: bool = False
 
     def binding(self) -> dict:
         binding = {"case_id": self.case_id, "yaml": self.source,
@@ -124,8 +138,10 @@ class CatalogCase:
                 "rules_sha256": hashlib.sha256(self.document["rules"].encode()).hexdigest(),
                 "request_sha256": _digest(self.document["request"]),
                 "variant": core.modsecurity_test_variant()}
-        if self.origin_response_headers:
-            return {**binding, "origin_response_headers": True,
+        if self.origin_response_headers or self.origin_response_content_type:
+            return {**binding,
+                    **({"origin_response_headers": True} if self.origin_response_headers else {}),
+                    **({"origin_response_content_type": True} if self.origin_response_content_type else {}),
                     "response_sha256": _digest(self.document.get("response", {}))}
         return binding
 
@@ -146,7 +162,8 @@ class CatalogCase:
 
 
 def load_cases(paths: list[Path], framework: Path, *,
-               origin_response_headers: bool = False) -> list[CatalogCase]:
+               origin_response_headers: bool = False,
+               origin_response_content_type: bool = False) -> list[CatalogCase]:
     if not 1 <= len(paths) <= MAX_CASES:
         raise NativeLaneError("explicit catalogue selection must contain 1..32 cases")
     allowed = (framework / "tests/cases").resolve(strict=True)
@@ -163,13 +180,15 @@ def load_cases(paths: list[Path], framework: Path, *,
             raise NativeLaneError("catalogue source exceeds its bound")
         source = _artifact(path)
         case = dict(core.load_case(path))
-        expect, phase = validate_supported(case, origin_response_headers=origin_response_headers)
+        expect, phase = validate_supported(case, origin_response_headers=origin_response_headers,
+                                          origin_response_content_type=origin_response_content_type)
         identity = core.runtime_case_id(case, path)
         if identity in identities:
             raise NativeLaneError("catalogue case identity is duplicated")
         identities.add(identity)
         selected = CatalogCase(path, case, source, identity, expect, phase,
-                               origin_response_headers=origin_response_headers)
+                               origin_response_headers=origin_response_headers,
+                               origin_response_content_type=origin_response_content_type)
         selected.verify_unchanged()
         results.append(selected)
     return results

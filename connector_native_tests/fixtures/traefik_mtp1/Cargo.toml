@@ -14,3 +14,7 @@ modsecurity-connector-traefik = { path = "../modsecurity-connectors/traefik" }
 
 [lints]
 workspace = true
+
+[[bin]]
+name = "mtp1-rust-client"
+path = "src/client.rs"

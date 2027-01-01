@@ -1,8 +1,8 @@
-"""Run exactly two unchanged original P1 YAMLs on reviewed Rust NGINX H1.
+"""Run unchanged original P1 pair or explicit P2/P3/P4 singletons on Rust NGINX H1.
 
 H3 build provenance selects immutable artifacts, never qualifies this H1 run.
 The current Framework caller has its own continuously checked source binding.
-No build, buffered-P2, H2/H3 execution or full-profile promotion is performed.
+No build, H2/H3 execution or full-profile promotion is performed.
 """
 from __future__ import annotations
 
@@ -36,6 +36,9 @@ from modsecurity_test_framework.runners import runner_core as core
 PROFILE = "nginx-rust-native-h1"
 BUILD_PROFILE = "nginx-rust-native-h3"
 CASE_NAMES = ("deny_header_marker_403", "deny_with_alternative_status")
+SINGLETON_PHASES = {"deny_request_body_marker_403": "phase2",
+                    "deny_response_header_marker_403": "phase3",
+                    "deny_response_body_marker_403": "phase4"}
 MAX_OUTPUT = 1024 * 1024
 def sha(path):
     return native_common._artifact(path)["sha256"]
@@ -43,9 +46,15 @@ def sha(path):
 
 
 def selection(paths, framework):
-    selected = catalog_cases.load_cases(paths, framework)
-    require(not any("request_body_buffered" in case.document.get("required_capabilities", [])
-                    for case in selected), "NGINX catalogue does not implement buffered P2")
+    singletons = {(framework / "tests/cases/no-crs-baseline" / (name + ".yaml")).resolve(): phase
+                  for name, phase in SINGLETON_PHASES.items()}
+    resolved = [(path if path.is_absolute() else framework / path).resolve(strict=True) for path in paths]
+    phase = singletons.get(resolved[0]) if len(resolved) == 1 else None
+    selected = catalog_cases.load_cases(paths, framework,
+        origin_response_headers=phase == "phase3", origin_response_content_type=phase == "phase4")
+    if phase is not None:
+        require(selected[0].phase == phase, "original singleton phase differs")
+        return selected
     expected = {(framework / "tests/cases/no-crs-baseline" / (name + ".yaml")).resolve() for name in CASE_NAMES}
     require(len(selected) == 2 and {case.path for case in selected} == expected
             and all(case.phase == "phase1" for case in selected),
@@ -117,6 +126,13 @@ def _build_logs(doc, original, context):
 def select_artifacts(args, context):
     """Explicit H1 consumer of unchanged H3 build provenance; no host acceptance."""
     require(context.profile == PROFILE, "CONNECTOR_TEST_PROFILE must select the H1 catalogue")
+    selected = _select_build_artifacts(args, context)
+    return {**selected, "provenance": {**selected["provenance"],
+            "h1_host_qualification_from_build_review": False}}
+
+
+def _select_build_artifacts(args, context):
+    """Validate unchanged build provenance after the caller's own profile gate."""
     doc = private_review(args.build_review, args.build_review_sha256)
     try:
         require(doc["status"] == "PASS_NGINX_H3_BUILD_REVIEW"
@@ -171,7 +187,7 @@ def select_artifacts(args, context):
         "review": {"path": str(args.build_review), "sha256": args.build_review_sha256},
         "original_build_receipt": {"path": str(receipt_path), "sha256": reviewed["build_receipt_sha256"]},
         "source_binding": historical, "fresh_module_production_observed_in_original_build": True,
-        "rebuild_performed": False, "h1_host_qualification_from_build_review": False}}
+        "rebuild_performed": False}}
 
 
 def materialize_rules(selected, framework, directory):
@@ -191,9 +207,16 @@ def request(port, selected):
     body, entries = core.request_body_bytes(selected.document), core.request_header_entries(selected.document)
     if "host" not in {name.lower() for name, _ in entries}:
         entries = [*entries, ("Host", "example.test")]
+    if body and "content-length" not in {name.lower() for name, _ in entries}:
+        entries = [*entries, ("Content-Length", str(len(body)))]
     client = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
     try:
         original = selected.document["request"]
+        if client.sock is None:
+            client.connect()
+        local = client.sock.getsockname()
+        require(len(local) >= 2 and type(local[1]) is int and 1 <= local[1] <= 65535,
+                "actual original client endpoint is unavailable")
         client.putrequest(original.get("method", "GET"), original["path"], skip_host=True, skip_accept_encoding=True)
         for name, value in entries:
             client.putheader(name, str(value))
@@ -206,7 +229,10 @@ def request(port, selected):
             payload, truncated = error.partial, True
         truncated |= length is not None and len(payload) < length
         require(len(payload) <= catalog_cases.MAX_ENTITY, "original response exceeds its bound")
-        return {"status": response.status, "body": payload, "truncated": truncated, "transport": "http_status"}
+        return {"status": response.status, "body": payload, "truncated": truncated, "transport": "http_status",
+                "request": {"client_port": local[1], "method": original.get("method", "GET"),
+                    "path": original["path"], "body_length": len(body),
+                    "body_sha256": hashlib.sha256(body).hexdigest()}}
     finally:
         client.close()
 
@@ -214,12 +240,12 @@ def request(port, selected):
 def original_events(selected, rows, access, *, run_id, workers):
     """Validate complete original Common chains and trusted host/PID joins."""
     groups = native_common._validate_events(rows, run_id, workers)
-    require(len(groups) == len(selected) == 2, "missing or extra original native transactions")
+    require(len(groups) == len(selected), "missing or extra original native transactions")
     readiness = [row for row in access if row.get("method") in ("", "-") and row.get("uri") in ("", "-")]
     require(len(readiness) <= 1 and all(row.get("status") in (400, 499) and row.get("pid") in workers
                                     for row in readiness), "unexpected TCP-readiness access record")
     originals = [row for row in access if row not in readiness]
-    require(len(originals) == 2, "missing or extra original HTTP access records")
+    require(len(originals) == len(selected), "missing or extra original HTTP access records")
     matched, output = set(), []
     for case in selected:
         method, uri = (case.document["request"][key] for key in ("method", "path"))
@@ -234,26 +260,50 @@ def original_events(selected, rows, access, *, run_id, workers):
         require(len(hosts) == 1 and hosts[0].get("pid") == pid and hosts[0].get("status") == case.expect["status"]
                 and hosts[0].get("protocol") == "HTTP/1.1" and hosts[0].get("requests") == 1,
                 "trusted original host access/PID/status join differs")
-        require([row.get("event") for row in events] == ["engine_decision", "phase1_intervention", "transaction_cleanup"]
+        phase = {"phase1": "request_headers", "phase2": "request_body",
+                 "phase3": "response_headers", "phase4": "response_body"}[case.phase]
+        intervention = {"phase1": "phase1_intervention", "phase2": "phase2_intervention",
+                        "phase3": "phase3_intervention", "phase4": "phase4_intervention"}[case.phase]
+        ordered_phases = ("request_headers", "request_body", "response_headers", "response_body")
+        prefix = ordered_phases[:ordered_phases.index(phase)]
+        require([row.get("event") for row in events] == ["phase_complete"] * len(prefix) +
+                ["engine_decision", intervention, "transaction_cleanup"]
                 and all((row.get("method"), row.get("uri")) == (method, uri) for row in events[:-1]),
-                "original phase1 event sequence/request differs")
-        require(all(events[0].get(key) == value for key, value in {
-            "phase": "request_headers", "rule_id": str(case.expect["rule_id"]),
+                "original phase event sequence/request differs")
+        completed = events[:len(prefix)]
+        require([row.get("phase") for row in completed] == list(prefix)
+                and all(row.get("status") == "ok" and row.get("requested_action") == "allow"
+                        for row in completed), "original completed phase prefix differs")
+        decision, host_action, cleanup = events[len(prefix):]
+        require(all(decision.get(key) == value for key, value in {
+            "phase": phase, "rule_id": str(case.expect["rule_id"]),
             "http_status": case.expect["status"], "requested_action": "deny"}.items()),
             "original engine rule/phase/status differs")
-        require(all(events[1].get(key) == value for key, value in {
-            "phase": "request_headers", "requested_action": "deny", "actual_action": "deny",
+        require(all(host_action.get(key) == value for key, value in {
+            "phase": phase, "requested_action": "deny", "actual_action": "deny",
             "transport_result": "http_status", "visible_http_status": case.expect["status"],
             "connection_aborted": False, "client_disconnected": False, "upstream_disconnected": False}.items()),
             "original NGINX deny host action differs")
+        require(cleanup.get("phase") == "logging" and cleanup.get("status") == "ok"
+                and cleanup.get("cleanup_reason") == "normal", "original normal P5 differs")
+        if case.phase == "phase4":
+            length = len(core.response_body(case.document).encode())
+            required = {"body_bytes_seen": length, "body_bytes_inspected": length,
+                        "eos_seen": True, "headers_sent": False, "body_started": False,
+                        "response_committed": False, "original_http_status": 200}
+            require(all(all(row.get(key) == value for key, value in required.items())
+                        for row in (decision, host_action)),
+                    "original buffered P4 lacks exact body/EOS or precommit evidence")
         output.append({"case_id": case.case_id, "transaction_id": identity, "native_owner_pid": pid,
                        "events": events, "access": hosts[0]})
     return output, len(readiness)
 
 
 class Origin(HTTPServer):
-    def __init__(self):
+    def __init__(self, selected=()):
         self.observed, self.errors = [], []
+        self.cases = {(case.document["request"]["method"], case.document["request"]["path"]): case
+                      for case in selected}
         super().__init__(("127.0.0.1", 0), OriginHandler)
 
     def handle_error(self, _request, _address):
@@ -269,9 +319,60 @@ class OriginHandler(BaseHTTPRequestHandler):
         self.connection.settimeout(1)
 
     def do_GET(self):
-        self.server.observed.append({"method": self.command, "path": self.path})
-        self.send_error(502)
+        case = self.server.cases.get((self.command, self.path))
+        if case is None or case.phase not in {"phase3", "phase4"}:
+            self.server.observed.append({"method": self.command, "path": self.path})
+            self.server.errors.append("unexpected_origin_dispatch")
+            self.send_error(502)
+            self.close_connection = True
+            return
+        case.verify_unchanged()
+        lengths = self.headers.get_all("Content-Length", [])
+        require(not self.headers.get_all("Transfer-Encoding", []) and len(lengths) <= 1,
+                "original origin request framing differs")
+        length = int(lengths[0]) if lengths and re.fullmatch(r"[0-9]+", lengths[0]) else 0
+        require(0 <= length <= catalog_cases.MAX_ENTITY, "original origin request exceeds its bound")
+        request_body = self.rfile.read(length)
+        require(len(request_body) == length, "original origin request ended early")
+        body = core.response_body(case.document).encode()
+        require(len(body) <= catalog_cases.MAX_ENTITY, "original origin response exceeds its bound")
+        headers = catalog_cases.origin_response_header_entries(case.document)
+        content_type = catalog_cases.origin_response_content_type_value(case.document)
+        self.server.observed.append({"method": self.command, "path": self.path,
+            "request_body_length": length, "request_body_sha256": hashlib.sha256(request_body).hexdigest(),
+            "response_body_length": len(body), "response_body_sha256": hashlib.sha256(body).hexdigest(),
+            "response_headers": [list(entry) for entry in headers], "response_content_type": content_type})
+        self.send_response(200)
+        for name, value in headers:
+            self.send_header(name, value)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(body)
         self.close_connection = True
+
+    do_POST = do_GET
+
+
+def _initial_worker_mismatch(master, rows):
+    require(isinstance(rows, list) and len(rows) <= 2, "unexpected initial NGINX worker count")
+    pids = [row.get("pid") for row in rows if isinstance(row, dict)]
+    require(len(pids) == len(rows) and all(type(pid) is int and pid > 0 and pid != master for pid in pids)
+            and len(set(pids)) == len(pids), "invalid or duplicate initial NGINX worker identity")
+    for row in rows:
+        for field in ("Uid", "Gid"):
+            values = row.get(field)
+            require(isinstance(values, list) and len(values) == 4
+                    and all(type(value) is int and value in {0, 65534} for value in values),
+                    "unknown initial NGINX worker credentials")
+    if len(rows) == 2 and all(row.get("Uid") == row.get("Gid") == [65534] * 4 for row in rows):
+        return None
+    error = NativeLaneError("NGINX initial worker count/credentials did not become ready before deadline")
+    error._nginx_worker_failure = {"master_pid": master, "worker_count": len(rows),
+        "code": "worker_process_count_mismatch" if len(rows) != 2 else "worker_process_credentials_mismatch",
+        "workers": [{"pid": row["pid"], "Uid": list(row["Uid"]), "Gid": list(row["Gid"])} for row in rows]}
+    return error
 
 
 class Lane(NativeLane):
@@ -293,7 +394,8 @@ class Lane(NativeLane):
         self.receipt.update(selection_mode="existing_framework_yaml", catalogue=[case.binding() for case in selected],
             build_provenance=proof["provenance"], artifacts=proof["document"]["artifacts"],
             added_correlation_header=None, original_rules_requests_expectations=True,
-            qualification_scope="two-original-p1-http1", client_observations=[])
+            qualification_scope="two-original-p1-http1" if len(selected) == 2 else
+                "one-original-" + selected[0].phase + "-http1", client_observations=[])
         self.inputs = dict(proof["inputs"])
         paths = [case.path for case in selected]
         paths += [context.tests / relative for relative in (
@@ -313,15 +415,29 @@ class Lane(NativeLane):
 
     def workers(self):
         until = min(self.deadline, time.monotonic() + 8)
+        last_mismatch = None
         while True:
             require(self.process.poll() is None, "NGINX exited while waiting for workers")
+            if time.monotonic() >= until:
+                if last_mismatch is not None:
+                    raise last_mismatch
+                raise NativeLaneError("NGINX worker deadline exceeded")
             rows = native_common._workers(self.process.pid)
-            if len(rows) == 2:
+            mismatch = _initial_worker_mismatch(self.process.pid, rows)
+            receipt = getattr(self, "receipt", None)
+            if mismatch is None:
                 require(all(row.get("Uid") == row.get("Gid") == [65534] * 4 for row in rows),
                         "actual nonroot worker identities differ")
+                if isinstance(receipt, dict):
+                    receipt.pop("worker_observation_failure", None)
                 return rows
-            require(time.monotonic() < until, "NGINX worker deadline exceeded")
-            time.sleep(.05)
+            last_mismatch = mismatch
+            if isinstance(receipt, dict):
+                receipt["worker_observation_failure"] = mismatch._nginx_worker_failure
+            remaining = until - time.monotonic()
+            if remaining <= 0:
+                raise mismatch
+            time.sleep(min(.05, remaining))
 
     def ready(self):
         until = min(self.deadline, time.monotonic() + 8)
@@ -339,18 +455,26 @@ class Lane(NativeLane):
     def configuration(self, rules, events, state):
         quote = nginx_native._quote
         config = self.directory / "nginx.conf"
+        modes = ""
+        if any(case.phase == "phase2" for case in self.selected):
+            modes += " modsecurity_request_body_mode buffered;\n"
+        if any(case.phase == "phase4" for case in self.selected):
+            modes += (" modsecurity_response_body_mode buffered;\n"
+                      f" modsecurity_response_spool_dir {quote(state / 'spool')};\n"
+                      f" modsecurity_response_capture_limit {catalog_cases.MAX_ENTITY};\n")
         native_common._private_file(config, f'''load_module {quote(Path(self.receipt['artifacts']['module']['path']))};
 daemon off; master_process on; user nobody nogroup; worker_processes 2;
 pid {quote(self.directory / 'nginx.pid')}; error_log {quote(self.directory / 'error.log')} notice;
 events {{ worker_connections 128; }}
 http {{
- log_format original_p1 escape=json '{{"method":"$request_method","uri":"$request_uri","status":$status,"pid":$pid,"protocol":"$server_protocol","connection":$connection,"requests":$connection_requests}}';
+ log_format original_p1 escape=json '{{"method":"$request_method","uri":"$request_uri","status":$status,"pid":$pid,"protocol":"$server_protocol","connection":$connection,"requests":$connection_requests,"client_port":$remote_port,"body_bytes_sent":$body_bytes_sent}}';
  access_log {quote(self.directory / 'access.jsonl')} original_p1;
  client_body_temp_path {quote(state / 'body')}; proxy_temp_path {quote(state / 'proxy')};
  fastcgi_temp_path {quote(state / 'fastcgi')}; uwsgi_temp_path {quote(state / 'uwsgi')}; scgi_temp_path {quote(state / 'scgi')};
  client_max_body_size 64k; client_body_buffer_size 1k; default_type text/plain;
  modsecurity on; modsecurity_rules_file {quote(rules)};
  modsecurity_phase4_log {quote(events)}; modsecurity_event_run_id {self.directory.name};
+{modes}
  server {{ listen 127.0.0.1:{self.port}; server_name example.test;
   location / {{ proxy_pass http://127.0.0.1:{self.origin.server_port}; }}
  }}
@@ -379,13 +503,17 @@ http {{
         docroot.chmod(0o755)
         state.mkdir(mode=0o700)
         os.chown(state, worker.pw_uid, group.gr_gid)
+        spool = state / "spool"
+        spool.mkdir(mode=0o700)
+        os.chown(spool, worker.pw_uid, group.gr_gid)
         (docroot / "allow").write_bytes(b"ordinary-response\n")
         (docroot / "allow").chmod(0o444)
-        require(self.selected[0].document["rules"] == self.selected[1].document["rules"], "original shared rule inputs differ")
+        require(all(case.document["rules"] == self.selected[0].document["rules"] for case in self.selected),
+                "original shared rule inputs differ")
         rules, self.audit = materialize_rules(self.selected[0], self.context.tests, self.directory)
         self.events = self.directory / "events.jsonl"
         native_common._private_file(self.events, "")
-        self.origin = Origin()
+        self.origin = Origin(self.selected)
         self.origin_thread = threading.Thread(target=lambda: self.origin.serve_forever(poll_interval=.05), name="nginx-catalogue-origin")
         self.origin_thread.start()
         with socket.socket() as reservation:
@@ -474,7 +602,22 @@ http {{
 
     def verify_final(self):
         self.bindings()
-        require(not self.origin.observed and not self.origin.errors, "original P1 denial reached the origin")
+        upstream = [case for case in self.selected if case.phase in {"phase3", "phase4"}]
+        require(len(self.origin.observed) == len(upstream) and not self.origin.errors,
+                "original origin dispatch count/errors differ")
+        for case in upstream:
+            request_body = core.request_body_bytes(case.document)
+            body = core.response_body(case.document).encode()
+            expected = {"method": case.document["request"]["method"], "path": case.document["request"]["path"],
+                "request_body_length": len(request_body), "request_body_sha256": hashlib.sha256(request_body).hexdigest(),
+                "response_body_length": len(body), "response_body_sha256": hashlib.sha256(body).hexdigest(),
+                "response_headers": [list(entry) for entry in catalog_cases.origin_response_header_entries(case.document)],
+                "response_content_type": catalog_cases.origin_response_content_type_value(case.document)}
+            observed = [row for row in self.origin.observed if (row.get("method"), row.get("path")) ==
+                        (expected["method"], expected["path"])]
+            require(len(observed) == 1 and all(json.dumps(observed[0].get(key), sort_keys=True) ==
+                    json.dumps(value, sort_keys=True) for key, value in expected.items()),
+                    "original origin method/path/body/response differs")
         raw = private_output(self.events)
         require(raw.endswith(b"\n"), "original event output is incomplete")
         rows = [json.loads(line) for line in raw.splitlines()]
@@ -484,9 +627,20 @@ http {{
         private_output(self.audit)
         originals, readiness_access = original_events(self.selected, rows, access, run_id=self.directory.name,
             workers={row["pid"] for row in self.receipt["workers"]})
-        require(len(self.receipt["client_observations"]) == 2, "original client observation count differs")
+        require(len(self.receipt["client_observations"]) == len(self.selected), "original client observation count differs")
         for selected, transaction, client in zip(self.selected, originals, self.receipt["client_observations"], strict=True):
             require(client["case_id"] == selected.case_id, "original client association differs")
+            request = client["observed"].get("request", {})
+            original_request = selected.document["request"]
+            request_body = core.request_body_bytes(selected.document)
+            require(request.get("method") == original_request["method"] and request.get("path") == original_request["path"]
+                    and request.get("body_length") == len(request_body)
+                    and request.get("body_sha256") == hashlib.sha256(request_body).hexdigest()
+                    and type(request.get("client_port")) is int
+                    and transaction["access"].get("client_port") == request["client_port"],
+                    "original client/access endpoint or request body differs")
+            require(transaction["access"].get("body_bytes_sent") == client["observed"]["body_length"],
+                    "original client/access response body bytes differ")
             body_path = Path(client["body_artifact"]["path"])
             require(native_common._artifact(body_path) == client["body_artifact"], "original client body changed")
             errors = catalog_cases.assert_observation(selected, client["observed"], body_file=body_path,
@@ -494,13 +648,16 @@ http {{
             require(not errors, "; ".join(errors))
             client.update(transaction_id=transaction["transaction_id"], native_owner_pid=transaction["native_owner_pid"],
                           original_assertions="PASS")
-        self.receipt.update(status="PASS", http_requests=2, original_transactions=2, events=len(rows), normal_cleanups=2,
-            backend_requests=0, origin_observations=self.origin.observed, origin_errors=self.origin.errors,
+        self.receipt.update(status="PASS", http_requests=len(self.selected), original_transactions=len(self.selected),
+            events=len(rows), normal_cleanups=len(self.selected),
+            backend_requests=len(upstream), origin_observations=self.origin.observed, origin_errors=self.origin.errors,
             original_native_evidence={"artifact": native_common._artifact(self.events), "integrity": "verified_common_projection_and_links"},
             original_access_artifact=native_common._artifact(self.directory / "access.jsonl"),
             original_audit_artifact=native_common._artifact(self.audit),
             runtime_inputs={str(path): digest for path, digest in self.inputs.items()},
-            full_profile_qualification=False, buffered_p2_qualified=False)
+            full_profile_qualification=False,
+            buffered_p2_qualified=any(case.phase == "phase2" for case in self.selected),
+            precommit_p4_qualified=any(case.phase == "phase4" for case in self.selected))
         self.receipt["readiness"].update(native_transactions=0, non_http_access_records=readiness_access)
 
 
