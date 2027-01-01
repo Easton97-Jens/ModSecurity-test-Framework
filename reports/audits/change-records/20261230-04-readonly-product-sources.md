@@ -80,6 +80,45 @@ locally and retains its exact historical Git reference.
 
 ## Implementation decision
 
+### lighttpd Parent native test-link source metadata, 2027-01-01
+
+This increment adds exactly two Parent paths to `source_policy.paths`:
+
+- `modsecurity-connectors/lighttpd/build-support/host-test-link.rs`
+- `modsecurity-connectors/lighttpd/tests/host_test_link.rs`
+
+Parent owns the opt-in `native-rust-host-test-link` implementation and permanent
+std-only eleven-case Cargo harness. Framework owns their declared source
+membership, the two infrastructure count literals and generated Rust inventory/
+availability archive. Existing admission fixtures copy registry paths and derive
+membership sizes automatically; no new fixture, guard, selector or case is added.
+Membership becomes 358 Parent+127 Framework=485 complete references across the same
+13 Core executions and 1 offline definition. Default selection remains 70 selectors/
+92 cases; `lighttpd-patched` remains one of nine public profiles.
+
+The external Parent source projection actually passed the normal 15-library-test
+run:9unchanged targets,4view methods and 2 stock/patched methods. Bounded independent
+readback `9158cc36` confirms test names and genuine link inputs. Separate Parent
+result `1c1c09a3` records library/test-link all-target Clippy `-D warnings` PASS;
+the readback did not rerun Clippy. The original Parent aggregate FAIL from its
+postprocessing count error remains retained. The same eleven parser cases
+previously passed on physical Rust 1.100.1 and 1.90.0 (`9a73d87b`); execution of the
+newly integrated automatic Cargo harness is a separate Parent check.
+
+These are explicitly external Parent dependencies, not Framework native or host
+qualification. Parent also reports real host/two-DSO linking (`0f23fb0d`) and a
+normal native Rust-module build without the test-link feature (`9fcdb7f5`);
+independent review of those outputs remains pending and no host was executed.
+Runtime/native-MSRV, Rust-host consumer integration, committed-pair admission
+and current-head CI remain separate. The canonical Rust membership author
+`--refresh-rust-membership --apply` and `--check`, default binding `--check`,
+and availability archive regeneration/`--check` all exited zero. Default
+inventory bytes remain unchanged; the archive changes only the infrastructure
+test's source hash. Focused Framework tests and documentation checks remain
+Root work. Canonical authoring does not authenticate a published source pair. Historical 356/483 and 479-input checkpoints retain their original scope;
+this metadata increment grants no product promotion. Full migration remains
+`IN_PROGRESS`, 0/9. Parent gitlink/pins and MRTS are unchanged.
+
 ### lighttpd Parent owner-source metadata checkpoint, 2027-01-01
 
 This Framework increment declares four additional existing Parent paths in the
@@ -893,3 +932,8 @@ pair; the qualified local Go-fixture removal is recorded separately from
 unproved actual Traefik/productive middleware/full-profile acceptance.
 Apache evidence retains its original source pair and scope. Root owns current
 authors, documentation, Git/delivery and CI. Status IN_PROGRESS, full acceptance 0/9.
+
+The isolated CI test setup now selects published Parent commit
+`ca0066d4b82eb744bf0627804ec4c88a78876eec`, which contains both new source paths. This changes
+only the Framework test basis; Parent production gitlink and version pins remain
+unchanged.

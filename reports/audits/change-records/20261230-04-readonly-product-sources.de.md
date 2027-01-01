@@ -56,6 +56,48 @@ HEAD ersetzt keinen GET vor Commit, ein Regelmatch keinen bestätigten Hosteffek
 
 ## Implementierungsentscheidung
 
+### lighttpd: Parent-Testlink-Quellmetadaten, 01.01.2027
+
+Dieses Inkrement ergänzt genau zwei Parent-Pfade in `source_policy.paths`:
+
+- `modsecurity-connectors/lighttpd/build-support/host-test-link.rs`
+- `modsecurity-connectors/lighttpd/tests/host_test_link.rs`
+
+Parent verantwortet die opt-in Implementierung `native-rust-host-test-link` und
+den dauerhaften reinen std-Cargo-Harness mit elf Fällen. Framework verantwortet
+deren deklarierte Quellmitgliedschaft, die beiden Infrastruktur-Anzahlliterale
+und das generierte Rust-Inventar/Verfügbarkeitsarchiv. Bestehende Zulassungsfixtures
+kopieren Registrypfade und leiten Mitgliedschaftsgrößen automatisch ab; keine
+neue Fixture, kein Guard, Selektor oder Fall kommt hinzu. Die Mitgliedschaft
+beträgt nun 358 Parent+127 Framework=485 vollständige Referenzen über dieselben
+13 Core-Aufrufe und 1 Offline-Definition. Die Defaultauswahl bleibt 70 Selektoren/
+92 Fälle; `lighttpd-patched` bleibt eines von neun öffentlichen Profilen.
+
+Die externe Parent-Quellprojektion bestand tatsächlich den normalen Lauf mit
+15Librarytests:9unveränderte Ziele,4Viewmethoden und 2 Stock-/Patched-Methoden.
+Begrenzter unabhängiger Readback `9158cc36` bestätigt Testnamen und echte
+Linkeingaben. Getrenntes Parent-Ergebnis `1c1c09a3` hält All-Target-Clippy
+`-D warnings` PASS für Library/Testlink fest; der Readback führte Clippy nicht
+erneut aus. Der ursprüngliche Parent-Gesamt-FAIL durch den Zählfehler seiner
+Nachverarbeitung bleibt erhalten. Dieselben elf Parserfälle bestanden zuvor
+auf physischem Rust 1.100.1 und 1.90.0 (`9a73d87b`); die Ausführung des neu
+integrierten automatischen Cargo-Harness ist eine getrennte Parent-Prüfung.
+
+Das sind ausdrücklich externe Parent-Abhängigkeiten, keine native Framework-
+oder Hostqualifikation. Parent meldet außerdem echtes Host-/Zwei-DSO-Linken
+(`0f23fb0d`) und einen normalen nativen Rust-Modulbuild ohne Testlink-Feature
+(`9fcdb7f5`); unabhängiger Review dieser Ausgaben bleibt offen und kein Host
+wurde ausgeführt. Runtime/native MSRV, Rust-Host-Consumerintegration, Zulassung
+eingecheckter Quellpaare und aktuelle HEAD-CI bleiben getrennt. Der kanonische
+Rust-Mitgliedschaftsautor mit `--refresh-rust-membership --apply` und `--check`,
+Default-Binding-`--check` sowie Archivregenerierung/`--check` endeten alle mit
+Exit null. Defaultinventarbytes bleiben unverändert; das Archiv ändert nur den
+Quellhash des Infrastrukturtests. Gezielte Framework-Tests und Dokutests bleiben
+Root-Arbeit. Kanonische Autoren authentifizieren kein veröffentlichtes Quellpaar. Historische 356/483- und
+479Input-Checkpoints behalten ihren ursprünglichen Umfang; dieses
+Metadateninkrement bewirkt keine Produktpromotion. Die Gesamtmigration bleibt
+`IN_PROGRESS`, 0/9. Parent-Gitlink/Pins und MRTS bleiben unverändert.
+
 ### lighttpd-Checkpoint der Parent-Owner-Quellmetadaten, 01.01.2027
 
 Dieses Framework-Inkrement deklariert vier zusätzliche bestehende Parent-Pfade
@@ -898,3 +940,8 @@ echter Traefik-/produktiver Middleware-/Vollprofilabnahme getrennt. Apache-
 Evidenz behält ihr ursprüngliches Paar und ihren Umfang. Root verantwortet
 aktuelle Autoren, Dokumentation, Git/Lieferung und CI. Status IN_PROGRESS,
 vollständige Abnahme 0/9.
+
+Der isolierte CI-Testaufbau wählt jetzt den veröffentlichten Parent-Commit
+`ca0066d4b82eb744bf0627804ec4c88a78876eec` mit beiden neuen Quellpfaden. Dies ändert ausschließlich
+die Framework-Testbasis; Produktionsgitlink und Versionspins des Parent bleiben
+unverändert.
