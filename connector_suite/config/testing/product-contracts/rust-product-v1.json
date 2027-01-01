@@ -233,6 +233,7 @@
       "modsecurity-connectors/lighttpd/tests/host_test_link.rs",
       "modsecurity-connectors/lighttpd/tests/stock_runtime.rs",
       "modsecurity-connectors/lighttpd/tools/build-native.py",
+      "modsecurity-connectors/lighttpd/tools/build-rust-host-abi2.py",
       "modsecurity-connectors/native-engine/Cargo.toml",
       "modsecurity-connectors/native-engine/build.rs",
       "modsecurity-connectors/native-engine/src/host_runtime.rs",

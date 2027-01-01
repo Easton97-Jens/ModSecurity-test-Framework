@@ -945,3 +945,66 @@ Der isolierte CI-Testaufbau wählt jetzt den veröffentlichten Parent-Commit
 `ca0066d4b82eb744bf0627804ec4c88a78876eec` mit beiden neuen Quellpfaden. Dies ändert ausschließlich
 die Framework-Testbasis; Produktionsgitlink und Versionspins des Parent bleiben
 unverändert.
+
+### Rust-Hostreader und Importadapter, 2027-01-01
+
+Das öffentliche Framework enthält jetzt einen getrennten Rust-ABI-2-Reader für
+Buildbelege, seinen SHA-gebundenen JSON-Vertrag und einen begrenzten Dispatcher
+in der vorhandenen Patched-Lane. Alle 47 bisherigen Reader- und elf bisherigen
+Lanemethoden bleiben erhalten. Der vollständige Lauf mit69Methoden besteht
+ohne Fehler oder Skips. Acht neue Readermethoden prüfen den normalen Archivlink,
+genau33undefinierte Exportwurzeln, tatsächliche eindeutige Textsymbole und die
+Reihenfolge relativer Objektargumente; drei neue Lanemethoden prüfen die
+explizite Auswahl. Legacy-Zweig und gemeinsame Compiler-/SDK-/Preflight-/
+Konfigurationsprüfungen bleiben unverändert. Gemessene Zeilenabdeckung der
+Originalquellen:724/726 (99,72%) über die zwei neuen Module, keine Branch- oder
+Native-Abdeckung. Ruff und Formatprüfungen bestehen.
+
+Parent tools/build-rust-host-abi2.py importiert ausschließlich einen ausdrücklich
+per Digest ausgewählten vorhandenen vollständigen Nachweis. Es verwendet den
+tatsächlichen Frameworkkontext und die Quellenbindung sowie zweimal den
+vollständigen Reader, erhält exakte Nachweisbytes und historische
+Produzentenreferenzen und veröffentlicht atomar ohne Überschreiben. Es erzeugt
+keine Stufenbelege, kompiliert und startet keinen Host. Seine23synthetischen
+Tests bestehen nach echtem RED; gemessene Zeilenabdeckung146/147 (99,32%), Ruff
+und Formatprüfung bestanden. Dies qualifiziert Quelle und Tests, noch keinen
+tatsächlichen Import des Produktbeleggraphen.
+
+Die Quellenmitgliedschaft enthält nun ausdrücklich den Parentadapter und alle
+drei konsumierten Framework-Reader-/Vertragsdateien:359Parent+130Framework=489
+Inputs in jeder bisherigen Rust-Core-/Offline-Zeile. Die13Core-Fälle, der
+getrennte Offline-Fall und die Defaultauswahl70Selektoren/92Fälle bleiben
+unverändert. Die offiziellen Inventar- und Archivautoren aktualisieren die
+zugehörigen Metadaten. Produktionsgitlink, Abhängigkeitspins und MRTS bleiben
+unverändert.
+
+Die getrennte tatsächliche Host-ABI-Bibliothek besteht normale Offline-Läufe
+auf Rust1.90.0 mit33/33reinen und36/36nativen Tests sowie All-Target-Clippy mit
+-D warnings. Ergebnis4a4591df und unabhängiger Review9c020be6 binden die Tests;
+Clippy-Ergebnis345440c6, Rohlog682c468f und unabhängiger Review2dcea037 binden
+den erfolgreichen Nachlauf. Frühere Ressourcenabbrüche bleiben erhalten. Diese
+Belege qualifizieren weder MSRV-Parent15 noch ein MSRV-Archiv/einen MSRV-Host
+oder ein vollständiges Profil.
+
+Ein neuer tatsächlicher Host-/Zwei-DSO-Link erfasst echte Arbeitsverzeichnisse
+und Zeitfenster der umschließenden Controlleraufrufe: drei GNU-Link- und drei
+NM-Prozesse enden mitExit0 und werden gesammelt. Ergebnisfb2ebc56 und
+unabhängiger Actualreview61c7a33c bestätigen exakt56/1/1Objekte,33Rust-Exporte,
+20echte C-Aliase, originalesmain und zwei DSO-Ladereinstiege. Ursprüngliche
+Inputs und frühere Artefakte bleiben unverändert. Das getrennte Rust-Modul
+wurde bytegleich in das gemeinsame Modulverzeichnis kopiert (Staging118fe57f);
+kein Host wurde ausgeführt.
+
+Der tatsächliche typisierte Belegimport bleibt offen. Das alte Modul619c4a1d
+hat dieselben105produktiven Rust-/Buildquellen; der neue öffentliche
+Integrationstest ändert jedoch die vollständige aktuelle Rustquellenmenge.
+Revieweda75f53 bestätigt diese Unterscheidung: Der strikte Consumer verlangt
+einen frischen normalen --lib-Produzentenbeleg, statt die alte Gesamtquellen-
+kennung umzuschreiben. Eine Frisch-Target-Prognose enthält bereits238,93MiB
+tatsächliche Produktionsabhängigkeiten vor zusätzlichen Compiler-Zwischendaten.
+Ein unterfinanzierter Build wird nicht gestartet; Speicher- und Qualitätsprüfungen
+bleiben erhalten. Unabhängige Live-No-CRS-Herkunft sowie tatsächliche Host-/
+Originalfall-/Profilabnahme bleiben getrennte Voraussetzungen. Vollständige
+Abnahme weiterhin0/9.
+
+Die isolierte Framework-CI-Guard-Fixture verwendet nun den veröffentlichten Parent e6f4591c. Das ist eine Testbasis; Produktionsgitlink und Pins bleiben unverändert.

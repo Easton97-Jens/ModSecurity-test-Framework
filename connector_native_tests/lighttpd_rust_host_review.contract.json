@@ -1,0 +1,183 @@
+{
+  "admission_scope": "BUILD_ONLY",
+  "common_receipt_fields": [
+    "schema",
+    "status",
+    "profile",
+    "host_hook_provider",
+    "adapter",
+    "adapter_context_sha256",
+    "producer",
+    "inputs",
+    "outputs",
+    "details"
+  ],
+  "counts": {
+    "accesslog_objects": 1,
+    "generated_output_path_directives": 41,
+    "genuine_c_aliases": 20,
+    "host_objects": 56,
+    "objects": 58,
+    "proxy_objects": 1,
+    "pure_c_delegates": 6,
+    "rust_exports": 33,
+    "seams": 23,
+    "source_inputs": 340
+  },
+  "host_hook_provider": "rust-abi2",
+  "limits": [
+    "Typed complete build receipts admit BUILD_ONLY; independent host/runtime/profile evidence is separately required.",
+    "Current build_inputs.builder identifies the adapter/source reader author; stage_producers binds each historical source/context/raw receipt separately. Adapter must establish actual source/SDK equivalence from original evidence; these file hashes alone do not authenticate an issuer or infer that equivalence.",
+    "Selected binding scope is exactly23Rustseams+6pureChelpers,static named/section references only. Unresolved outside callbacks remain explicit; neither general/transitive callgraph closure nor runtime target resolution is asserted.",
+    "The selected-binding-review envelope must be issued/adopted by the authorized Root side and retain the original decision evidence; this pure reader does not mint authorization.",
+    "This pure build consumer and dispatcher do not execute producers or establish host runtime acceptance; original measured cwd/time intervals remain mandatory for actual link receipts."
+  ],
+  "link_retention": {
+    "defined_symbol_scope": "all33RustProviderNames+20genuineCAliases uniquelyglobalT; additionalCexportsallowed",
+    "field": "rust_retention",
+    "legacy_implicit_method": "whole-archive",
+    "methods": [
+      "whole-archive",
+      "undefined-export-roots"
+    ],
+    "symbol_schema": "lighttpd-rust-host-abi2-nm-defined/v1",
+    "undefined_fields": [
+      "method",
+      "archive",
+      "exports",
+      "symbols"
+    ]
+  },
+  "link_schema": "lighttpd-rust-host-abi2-link-target/v1",
+  "object_manifest_schema": "lighttpd-rust-host-abi2-objects/v1",
+  "producer_fields": [
+    "source",
+    "context",
+    "receipt"
+  ],
+  "profile": "lighttpd-patched",
+  "receipt_schemas": {
+    "final_link": {
+      "schema": "lighttpd-rust-host-abi2-final-link/v1",
+      "status": "FINAL_LINK33_20_VERIFIED",
+      "upstream_roles": [
+        "pure_c_delegates",
+        "rust_staticlib",
+        "parent_module",
+        "sdk"
+      ]
+    },
+    "generated_source": {
+      "schema": "lighttpd-rust-host-abi2-generated-source/v1",
+      "status": "GENERATED_SOURCE_PATH_DIRECTIVES_VERIFIED",
+      "upstream_roles": [
+        "source_objects"
+      ]
+    },
+    "parent_module": {
+      "schema": "lighttpd-rust-host-abi2-parent-module/v1",
+      "status": "PARENT_RUST_MODULE_BUILT",
+      "upstream_roles": [
+        "sdk"
+      ]
+    },
+    "pure_c_delegates": {
+      "schema": "lighttpd-rust-host-abi2-pure-c-delegates/v1",
+      "status": "PURE_C6_RENAME_GLOBALIZE_VERIFIED",
+      "upstream_roles": [
+        "rebind"
+      ]
+    },
+    "rebind": {
+      "schema": "lighttpd-rust-host-abi2-rebind/v1",
+      "status": "ACTUAL23_REBIND_VERIFIED",
+      "upstream_roles": [
+        "source_objects",
+        "source_calls",
+        "sdk"
+      ]
+    },
+    "rust_staticlib": {
+      "schema": "lighttpd-rust-host-abi2-rust-staticlib/v1",
+      "status": "RUST_STATICLIB_BUILT",
+      "upstream_roles": [
+        "sdk"
+      ]
+    },
+    "sdk": {
+      "schema": "lighttpd-rust-host-abi2-sdk/v1",
+      "status": "DECLARATION_SDK_VERIFIED",
+      "upstream_roles": [
+        "source_objects",
+        "generated_source"
+      ]
+    },
+    "source_calls": {
+      "schema": "lighttpd-rust-host-abi2-source-calls/v1",
+      "status": "SOURCE_CALLS_REVIEWED",
+      "upstream_roles": [
+        "source_objects",
+        "sdk"
+      ]
+    },
+    "source_objects": {
+      "schema": "lighttpd-rust-host-abi2-source-objects/v1",
+      "status": "SOURCE_OBJECTS_VERIFIED",
+      "upstream_roles": []
+    }
+  },
+  "required_flags": {
+    "declaration_patch_applied": true,
+    "external_c_implementation_bytes_unchanged": true,
+    "external_host_patch_applied": false,
+    "fallback_allowed": false,
+    "http_executed": false,
+    "native_engine_feature": true,
+    "native_rust_host_abi2_feature": true,
+    "profile_qualified": false,
+    "project_c_module_copied": false
+  },
+  "review_type": "lighttpd-rust-host-abi2-build-review/v1",
+  "runtime_qualified": false,
+  "selected_binding": {
+    "details_fields": [
+      "definitions",
+      "pure_c_helpers",
+      "binding_scope",
+      "unreviewed_selected_references",
+      "unrelocated_selected_references",
+      "unresolved_outside_scope",
+      "general_call_graph_closure",
+      "runtime_callback_targets_resolved",
+      "unreferenced_exports",
+      "address_assignments_verified",
+      "duplicate_source_sites_verified"
+    ],
+    "review_fields": [
+      "schema",
+      "status",
+      "binding_scope",
+      "definitions",
+      "pure_c_helpers",
+      "analysis",
+      "object_manifest",
+      "general_call_graph_closure",
+      "runtime_callback_targets_resolved",
+      "decision_evidence"
+    ],
+    "review_schema": "lighttpd-rust-host-abi2-selected-binding-review/v1",
+    "review_status": "ADOPTED_SELECTED_BINDING_ONLY",
+    "scope": "STATIC_SELECTED_SYMBOL_BINDING_ONLY"
+  },
+  "source_manifest_schema": "lighttpd-rust-host-abi2-source-inputs/v1",
+  "status": "BUILD_COMPLETE",
+  "trusted_context_inputs": {
+    "builder": "modsecurity-connectors/lighttpd/tools/build-rust-host-abi2.py",
+    "declarations_patch": "modsecurity-connectors/lighttpd/host-abi/bindgen/declarations-only.patch",
+    "host_lock": "modsecurity-connectors/lighttpd/host-abi/Cargo.lock",
+    "parent_lock": "Cargo.lock",
+    "projector": "modsecurity-connectors/lighttpd/host-abi/tools/project_sdk.py",
+    "providers": "modsecurity-connectors/lighttpd/host-abi/providers.json",
+    "version_contract": "connectors/lighttpd/lighttpd-version.contract"
+  }
+}

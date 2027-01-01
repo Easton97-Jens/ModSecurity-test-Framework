@@ -937,3 +937,59 @@ The isolated CI test setup now selects published Parent commit
 `ca0066d4b82eb744bf0627804ec4c88a78876eec`, which contains both new source paths. This changes
 only the Framework test basis; Parent production gitlink and version pins remain
 unchanged.
+
+### Rust-host review consumer and import adapter, 2027-01-01
+
+The public Framework now has a separate build-only Rust ABI-2 reader, its
+SHA-pinned JSON contract and a focused dispatcher in the existing patched lane.
+All 47 original reader methods and 11 existing lane methods are preserved.
+The complete 69-method run passes without failures or skips. Eight new reader
+methods cover ordinary-archive retention, exact 33 undefined export roots,
+unique actual text-symbol evidence and relative object argument ordering; three
+new lane methods exercise explicit dispatch. The legacy branch and shared
+compiler/SDK/preflight/configuration gates remain unchanged. Scoped original-
+source line coverage is 724/726 (99.72%) across the two new modules, not branch
+or native coverage. Ruff and format checks pass.
+
+Parent tools/build-rust-host-abi2.py imports only an explicitly digest-selected
+existing complete review. It uses the actual Framework context/source binding
+and complete reader twice, preserves the exact review bytes and historical
+producer references, and publishes atomically without overwriting. It never
+mints stage receipts, compiles or starts a host. Its 23 synthetic tests pass
+after genuine RED; scoped line coverage is 146/147 (99.32%), with Ruff and
+format checks passing. This is source/test qualification, not an actual import
+of the product evidence graph.
+
+Source membership now explicitly includes the Parent adapter and all three
+consumed Framework reader/contract files: 359 Parent + 130 Framework = 489
+inputs in every existing Rust core/offline row. The 13 core cases, separate
+offline case and default 70-selector/92-case selection remain unchanged.
+Official inventory and archive authors refresh the corresponding metadata.
+Production gitlink, dependency pins and MRTS are unchanged.
+
+The actual separate host-ABI library passes normal offline Rust1.90.0 runs
+33/33 pure and 36/36 native, plus all-target Clippy with -D warnings. Result
+4a4591df and independent review9c020be6 bind the tests; Clippy result345440c6,
+raw log682c468f and independent review2dcea037 bind the successful follow-up.
+Earlier resource failures remain retained. These results do not qualify MSRV
+Parent15, an MSRV archive/host or a full profile.
+
+A genuine new host/two-DSO link records actual cwd and controller-call-envelope
+wall times: three GNU links and three NM processes exit0 and are reaped.
+Resultfb2ebc56 and independent actual review61c7a33c confirm exact56/1/1 object
+groups,33Rust exports,20genuine C aliases, originalmain and two DSO loader
+entries. Original inputs and prior artifacts remain unchanged. The separate
+Rust module was copied byte-identically to the common module directory
+(staging118fe57f); no host was executed.
+
+Actual typed evidence import remains open. The old module619c4a1d has the same
+105 production Rust/build sources, but the new public integration test changes
+the complete current Rust source set. Revieweda75f53 confirms that distinction:
+the strict consumer requires a fresh normal --lib producer receipt rather than
+restamping the old whole-source identity. A fresh-target forecast already
+contains238.93MiB of actual production dependency closure, before compiler
+transients. No underfunded build is started and no storage/quality guard is
+weakened. Independent live no-CRS provenance and real host/original-case/profile
+acceptance remain separate prerequisites. Full acceptance is still0/9.
+
+The isolated Framework CI guard fixture now uses the published Parent e6f4591c. This is a test basis; production gitlink and pins remain unchanged.

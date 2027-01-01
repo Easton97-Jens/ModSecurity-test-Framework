@@ -3,12 +3,15 @@ from __future__ import annotations
 
 import copy
 import json
+import tempfile
+from types import SimpleNamespace
 from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
 from connector_native_tests import lighttpd_patched_native as native
 from modsecurity_test_framework.event_integrity import event_integrity_hash
+from tests.connector_adapter import _lighttpd_rust_host_review_fixture as rust_fixture
 
 
 class NativeLighttpdReviewTests(unittest.TestCase):
@@ -170,6 +173,64 @@ class NativeLighttpdReadinessTests(unittest.TestCase):
                 lane.ready(process,8080,pidfile)
         connect.assert_not_called()
         self.assertEqual(lane.native_pids,{})
+
+
+class NativeLighttpdRustReviewDispatchTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="rust-review-dispatch-")
+        self.addCleanup(temporary.cleanup)
+        self.fixture = rust_fixture.Fixture(Path(temporary.name))
+        self.fixture.write(self.fixture.parent / "modsecurity-connectors/lighttpd/tools/build-native.py", b"SYNTHETIC legacy builder never run\n")
+        lane = object.__new__(native.Lane)
+        lane.context, lane.binding = self.fixture.context, self.fixture.binding
+        lane.inputs, lane.receipt = {}, {"artifacts": {}}
+        lane.directory = self.fixture.external
+        lane.args = SimpleNamespace(lighttpd_build_review=self.fixture.path, lighttpd_build_review_sha256=self.fixture.sha256, modsecurity_version="3.0.19")
+        lane.configuration_guards = Mock()
+        def stage(name, command, timeout=60):
+            if name == "rust-compiler":
+                (lane.directory / "rust-compiler.stdout").write_text(self.fixture.review["rust_compiler"])
+            if name == "sdk-identity":
+                (lane.directory / "sdk-identity.stderr").write_text("LIBMODSECURITY_RUNTIME_VERSION=3.0.19\n")
+            return 0
+        lane.stage = Mock(side_effect=stage)
+        self.lane = lane
+
+    def test_exact_rust_type_dispatches_reader_and_keeps_all_common_gates(self):
+        from connector_native_tests import lighttpd_rust_host_review as reader
+        # Whole-archive legacy fixture remains a valid complete synthetic graph.
+        with patch.object(reader, "select_artifacts", wraps=reader.select_artifacts) as select, patch.object(native, "verify_review") as old:
+            self.lane.prepare_native_host()
+        select.assert_called_once_with(self.fixture.path, self.fixture.sha256, self.fixture.context, self.fixture.binding)
+        old.assert_not_called()
+        self.assertEqual(self.lane.host, Path(self.fixture.artifacts["lighttpd"]["path"]))
+        self.assertEqual([x.args[0] for x in self.lane.stage.call_args_list], ["rust-compiler", "sdk-identity", "host-context"])
+        self.lane.configuration_guards.assert_called_once_with()
+        self.assertEqual(self.lane.receipt["host_build_admission_scope"], "BUILD_ONLY")
+
+    def test_rust_reader_failure_stops_before_compiler_or_preflight(self):
+        from connector_native_tests import lighttpd_rust_host_review as reader
+        with patch.object(reader, "select_artifacts", side_effect=reader.ReviewError("synthetic selected input drift")) as select, patch.object(native, "verify_review") as old:
+            with self.assertRaises(native.NativeLaneError):
+                self.lane.prepare_native_host()
+        select.assert_called_once()
+        old.assert_not_called()
+        self.lane.stage.assert_not_called()
+        self.lane.configuration_guards.assert_not_called()
+
+    def test_legacy_c_review_keeps_existing_verifier_and_builder(self):
+        from connector_native_tests import lighttpd_rust_host_review as reader
+        self.fixture.review.pop("review_type")
+        self.fixture.review["sdk_generated_sources"] = {str(i): self.fixture.inputs["configuration"] for i in range(38)}
+        self.fixture.write(self.fixture.parent / "modsecurity-connectors/lighttpd/tools/build-native.py", b"SYNTHETIC legacy builder never run\n")
+        self.fixture.save()
+        self.lane.args.lighttpd_build_review_sha256 = self.fixture.sha256
+        with patch.object(reader, "select_artifacts") as select, patch.object(native, "verify_review") as old:
+            self.lane.prepare_native_host()
+        select.assert_not_called()
+        old.assert_called_once()
+        self.assertEqual([x.args[0] for x in self.lane.stage.call_args_list], ["rust-compiler", "sdk-identity", "host-context"])
+        self.lane.configuration_guards.assert_called_once_with()
 
 
 if __name__ == '__main__':
