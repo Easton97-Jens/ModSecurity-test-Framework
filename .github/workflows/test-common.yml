@@ -130,7 +130,7 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/connector_suite
           ON_DEMAND_TESTS: "1"
-          RUST_GUARD_PARENT_SHA: bf863f723340c7c13fd8c4c66d96a846596da2a1
+          RUST_GUARD_PARENT_SHA: 98957730cdf4596cdb76788d6379e02aa1021226
         run: |
           set -euo pipefail
           umask 077

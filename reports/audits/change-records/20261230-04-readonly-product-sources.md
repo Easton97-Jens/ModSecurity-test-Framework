@@ -80,6 +80,41 @@ locally and retains its exact historical Git reference.
 
 ## Implementation decision
 
+### lighttpd Parent owner-source metadata checkpoint, 2027-01-01
+
+This Framework increment declares four additional existing Parent paths in the
+Rust product registry:
+
+- `modsecurity-connectors/lighttpd/src/native_patched/owner.rs`
+- `modsecurity-connectors/lighttpd/src/native_patched/owner_slot.rs`
+- `modsecurity-connectors/lighttpd/src/native_patched/owner_slot_tests.rs`
+- `modsecurity-connectors/lighttpd/src/native_patched/owner_tests.rs`
+
+Framework owns this source metadata and its derived default/Rust bindings and
+availability archive; Parent owns the implementation dependency. The seven Parent files were
+integrated after actual SDK/bindgen and all-target Clippy type-checking. The explicit `native-rust-host-abi2` feature
+selects the modular owner attachment; the existing `native-patched` route keeps
+its previous path. The nine Parent assertion methods have been type-checked
+under test configuration. They have not been executed as Native9, and this is
+not a Framework native test, final-link or host PASS.
+
+Declared membership changes from 352 to 356 Parent paths; Framework bindings
+remain 127. The complete source union changes from 479 to 483 across the same
+13 Core executions and one separate offline definition. The infrastructure
+test already contains the corresponding two count literals, 356 and 483; its
+source equality/completeness checks remain. No guard, selector or test set is
+changed. Default selection remains 70 selectors and 92 cases. The public
+`lighttpd-patched` profile remains one of nine.
+
+Execution and evidence for the existing default/Rust-binding/archive authors,
+documentation checks, source-pair admission, Git delivery and CI remain separate
+from this source metadata checkpoint.
+No current committed-pair admission or hosted CI PASS is known at this
+checkpoint. Earlier published-pair and 479-input evidence retains its original
+historical scope. This metadata increment grants no product promotion or
+Native9/host acceptance; full migration remains `IN_PROGRESS`, `0/9`.
+
+
 ### lighttpd host-ABI source closure, 2027-01-01
 
 The existing Rust product registry adds all29 real files of the separately

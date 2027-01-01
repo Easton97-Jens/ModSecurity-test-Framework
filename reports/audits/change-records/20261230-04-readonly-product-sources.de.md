@@ -56,6 +56,43 @@ HEAD ersetzt keinen GET vor Commit, ein Regelmatch keinen bestätigten Hosteffek
 
 ## Implementierungsentscheidung
 
+### lighttpd-Checkpoint der Parent-Owner-Quellmetadaten, 01.01.2027
+
+Dieses Framework-Inkrement deklariert vier zusätzliche bestehende Parent-Pfade
+in der Rust-Produktregistry:
+
+- `modsecurity-connectors/lighttpd/src/native_patched/owner.rs`
+- `modsecurity-connectors/lighttpd/src/native_patched/owner_slot.rs`
+- `modsecurity-connectors/lighttpd/src/native_patched/owner_slot_tests.rs`
+- `modsecurity-connectors/lighttpd/src/native_patched/owner_tests.rs`
+
+Framework verantwortet diese Quellmetadaten sowie die daraus abgeleiteten
+Default-/Rust-Bindungen und das Verfügbarkeitsarchiv; Parent verantwortet die
+Implementierungsabhängigkeit. Die sieben Parent-Dateien wurden nach echter
+SDK-/Bindgen- und All-Target-Clippy-Typprüfung integriert. Das ausdrückliche Feature `native-rust-host-abi2` wählt die modulare
+Owner-Anbindung; die bestehende Route `native-patched` behält ihren bisherigen
+Ablauf. Die neun Parent-Assertionmethoden sind unter Testkonfiguration
+typgeprüft. Sie wurden nicht als Native9 ausgeführt; das ist weder ein nativer
+Framework-Test noch ein finaler Link- oder Host-PASS.
+
+Die deklarierte Mitgliedschaft wechselt von 352 auf 356 Parent-Pfade;
+Framework-Bindungen bleiben bei 127. Die vollständige Quellunion wechselt von
+479 auf 483 über dieselben 13 Core-Aufrufe und eine getrennte Offline-Definition.
+Der Infrastrukturtest enthält bereits die beiden zugehörigen Anzahlliterale
+356 und 483; seine Quellgleichheits- und Vollständigkeitsprüfungen bleiben.
+Guards, Selektoren und Testmenge ändern sich nicht. Die Defaultauswahl bleibt
+bei 70 Selektoren und 92 Fällen. Das öffentliche Profil `lighttpd-patched`
+bleibt eines von neun.
+
+Ausführung und Nachweise der bestehenden Default-/Rust-Binding-/Archivautoren,
+Dokumentationsprüfungen, Quellpaarzulassung, Git-Lieferung und CI bleiben von
+diesem Quellmetadaten-Checkpoint getrennt. An diesem Checkpoint ist kein aktueller PASS für die
+Zulassung eines eingecheckten Quellpaars oder Hosted-CI bekannt. Frühere
+veröffentlichte Quellpaar- und 479-Input-Belege behalten ihren historischen
+Umfang. Dieses Metadateninkrement bewirkt keine Produktpromotion und keine
+Native9-/Hostabnahme; die Gesamtmigration bleibt `IN_PROGRESS`, `0/9`.
+
+
 ### Öffentlicher Deklarations-Quellprojektor
 
 Der nächste Quellschritt nimmt öffentlichen Offlineprojektor und unveränderten
